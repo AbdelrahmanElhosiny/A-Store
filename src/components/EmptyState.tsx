@@ -5,17 +5,20 @@ interface Props {
   icon: React.ReactNode;
   title: string;
   text: string;
+  // 2 when the box is the whole page (a guard), so the page keeps an h2
+  level?: 2 | 3;
   children?: React.ReactNode; // buttons
 }
 
 // A friendly box for pages with nothing to show yet (empty cart, no orders)
-const EmptyState: React.FC<Props> = ({ icon, title, text, children }) => {
+const EmptyState: React.FC<Props> = ({ icon, title, text, level = 3, children }) => {
+  const Heading = level === 2 ? "h2" : "h3";
   return (
     <Holder>
       <span className="icon" aria-hidden="true">
         {icon}
       </span>
-      <h3>{title}</h3>
+      <Heading className="title">{title}</Heading>
       <p>{text}</p>
       {children && <div className="buttons">{children}</div>}
     </Holder>
@@ -45,7 +48,7 @@ const Holder = styled.div`
     }
   }
 
-  h3 {
+  .title {
     margin: var(--space-s) 0 0;
     font-size: 1.35rem;
   }

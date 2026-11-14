@@ -407,3 +407,40 @@ No sideways scroll at 360 px and the Gruvbox look in both themes are also unchec
 Browser checks not run, at 360 px and 1280 px: search "watch" → Diver watch → Sold by → store page → In stock only → Back twice, with the search results unchanged. No sideways scroll at 360 px, the product page's two columns, the store band and both themes are also unchecked.
 
 **Changed by hand:** —
+
+## 19. Account area and your addresses (Claude Code)
+
+**Prompt:** Phase D, task 3: build the account area behind a buyer login, with an overview, "Your addresses" (add, edit, remove, make default, always exactly one default) and a profile page to rename the buyer. Sign-up asks for a city, and its rules move to a shared file the address form uses too. Also add the shared pieces later tasks reuse: `RequireBuyer`, `AddressForm`, `addressSchema`, `ConfirmDialog` and `formatWhen`.
+
+**Changes**
+- `accountsSlice` gains `addAddress` (ids `addr-<uuid>`, the first address is always the default), `updateAddress` (form fields only, never the id or the default; an empty line 2 is removed), `removeAddress` (a removed default passes to the first remaining address), `setDefaultAddress` and `renameBuyer` (trimmed). An unknown buyer, a seller or an unknown address leaves the state as it was, same reference.
+- `utils/validation.ts`: sign-up's name, line, ZIP and phone rules, unchanged, plus `cityRule` and `addressSchema`. Every seed address passes it.
+- `utils/formatWhen.ts`: `formatDateTime` ("Nov 13, 14:05", 24-hour) and `formatDay` ("Nov 13, 2026"), with the signatures Phase E expects.
+- `components/ConfirmDialog.tsx`: a yes/no `AppDialog` with the Phase E signature. Confirming runs `onConfirm`, then closes.
+- `components/RequireBuyer.tsx`: a guest sees an `EmptyState` ("Log in to see your account" by default) with "Log in", which lazy-loads `LoginDialog`, and "Create an account", which links to sign-up with `from`. The guest view also names the browser tab after its title. Logging in shows the page at the same address and moves focus to its heading. `EmptyState` gains `level` so a guard keeps the page's h2.
+- `pages/Account/`:
+  - `AccountLayout`: a 220 px side nav (Overview, Orders, Your addresses, Payment methods, Profile), which becomes a wrapping row above the page on phones.
+  - `Overview`: "Hello, <name>" and four tiles: the order count and latest number, the default address, payment methods and profile.
+  - `Addresses`: cards with the label, name, lines, city and ZIP, phone and a "Default" chip. Every card has Edit and Remove, and the others also have Make default. "Add an address" is an outlined button above the list, the same weight as Edit. Add and Edit open `AddressForm` in a dialog. Add offers "Make this my default address" once one address exists. Remove asks first ("Remove this address?", "Keep it"). The toasts are "Address saved" and "Address removed", and the empty state is "No saved addresses". The form's code (Formik, yup, fields) loads when the page is idle, not with it.
+  - `AddressForm`: label, full name, two lines, city, ZIP and phone, trimmed before `onSubmit`.
+  - `Profile`: the name under the sign-up rule, unique among the other buyers ("Guest" stays reserved), with "Member since <day>". Save dispatches `renameBuyer` and shows "Profile saved".
+- `SignUp`: uses the shared rules and adds "City" after the address lines. `useAuth.signUp` saves it in the first address, and `isNameTaken` takes an optional account id to skip.
+- Routes: `/account` is `RequireBuyer` around `AccountLayout`. Its index is Overview, and addresses and profile are the new pages. Orders, order details, payments and saved keep their current pages. `START_CODE` and `ROUTE_SOURCES` gain `/account` and `/account/addresses`, and `/account/orders` now also preloads the guard and the layout.
+- `redirects.test.tsx`: the placeholder rows for the account routes are signed in as Ahmed, the three real pages are checked inside the account nav, and a guest sees the guard.
+
+**Check:**
+- The new reducer, page and form tests failed before the code existed.
+- `npm test` passes (287 tests, 44 files). The only stderr is the known Emotion "already loaded" warning.
+- `npm run lint` passes with max-warnings 0, and `npm run build` passes.
+- In the built `index.html`, measured with node gzip:
+  - `/account` is 23 files and 41.96 KiB.
+  - `/account/addresses` is 27 files and 51.33 KiB. It was 93.95 KiB before the address form was lazy-loaded.
+  - `/account/orders` is 26 files and 44.25 KiB.
+
+Browser checks not run, at 360 px and 1280 px:
+- As a guest, `/account` → Log in → Ahmed shows the overview.
+- Edit an address, add one as default, remove the default, then refresh: the changes are kept.
+- Signing up with a city makes the header show "Ship to <city>".
+- No sideways scroll at 360 px; the side nav and the phone row; both themes.
+
+**Changed by hand:** —

@@ -13,11 +13,20 @@ import useSide from "../hooks/useSide";
 import { color } from "../styles/tokens";
 import font from "../styles/font";
 import useDocumentTitle from "../hooks/useDocumentTitle";
+import {
+  cityRule,
+  line1Rule,
+  line2Rule,
+  nameRule,
+  phoneRule,
+  zipCodeRule,
+} from "../utils/validation";
 
 const initialValues: SignUpFields = {
   userName: "",
   address: "",
   optAddress: "",
+  city: "",
   zipCode: "",
   phoneNum: "",
 };
@@ -25,42 +34,12 @@ const initialValues: SignUpFields = {
 // the name must be new, so the schema is built with the current accounts
 const getValidationSchema = (isNameTaken: (userName: string) => boolean) =>
   yup.object({
-    userName: yup
-      .string()
-      .trim()
-      .required("Enter a name")
-      .min(2, "At least 2 characters")
-      .max(24, "24 characters at most")
-      .matches(
-        /^[\p{L}\p{N} .'_-]+$/u,
-        "Letters, numbers, spaces and . ' _ - only",
-      )
-      .test(
-        "unique",
-        "That name is taken, pick another",
-        (value) => !value || !isNameTaken(value),
-      ),
-    address: yup
-      .string()
-      .trim()
-      .required("Enter a delivery address")
-      .min(5, "At least 5 characters"),
-    optAddress: yup.string().trim().max(60, "60 characters at most"),
-    zipCode: yup
-      .string()
-      .trim()
-      .required("Enter a ZIP code")
-      .matches(/^[A-Za-z0-9][A-Za-z0-9 -]{1,9}$/, "Enter a valid ZIP code"),
-    phoneNum: yup
-      .string()
-      .trim()
-      .required("Enter a phone number")
-      .matches(/^\+?[\d\s()-]+$/, "Digits, spaces, + ( ) - only")
-      .test(
-        "digits",
-        "At least 7 digits",
-        (value) => (value?.match(/\d/g)?.length ?? 0) >= 7,
-      ),
+    userName: nameRule(isNameTaken),
+    address: line1Rule,
+    optAddress: line2Rule,
+    city: cityRule,
+    zipCode: zipCodeRule,
+    phoneNum: phoneRule,
   });
 
 //------------------
@@ -147,6 +126,7 @@ const SignUp = () => {
               label="Apartment, floor (optional)"
               autoComplete="address-line2"
             />
+            <TextFiled name="city" label="City" autoComplete="address-level2" />
             <div className="row">
               <TextFiled
                 name="zipCode"

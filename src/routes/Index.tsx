@@ -16,6 +16,11 @@ const load = {
   storePage: () => import("../pages/Buy/StorePage"),
   cart: () => import("../pages/Buy/Cart"),
   trackBought: () => import("../pages/Buy/TrackBought"),
+  requireBuyer: () => import("../components/RequireBuyer"),
+  accountLayout: () => import("../pages/Account/AccountLayout"),
+  overview: () => import("../pages/Account/Overview"),
+  addresses: () => import("../pages/Account/Addresses"),
+  profile: () => import("../pages/Account/Profile"),
   sellerLayout: () => import("../layout/SellerLayout"),
   sellHome: () => import("../pages/Sell/Home"),
   addItem: () => import("../pages/Sell/AddItem"),
@@ -34,6 +39,11 @@ const Product = lazy(load.product);
 const StorePage = lazy(load.storePage);
 const Cart = lazy(load.cart);
 const TrackBought = lazy(load.trackBought);
+const RequireBuyer = lazy(load.requireBuyer);
+const AccountLayout = lazy(load.accountLayout);
+const Overview = lazy(load.overview);
+const Addresses = lazy(load.addresses);
+const Profile = lazy(load.profile);
 const SellerLayout = lazy(load.sellerLayout);
 const SellHome = lazy(load.sellHome);
 const AddItem = lazy(load.addItem);
@@ -57,7 +67,9 @@ const START_CODE: Record<string, (() => Promise<unknown>)[]> = {
   "/p/*": [load.buyerLayout, load.product],
   "/store/*": [load.buyerLayout, load.storePage],
   [ROUTES.cart]: [load.buyerLayout, load.cart],
-  [ROUTES.accountOrders]: [load.buyerLayout, load.trackBought],
+  [ROUTES.account]: [load.buyerLayout, load.requireBuyer, load.accountLayout, load.overview],
+  [ROUTES.accountOrders]: [load.buyerLayout, load.requireBuyer, load.accountLayout, load.trackBought],
+  [ROUTES.accountAddresses]: [load.buyerLayout, load.requireBuyer, load.accountLayout, load.addresses],
   [ROUTES.signUp]: [load.buyerLayout, load.signUp],
   [ROUTES.seller]: [load.sellerLayout, load.trackSold],
   [ROUTES.sellerProducts]: [load.sellerLayout, load.sellHome],
@@ -112,8 +124,11 @@ const RouterIndex = () => {
             path={ROUTES.signUp}
             element={<SignUp />}
           />
-          <Route path={ROUTES.account}>
-            <Route index element={<ComingSoon title="Your account" phase="Phase D" />} />
+          <Route
+            path={ROUTES.account}
+            element={<RequireBuyer><AccountLayout /></RequireBuyer>}
+          >
+            <Route index element={<Overview />} />
             <Route
               path={ROUTES.accountOrders}
               element={<TrackBought />}
@@ -124,7 +139,7 @@ const RouterIndex = () => {
             />
             <Route
               path={ROUTES.accountAddresses}
-              element={<ComingSoon title="Your addresses" phase="Phase F" />}
+              element={<Addresses />}
             />
             <Route
               path={ROUTES.accountPayments}
@@ -132,7 +147,7 @@ const RouterIndex = () => {
             />
             <Route
               path={ROUTES.accountProfile}
-              element={<ComingSoon title="Your profile" phase="Phase F" />}
+              element={<Profile />}
             />
             <Route
               path={ROUTES.accountSaved}

@@ -9,6 +9,13 @@ import type { OutputBundle, OutputChunk } from "rollup";
 // the largest paint on /
 const HERO_SIZES = "100vw";
 
+// every account page is guarded and sits in the account layout
+const ACCOUNT_SOURCES = [
+  "layout/BuyerLayout.tsx",
+  "components/RequireBuyer.tsx",
+  "pages/Account/AccountLayout.tsx",
+];
+
 // The code each route needs, as source files (mirrors START_CODE in
 // src/routes/Index.tsx), keyed by startKey. Destination pages and layouts
 // are lazy-loaded.
@@ -19,7 +26,9 @@ const ROUTE_SOURCES: Record<string, string[]> = {
   "/p/*": ["layout/BuyerLayout.tsx", "pages/Buy/Product.tsx"],
   "/store/*": ["layout/BuyerLayout.tsx", "pages/Buy/StorePage.tsx"],
   [ROUTES.cart]: ["layout/BuyerLayout.tsx", "pages/Buy/Cart.tsx"],
-  [ROUTES.accountOrders]: ["layout/BuyerLayout.tsx", "pages/Buy/TrackBought.tsx"],
+  [ROUTES.account]: [...ACCOUNT_SOURCES, "pages/Account/Overview.tsx"],
+  [ROUTES.accountOrders]: [...ACCOUNT_SOURCES, "pages/Buy/TrackBought.tsx"],
+  [ROUTES.accountAddresses]: [...ACCOUNT_SOURCES, "pages/Account/Addresses.tsx"],
   [ROUTES.signUp]: ["layout/BuyerLayout.tsx", "pages/SignUp.tsx"],
   [ROUTES.seller]: ["layout/SellerLayout.tsx", "pages/Sell/TrackSold.tsx"],
   [ROUTES.sellerProducts]: ["layout/SellerLayout.tsx", "pages/Sell/Home.tsx"],

@@ -21,6 +21,7 @@ interface SignUpFields {
   userName: string;
   address: string;
   optAddress: string;
+  city: string;
   zipCode: string;
   phoneNum: string;
 }
@@ -73,13 +74,12 @@ const useAuth = () => {
       notificationsSeenAt: now,
       addresses: [
         {
-          id: uuid(),
+          id: `addr-${uuid()}`,
           label: "Home",
           name,
           line1: fields.address.trim(),
           ...(optAddress && { line2: optAddress }),
-          // the form has no city field; the address book fills it in later
-          city: "",
+          city: fields.city.trim(),
           zipCode: fields.zipCode.trim(),
           phoneNum: fields.phoneNum.trim(),
           isDefault: true,
@@ -97,11 +97,15 @@ const useAuth = () => {
     });
   };
   // Names are unique within the current role, ignoring case and outer spaces.
-  const isNameTaken = (userName: string) => {
+  // exceptId: the account being renamed may keep its own name.
+  const isNameTaken = (userName: string, exceptId?: string) => {
     const name = userName.trim().toLowerCase();
     return (
       (role === "buyer" && name === GUEST_NAME.toLowerCase()) ||
-      accounts.some((account) => account.name.trim().toLowerCase() === name)
+      accounts.some(
+        (account) =>
+          account.id !== exceptId && account.name.trim().toLowerCase() === name,
+      )
     );
   };
 

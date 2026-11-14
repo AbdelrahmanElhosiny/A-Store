@@ -106,11 +106,8 @@ describe("mode layouts", () => {
 describe("route coverage", () => {
   it.each([
     [ROUTES.checkout, "Checkout", "Phase D"],
-    [ROUTES.account, "Your account", "Phase D"],
     [ROUTES.accountOrder("order-1"), "Order details", "Phase D"],
-    [ROUTES.accountAddresses, "Your addresses", "Phase F"],
     [ROUTES.accountPayments, "Payment methods", "Phase F"],
-    [ROUTES.accountProfile, "Your profile", "Phase F"],
     [ROUTES.accountSaved, "Saved items", "Phase F"],
     [ROUTES.sellerProduct("item-1"), "Product details", "Phase E"],
     [ROUTES.sellerOrders, "Orders", "Phase E"],
@@ -120,9 +117,46 @@ describe("route coverage", () => {
     [ROUTES.sellerStore, "Your store", "Phase E"],
   ])("renders the placeholder at %s", async (route, title, phase) => {
     const seed = buildSeed(Date.now());
-    renderWithStore(app, { route, preloadedState: { ...seed, session: { ...seed.session, sellerId: "acc-mona" } } });
+    renderWithStore(app, { route, preloadedState: { ...seed, session: { ...seed.session, buyerId: "acc-ahmed", sellerId: "acc-mona" } } });
     expect(await screen.findByRole("heading", { name: title, level: 2 })).toBeInTheDocument();
     expect(screen.getByText(`Arrives in ${phase}.`)).toBeInTheDocument();
+  });
+
+  it.each([
+    [ROUTES.account, "Hello, Ahmed", "Overview"],
+    [ROUTES.accountAddresses, "Your addresses", "Your addresses"],
+    [ROUTES.accountProfile, "Your profile", "Profile"],
+  ])("renders the account page at %s inside the account nav", async (route, title, current) => {
+    const seed = buildSeed(Date.now());
+    renderWithStore(app, { route, preloadedState: { ...seed, session: { ...seed.session, buyerId: "acc-ahmed" } } });
+    const heading = await screen.findByRole("heading", { name: title, level: 2 });
+    expect(heading.closest(".buy")).not.toBeNull();
+    const nav = within(screen.getByRole("navigation", { name: "Your account" }));
+    expect(nav.getAllByRole("link").map((link) => link.textContent)).toEqual(
+      ["Overview", "Orders", "Your addresses", "Payment methods", "Profile"],
+    );
+    expect(nav.getByRole("link", { name: current })).toHaveAttribute("aria-current", "page");
+    expect(nav.getAllByRole("link").filter((link) => link.hasAttribute("aria-current"))).toHaveLength(1);
+  });
+
+  it("the overview links each part of the account", async () => {
+    const seed = buildSeed(Date.now());
+    const orders = seed.orders.filter(({ buyerId }) => buyerId === "acc-ahmed").sort((a, b) => b.placedAt - a.placedAt);
+    renderWithStore(app, { route: ROUTES.account, preloadedState: { ...seed, session: { ...seed.session, buyerId: "acc-ahmed" } } });
+    await screen.findByRole("heading", { name: "Hello, Ahmed", level: 2 });
+    expect(document.title).toBe("Your account · A-Store");
+    const page = within(screen.getByRole("main"));
+    const tile = (path: string) => page.getAllByRole("link").find((link) => link.getAttribute("href") === path && !link.closest("nav"))!;
+    expect(tile(ROUTES.accountOrders)).toHaveTextContent(`${orders.length} orders, latest ${orders[0].number}`);
+    expect(tile(ROUTES.accountAddresses)).toHaveTextContent("Home: 14 Nile Street, Cairo");
+    expect(tile(ROUTES.accountPayments)).toHaveTextContent("Manage cards and cash on delivery");
+    expect(tile(ROUTES.accountProfile)).toHaveTextContent("Profile");
+  });
+
+  it("guards the account area for a guest", async () => {
+    renderWithStore(app, { route: ROUTES.accountAddresses });
+    expect(await screen.findByRole("heading", { name: "Log in to see your account", level: 2 })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Your account" })).toBeNull();
   });
 
   it("shows buyer links and the selected cart count on the home grid", async () => {
