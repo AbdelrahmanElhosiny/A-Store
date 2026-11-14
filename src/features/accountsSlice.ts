@@ -5,7 +5,15 @@ import { buildSeed, initialSeed } from "../seed/buildSeed";
 import { mergeCarts } from "./cart";
 import { removeItem } from "./itemSlice";
 import { logIn } from "./sessionSlice";
-import { Account, Address, BuyerAccount, CartLine, SellerAccount } from "./types";
+import type { NewCard } from "./cardUtils";
+import {
+  Account,
+  Address,
+  BuyerAccount,
+  CartLine,
+  PaymentMethod,
+  SellerAccount,
+} from "./types";
 
 // what the address form edits: everything but the id and the default flag
 export type AddressFields = Omit<Address, "id" | "isDefault">;
@@ -23,9 +31,32 @@ const dropEmptyLine2 = (address: Address) => {
   if (!address.line2) delete address.line2;
 };
 
+// cash on delivery: every buyer has it, and it can't be removed or renamed
+const COD_ID = "cod";
+const NICKNAME_MAX = 24;
+
+// A saved card, field by field: whatever else the caller passed (a full
+// number, a CVV) is dropped here, not stored.
+const toMethod = (card: NewCard, id: string): PaymentMethod => {
+  const method: PaymentMethod = {
+    id,
+    kind: "card",
+    brand: card.brand,
+    last4: String(card.last4).slice(-4),
+    expMonth: card.expMonth,
+    expYear: card.expYear,
+    holder: card.holder,
+    isDefault: false,
+  };
+  const nickname = card.nickname?.trim().slice(0, NICKNAME_MAX);
+  if (nickname) method.nickname = nickname;
+  return method;
+};
+
 // Every reducer below leaves the state as it was (same reference) when the
 // buyer or the address isn't found. A buyer with any addresses always has
-// exactly one default.
+// exactly one default; so does every buyer's list of payment methods, which
+// always holds cash on delivery.
 
 const accountsSlice = createSlice({
   name: "accounts",
@@ -110,6 +141,61 @@ const accountsSlice = createSlice({
       });
     },
 
+    // addPaymentMethod: a card from the add-card form (see toSavedCard)
+    addPaymentMethod: {
+      prepare: (buyerId: string, card: NewCard, makeDefault = false) => ({
+        payload: { buyerId, method: toMethod(card, `pm-${uuid()}`), makeDefault },
+      }),
+      reducer: (
+        state,
+        action: PayloadAction<{ buyerId: string; method: PaymentMethod; makeDefault: boolean }>,
+      ) => {
+        const { buyerId, method, makeDefault } = action.payload;
+        const buyer = findBuyer(state, buyerId);
+        if (!buyer || method.kind !== "card") return;
+        if (makeDefault) buyer.paymentMethods.forEach((other) => { other.isDefault = false; });
+        // copied again: the reducer never trusts the payload's extra keys
+        const added = toMethod(method as NewCard, method.id);
+        added.isDefault = makeDefault;
+        buyer.paymentMethods.push(added);
+      },
+    },
+
+    // updatePaymentMethod: only the nickname; "" removes it
+    updatePaymentMethod: (
+      state,
+      action: PayloadAction<{ buyerId: string; id: string; changes: { nickname: string } }>,
+    ) => {
+      const { buyerId, id, changes } = action.payload;
+      if (id === COD_ID) return;
+      const method = findBuyer(state, buyerId)?.paymentMethods.find((m) => m.id === id);
+      if (!method) return;
+      const nickname = changes.nickname.trim().slice(0, NICKNAME_MAX);
+      if (nickname) method.nickname = nickname;
+      else delete method.nickname;
+    },
+
+    // removePaymentMethod: a removed default passes to cash on delivery
+    removePaymentMethod: (state, action: PayloadAction<{ buyerId: string; id: string }>) => {
+      const { buyerId, id } = action.payload;
+      if (id === COD_ID) return;
+      const buyer = findBuyer(state, buyerId);
+      const index = buyer?.paymentMethods.findIndex((m) => m.id === id) ?? -1;
+      if (!buyer || index === -1) return;
+      const [removed] = buyer.paymentMethods.splice(index, 1);
+      const cod = buyer.paymentMethods.find((m) => m.id === COD_ID);
+      if (removed.isDefault && cod) cod.isDefault = true;
+    },
+
+    setDefaultPaymentMethod: (state, action: PayloadAction<{ buyerId: string; id: string }>) => {
+      const { buyerId, id } = action.payload;
+      const buyer = findBuyer(state, buyerId);
+      if (!buyer?.paymentMethods.some((m) => m.id === id)) return;
+      buyer.paymentMethods.forEach((method) => {
+        method.isDefault = method.id === id;
+      });
+    },
+
     // renameBuyer: the profile page checks the name is free
     renameBuyer: (state, action: PayloadAction<{ buyerId: string; name: string }>) => {
       const buyer = findBuyer(state, action.payload.buyerId);
@@ -146,6 +232,10 @@ export const {
   updateAddress,
   removeAddress,
   setDefaultAddress,
+  addPaymentMethod,
+  updatePaymentMethod,
+  removePaymentMethod,
+  setDefaultPaymentMethod,
   renameBuyer,
 } = accountsSlice.actions;
 export default accountsSlice.reducer;

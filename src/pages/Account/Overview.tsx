@@ -2,9 +2,11 @@ import styled from "@emotion/styled";
 import { Link } from "react-router-dom";
 import { useAppSelector } from "../../app/hooks";
 import { ROUTES } from "../../constant/routes";
+import { paymentLabel } from "../../features/cardUtils";
 import {
   selectActiveBuyer,
   selectDefaultAddress,
+  selectDefaultPaymentMethod,
   selectOrdersForBuyer,
 } from "../../features/selectors";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
@@ -16,6 +18,7 @@ const Overview = () => {
   useDocumentTitle("Your account");
   const buyer = useAppSelector(selectActiveBuyer);
   const address = useAppSelector(selectDefaultAddress);
+  const payment = useAppSelector(selectDefaultPaymentMethod);
   const orders = useAppSelector((state) =>
     selectOrdersForBuyer(state, buyer?.id ?? ""),
   );
@@ -31,7 +34,11 @@ const Overview = () => {
   const tiles = [
     { title: "Orders", text: ordersText, path: ROUTES.accountOrders },
     { title: "Your addresses", text: addressText, path: ROUTES.accountAddresses },
-    { title: "Payment methods", text: "Manage cards and cash on delivery", path: ROUTES.accountPayments },
+    {
+      title: "Payment methods",
+      text: payment ? paymentLabel(payment) : "Manage cards and cash on delivery",
+      path: ROUTES.accountPayments,
+    },
     { title: "Profile", text: "Your name and when you joined", path: ROUTES.accountProfile },
   ];
 

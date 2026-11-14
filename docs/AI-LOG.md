@@ -444,3 +444,57 @@ Browser checks not run, at 360 px and 1280 px:
 - No sideways scroll at 360 px; the side nav and the phone row; both themes.
 
 **Changed by hand:** —
+
+## 20. Payment methods: cards (brand, last 4, expiry only) and cash on delivery (Claude Code)
+
+**Prompt:** Phase D, task 4: build the "Payment methods" page. Buyers can add a card, rename it, make it the default or remove it. Cash on delivery is always there and can't be removed. Only the brand, last 4 digits, expiry, holder and nickname are ever stored. The full number and the CVV stay in the form, are cleared on Save, and a test has to prove they never reach Redux or localStorage. A failed submit moves focus to the first field in error.
+
+**Changes**
+- `features/cardUtils.ts` (pure):
+  - Brand labels, lengths and CVV lengths, plus the Visa and Mastercard test numbers.
+  - `detectBrand`: Visa 4; Mastercard 51–55 and 2221–2720; Amex 34 and 37.
+  - `luhnValid` and `parseExpiry` ("MM/YY", "MM / YY" or "MMYY").
+  - `isExpired`: a card is good through the last day of its month, in local time.
+  - `formatCardNumber` (groups of 4, Amex 4-6-5), `formatExpiry` and `paymentLabel`.
+  - `toSavedCard`: copies field by field and never spreads the form's values.
+- `accountsSlice` gains:
+  - `addPaymentMethod`: ids are `pm-<uuid>`. The prepare and the reducer both copy the card field by field, so a full number or a CVV passed by mistake is dropped.
+  - `updatePaymentMethod`: changes the nickname only. It is trimmed and capped at 24, `""` removes it, and `cod` is ignored.
+  - `removePaymentMethod`: `cod` can't be removed, and a removed default passes to `cod`.
+  - `setDefaultPaymentMethod`.
+- `selectDefaultPaymentMethod` returns the active buyer's default.
+- `pages/Account/AddCardForm.tsx` (Formik, local state only):
+  - The card number is numeric with `autoComplete="off"`, is shown in groups, and has the brand as its end adornment.
+  - The other fields are the name on the card, the expiry (the slash goes in by itself) and the security code, all `autoComplete="off"`, plus an optional nickname and "Make this my default payment method".
+  - The demo help text names both test numbers, with "Use test Visa" and "Use test Mastercard".
+  - It checks the messages from the brief in order.
+  - Save dispatches `toSavedCard`, then resets the form, then calls `onDone(id)`.
+- `components/form/FocusFirstError.tsx`: after a submit that fails validation, it focuses the first field in error, in form order.
+- `pages/Account/Payments.tsx`:
+  - Cash on delivery comes first ("Pay when it arrives"), then the cards.
+  - A card row shows the nickname in bold when set, then "Visa ending 4242, expires 12/28", the holder, and the "Default" and "Expired" chips.
+  - The buttons are Rename (a one-field dialog), Remove ("Remove this card?", "Keep it") and Make default. Make default is hidden on the default and on expired cards.
+  - "Add a card" opens the form in a dialog.
+  - The toasts are "Card saved" and "Card removed". Focus goes to the heading after a removal.
+  - Both forms (`AddCardForm` and `RenameCardForm`) load when the page is idle, not with it.
+- The Overview's payment tile shows the default's label, e.g. "Visa ending 4242".
+- Routes: `/account/payments` shows the page, and `START_CODE` and `ROUTE_SOURCES` gain it.
+- `redirects.test.tsx`:
+  - Payments moves from the placeholder table to the account pages table, which now also checks that no "Arrives in …" placeholder text shows.
+  - The overview tile now expects "Visa ending 4242".
+  - The long saved-data reload test gets a 15 s timeout. Every page rendered earlier in the file leaves its styles in jsdom, and adding this page's styles took it from about 2.5 s to just over 5 s in the full suite.
+- `useAuth` is unchanged: sign-up already gives a new buyer cash on delivery as the default.
+
+**Check:**
+- The cardUtils, reducer, form and page tests failed before the code existed. The sign-up cash-on-delivery test passed from the start, because `useAuth` already did it.
+- The leak test types `4242 4242 4242 4242` and `123` and saves. Neither the store nor `localStorage` (after `saveState`) holds the number, no stored method has a run of 13–19 digits or a `number`, `cvv` or `cvc` key, and the number and code fields are empty afterwards.
+- `npm test` passes (353 tests, 48 files). The only stderr is the known Emotion "already loaded" warning.
+- `npm run lint` passes with max-warnings 0, and `npm run build` passes.
+- In the built `index.html`, measured with node gzip, `/account/payments` is 29 files and 52.70 KiB. Before the rename field was lazy-loaded it was 68.70 KiB.
+
+Browser checks not run, at 360 px and 1280 px:
+- As Nour, add `5555 5555 5555 4444` and refresh: DevTools → Local Storage holds no `5555555555554444`.
+- Rename the card, make it the default, then remove it.
+- No sideways scroll at 360 px; the rows wrapping their buttons; both themes; focus after a failed Save and after a removal.
+
+**Changed by hand:** —

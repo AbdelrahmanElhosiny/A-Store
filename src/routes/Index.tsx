@@ -20,6 +20,7 @@ const load = {
   accountLayout: () => import("../pages/Account/AccountLayout"),
   overview: () => import("../pages/Account/Overview"),
   addresses: () => import("../pages/Account/Addresses"),
+  payments: () => import("../pages/Account/Payments"),
   profile: () => import("../pages/Account/Profile"),
   sellerLayout: () => import("../layout/SellerLayout"),
   sellHome: () => import("../pages/Sell/Home"),
@@ -43,6 +44,7 @@ const RequireBuyer = lazy(load.requireBuyer);
 const AccountLayout = lazy(load.accountLayout);
 const Overview = lazy(load.overview);
 const Addresses = lazy(load.addresses);
+const Payments = lazy(load.payments);
 const Profile = lazy(load.profile);
 const SellerLayout = lazy(load.sellerLayout);
 const SellHome = lazy(load.sellHome);
@@ -70,6 +72,7 @@ const START_CODE: Record<string, (() => Promise<unknown>)[]> = {
   [ROUTES.account]: [load.buyerLayout, load.requireBuyer, load.accountLayout, load.overview],
   [ROUTES.accountOrders]: [load.buyerLayout, load.requireBuyer, load.accountLayout, load.trackBought],
   [ROUTES.accountAddresses]: [load.buyerLayout, load.requireBuyer, load.accountLayout, load.addresses],
+  [ROUTES.accountPayments]: [load.buyerLayout, load.requireBuyer, load.accountLayout, load.payments],
   [ROUTES.signUp]: [load.buyerLayout, load.signUp],
   [ROUTES.seller]: [load.sellerLayout, load.trackSold],
   [ROUTES.sellerProducts]: [load.sellerLayout, load.sellHome],
@@ -143,7 +146,7 @@ const RouterIndex = () => {
             />
             <Route
               path={ROUTES.accountPayments}
-              element={<ComingSoon title="Payment methods" phase="Phase F" />}
+              element={<Payments />}
             />
             <Route
               path={ROUTES.accountProfile}

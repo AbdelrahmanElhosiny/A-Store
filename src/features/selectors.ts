@@ -9,6 +9,7 @@ import {
   BuyerAccount,
   Item,
   Order,
+  PaymentMethod,
   SellerAccount,
   Shipment,
   Store,
@@ -209,4 +210,11 @@ export const selectToShipCount = createSelector(
 export const selectDefaultAddress = createSelector(
   [selectActiveBuyer],
   (buyer): Address | null => buyer?.addresses.find(({ isDefault }) => isDefault) ?? null,
+);
+
+// the active buyer's default way to pay (cash on delivery when no card is)
+export const selectDefaultPaymentMethod = createSelector(
+  [selectActiveBuyer],
+  (buyer): PaymentMethod | null =>
+    buyer?.paymentMethods.find(({ isDefault }) => isDefault) ?? null,
 );

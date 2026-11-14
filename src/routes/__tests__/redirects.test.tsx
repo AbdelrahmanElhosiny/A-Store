@@ -107,7 +107,6 @@ describe("route coverage", () => {
   it.each([
     [ROUTES.checkout, "Checkout", "Phase D"],
     [ROUTES.accountOrder("order-1"), "Order details", "Phase D"],
-    [ROUTES.accountPayments, "Payment methods", "Phase F"],
     [ROUTES.accountSaved, "Saved items", "Phase F"],
     [ROUTES.sellerProduct("item-1"), "Product details", "Phase E"],
     [ROUTES.sellerOrders, "Orders", "Phase E"],
@@ -125,12 +124,15 @@ describe("route coverage", () => {
   it.each([
     [ROUTES.account, "Hello, Ahmed", "Overview"],
     [ROUTES.accountAddresses, "Your addresses", "Your addresses"],
+    [ROUTES.accountPayments, "Payment methods", "Payment methods"],
     [ROUTES.accountProfile, "Your profile", "Profile"],
   ])("renders the account page at %s inside the account nav", async (route, title, current) => {
     const seed = buildSeed(Date.now());
     renderWithStore(app, { route, preloadedState: { ...seed, session: { ...seed.session, buyerId: "acc-ahmed" } } });
     const heading = await screen.findByRole("heading", { name: title, level: 2 });
     expect(heading.closest(".buy")).not.toBeNull();
+    // the real page, not the placeholder with the same title
+    expect(screen.queryByText(/^Arrives in Phase/)).toBeNull();
     const nav = within(screen.getByRole("navigation", { name: "Your account" }));
     expect(nav.getAllByRole("link").map((link) => link.textContent)).toEqual(
       ["Overview", "Orders", "Your addresses", "Payment methods", "Profile"],
@@ -149,7 +151,7 @@ describe("route coverage", () => {
     const tile = (path: string) => page.getAllByRole("link").find((link) => link.getAttribute("href") === path && !link.closest("nav"))!;
     expect(tile(ROUTES.accountOrders)).toHaveTextContent(`${orders.length} orders, latest ${orders[0].number}`);
     expect(tile(ROUTES.accountAddresses)).toHaveTextContent("Home: 14 Nile Street, Cairo");
-    expect(tile(ROUTES.accountPayments)).toHaveTextContent("Manage cards and cash on delivery");
+    expect(tile(ROUTES.accountPayments)).toHaveTextContent("Visa ending 4242");
     expect(tile(ROUTES.accountProfile)).toHaveTextContent("Profile");
   });
 
@@ -233,5 +235,7 @@ describe("mode sessions across navigation", () => {
     expect(reloaded.store.getState().session).toMatchObject({ buyerId: "acc-ahmed", sellerId: null });
     const buyer = reloaded.store.getState().accounts.find(({ id }) => id === "acc-ahmed");
     expect(buyer?.role === "buyer" && buyer.cart).toEqual(cart);
-  });
+    // two full app renders with dozens of role queries: jsdom matches every
+    // style rule the earlier tests left in the page, so give it room
+  }, 15_000);
 });
