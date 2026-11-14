@@ -1,0 +1,103 @@
+import { describe, expect, it } from "vitest";
+import keyBy from "lodash/keyBy";
+import { buildSeed } from "../../../seed/buildSeed";
+import { Item } from "../../types";
+import { EMPTY_QUERY, ListingQuery } from "../listingQuery";
+import { ListingContext, applyListing, facetCounts, matchesSearch } from "../applyListing";
+
+const seed = buildSeed(0);
+const unitsSold: Record<string, number> = {};
+seed.orders.forEach((order) =>
+  order.shipments
+    .filter(({ status }) => status !== "cancelled")
+    .forEach((shipment) =>
+      shipment.lines.forEach(({ itemId, quantity }) => {
+        unitsSold[itemId] = (unitsSold[itemId] ?? 0) + quantity;
+      }),
+    ),
+);
+const ctx: ListingContext = { storesById: keyBy(seed.stores, "id"), unitsSold };
+const byName = (name: string) => seed.items.find((item) => item.name === name)!;
+const run = (query: Partial<ListingQuery>, items: Item[] = seed.items) =>
+  applyListing(items, { ...EMPTY_QUERY, ...query }, ctx);
+const names = (items: Item[]) => items.map(({ name }) => name);
+// the accessories page's store options: its items, as Category passes them
+const accessories = seed.items.filter(({ category }) => category === "accessories");
+const storeCounts = (query: Partial<ListingQuery>) =>
+  Object.fromEntries(
+    facetCounts(accessories, { ...EMPTY_QUERY, ...query }, ctx).stores.map(({ store, count }) => [store.slug, count]),
+  );
+
+describe("applyListing", () => {
+  it("best-selling watches", () =>
+    expect(names(run({ category: "watches" }))).toEqual([
+      "Kids' digital watch",
+      "Diver watch, steel",
+      "Field watch, 38 mm",
+      "Minimal quartz watch",
+      "Smart watch",
+      "Chronograph, leather strap",
+    ]));
+
+  it("price sorts", () => {
+    expect(run({ category: "watches", sort: "price-asc" }).map(({ price }) => price)).toEqual([24, 59, 95, 129, 159, 189]);
+    expect(run({ category: "watches", sort: "price-desc" })[0].name).toBe("Diver watch, steel");
+  });
+
+  it("newest uses createdAt, ties by name", () => {
+    const base = byName("Ceramic mug");
+    const items: Item[] = [
+      { ...base, id: "x-old", name: "Zebra mug", createdAt: 100 },
+      { ...base, id: "x-b", name: "Bravo mug", createdAt: 200 },
+      { ...base, id: "x-a", name: "Alpha mug", createdAt: 200 },
+    ];
+    expect(names(run({ sort: "newest" }, items))).toEqual(["Alpha mug", "Bravo mug", "Zebra mug"]);
+  });
+
+  it("price range and stock", () => {
+    expect(names(run({ category: "bags", min: 30, max: 90 })).sort()).toEqual(
+      ["City backpack", "Laptop sleeve, 14 inch", "Crossbody sling", "Hiking daypack, 28 L"].sort(),
+    );
+    expect(run({ category: "bags", min: 30, max: 90, inStock: true })).toHaveLength(3);
+  });
+
+  it("filters by store slug", () => {
+    expect(run({ category: "accessories", stores: ["carry-co"] })).toHaveLength(2);
+    expect(run({ category: "accessories", stores: ["carry-co", "tick-tock"] })).toHaveLength(4);
+  });
+
+  it("unknown store slug is ignored", () => {
+    expect(run({ category: "watches", stores: ["nope"] })).toHaveLength(6);
+    expect(run({ category: "accessories", stores: ["nope", "carry-co"] })).toHaveLength(2);
+  });
+
+  it("store facet counts", () => {
+    expect(storeCounts({})).toEqual({ "tick-tock": 2, "carry-co": 2, "pocket-signal": 3 });
+    expect(storeCounts({ inStock: true })).toEqual({ "tick-tock": 2, "carry-co": 2, "pocket-signal": 2 });
+    expect(storeCounts({ stores: ["carry-co"] })).toEqual({ "tick-tock": 2, "carry-co": 2, "pocket-signal": 3 });
+    // a store with items after the search stays listed at 0 (shown disabled)
+    const all = facetCounts(seed.items, { ...EMPTY_QUERY, category: "accessories" }, ctx).stores;
+    expect(all.find(({ store }) => store.slug === "hearth-lane")?.count).toBe(0);
+  });
+
+  it("store facet lists stores left after q, sorted by name; categories in order without zeros", () => {
+    const facets = facetCounts(seed.items, { ...EMPTY_QUERY, q: "watch" }, ctx);
+    expect(facets.stores.map(({ store }) => store.name)).toEqual(["Tick & Tock"]);
+    expect(facets.categories).toEqual([
+      { id: "watches", label: "Watches", count: 5 }, // the chronograph never says "watch"
+      { id: "accessories", label: "Accessories", count: 2 },
+    ]);
+    // the category count ignores the category filter itself
+    expect(facetCounts(seed.items, { ...EMPTY_QUERY, q: "watch", category: "watches" }, ctx).categories).toEqual(facets.categories);
+  });
+
+  it("matchesSearch", () => {
+    const backpack = byName("City backpack");
+    expect(matchesSearch(backpack, "Carry Co.", "laptop")).toBe(true); // a description word
+    expect(matchesSearch(backpack, "Carry Co.", "carry")).toBe(true); // the store name
+    expect(matchesSearch(backpack, "Carry Co.", "CITY Backpack")).toBe(true);
+    expect(matchesSearch(backpack, "Carry Co.", "")).toBe(true);
+    expect(matchesSearch({ ...backpack, name: "Red tote" }, "Carry Co.", "red bag")).toBe(false);
+    expect(matchesSearch({ ...backpack, name: "Red bag" }, "Carry Co.", "red bag")).toBe(true);
+  });
+});

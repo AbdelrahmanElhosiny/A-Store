@@ -1,156 +1,152 @@
-import { useEffect, useRef, useState } from "react";
+import { useId, useMemo } from "react";
+import { Link } from "react-router-dom";
 import styled from "@emotion/styled";
-import { keyframes } from "@emotion/react";
 import { Button } from "@mui/material";
-import AddShoppingCartIcon from "@mui/icons-material/AddShoppingCart";
-import CheckIcon from "@mui/icons-material/Check";
-import { Item } from "../../features/types";
-import ProductCard from "../../components/ProductCard";
-import CartStepper from "../../components/CartStepper";
-import { color } from "../../styles/tokens";
-import useBuy from "./useBuy";
-import { AnimatePresence, m } from "motion/react";
-import { listItem } from "../../styles/motion";
+import countBy from "lodash/countBy";
+import { useAppSelector } from "../../app/hooks";
+import { CATEGORIES } from "../../constant/categories";
+import { ROUTES } from "../../constant/routes";
+import {
+  selectCategoryCounts,
+  selectNewArrivals,
+  selectShopItems,
+  selectStores,
+  selectStoresById,
+  selectUnitsSoldByItem,
+} from "../../features/selectors";
+import { applyListing } from "../../features/listing/applyListing";
+import { EMPTY_QUERY } from "../../features/listing/listingQuery";
+import BuyCard from "../../components/BuyCard";
+import StoreCard from "../../components/StoreCard";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
+import { media } from "../../styles/breakpoints";
+import font from "../../styles/font";
+import { color } from "../../styles/tokens";
+import buy640Avif from "../../assets/home/buy-640.avif";
+import buy900Avif from "../../assets/home/buy-900.avif";
+import buy1200Avif from "../../assets/home/buy-1200.avif";
+import buy640Webp from "../../assets/home/buy-640.webp";
+import buy900Webp from "../../assets/home/buy-900.webp";
+import buy1200Webp from "../../assets/home/buy-1200.webp";
 
-// the first row on a wide screen: their pictures load before the rest
-const PRIORITY_CARDS = 4;
+// The banner is as wide as the page. Must match HERO_SIZES in vite.config.ts,
+// which preloads the AVIF set on a fresh visit to /.
+const HERO_SIZES = "100vw";
+const HERO_AVIF = `${buy640Avif} 640w, ${buy900Avif} 900w, ${buy1200Avif} 1200w`;
+const HERO_WEBP = `${buy640Webp} 640w, ${buy900Webp} 900w, ${buy1200Webp} 1200w`;
 
-// how long "Added" shows (it fades out at the end) before the stepper
-const ADDED_MS = 1200;
-
-interface CardProps {
-  item: Item;
-  quantity: number;
-  onAdd: (item: Item) => void;
-  onChangeNum: (item: Item, quantity: number) => void;
-  isPriority: boolean;
-}
-
-// One card. Not in the cart: "Add to cart". After a click: "Added",
-// which fades into − n + and a clear button. Back at 0: "Add to cart".
-const BuyCard: React.FC<CardProps> = ({
-  item,
-  quantity,
-  onAdd,
-  onChangeNum,
-  isPriority,
-}) => {
-  const [isJustAdded, setIsJustAdded] = useState(false);
-  const addRef = useRef<HTMLButtonElement>(null);
-  const plusRef = useRef<HTMLButtonElement>(null);
-  // where keyboard focus goes after the button and the stepper swap
-  const focusNext = useRef<"plus" | "add" | null>(null);
-  const showStepper = quantity > 0 && !isJustAdded;
-
-  useEffect(() => {
-    if (!isJustAdded) return;
-    const timer = setTimeout(() => {
-      if (document.activeElement === addRef.current) focusNext.current = "plus";
-      setIsJustAdded(false);
-    }, ADDED_MS);
-    return () => clearTimeout(timer);
-  }, [isJustAdded]);
-
-  useEffect(() => {
-    if (focusNext.current === "plus") plusRef.current?.focus();
-    if (focusNext.current === "add") addRef.current?.focus();
-    focusNext.current = null;
-  }, [showStepper]);
-
-  const handleAdd = () => {
-    if (isJustAdded) return;
-    onAdd(item);
-    setIsJustAdded(true);
-  };
-
-  const handleChangeNum = (next: number) => {
-    if (next <= 0) focusNext.current = "add";
-    onChangeNum(item, next);
-  };
-
-  return (
-    <ProductCard item={item} isPriority={isPriority}>
-      {showStepper ? (
-        <CartStepper
-          ref={plusRef}
-          className="stepper-in"
-          itemName={item.name}
-          value={quantity}
-          max={item.stockNum}
-          onChange={handleChangeNum}
-        />
-      ) : (
-        <Button
-          ref={addRef}
-          variant="contained"
-          className={`add-button${isJustAdded ? " added" : ""}`}
-          startIcon={isJustAdded ? <CheckIcon /> : <AddShoppingCartIcon />}
-          onClick={handleAdd}
-        >
-          {isJustAdded ? (
-            <span className="added-label">Added</span>
-          ) : (
-            "Add to cart"
-          )}
-        </Button>
-      )}
-    </ProductCard>
-  );
-};
+const productsLabel = (count: number) =>
+  `${count} ${count === 1 ? "product" : "products"}`;
 
 // -----------------
 // JSX
 // -----------------
-const BuyHome = () => {
-  const { items, cart, addItemToCart, setCartQuantity } = useBuy();
-  const [announcement, setAnnouncement] = useState("");
+// The store home: a banner, the categories, the stores and what's new
+const Home = () => {
   useDocumentTitle("Shop");
-  const quantityOf = (id: string) =>
-    cart.find(({ itemId }) => itemId === id)?.quantity ?? 0;
+  const items = useAppSelector(selectShopItems);
+  const stores = useAppSelector(selectStores);
+  const storesById = useAppSelector(selectStoresById);
+  const unitsSold = useAppSelector(selectUnitsSoldByItem);
+  const categoryCounts = useAppSelector(selectCategoryCounts);
+  const newArrivals = useAppSelector(selectNewArrivals);
+  const categoriesId = useId();
+  const storesId = useId();
+  const newId = useId();
 
-  const handleAdd = (item: Item) => {
-    addItemToCart(item);
-    // screen readers hear what the button shows
-    setAnnouncement(`${item.name} added to cart`);
-  };
-
-  const handleChangeNum = (item: Item, next: number) => {
-    setCartQuantity(item.id, next);
-    setAnnouncement(
-      next > 0
-        ? `${next} ${item.name} in cart`
-        : `${item.name} removed from cart`,
-    );
-  };
-
-  const inStock = items.filter(({ stockNum }) => stockNum > 0);
+  // each category's picture: its best-selling item in stock
+  const tiles = useMemo(
+    () =>
+      CATEGORIES.map(({ id, label }) => ({
+        id,
+        label,
+        image: applyListing(
+          items,
+          { ...EMPTY_QUERY, category: id, inStock: true },
+          { storesById, unitsSold },
+        )[0]?.image,
+      })),
+    [items, storesById, unitsSold],
+  );
+  const productsPerStore = useMemo(() => countBy(items, "storeId"), [items]);
 
   return (
     <Holder>
-      <h2>Buy items</h2>
-      <p className="visually-hidden" aria-live="polite">
-        {announcement}
-      </p>
-      {inStock.length === 0 && (
-        <p className="empty">Nothing in stock right now. Check back soon.</p>
-      )}
-      <div className="container">
-        {/* items that sell out leave, new ones pop in */}
-        <AnimatePresence initial={false} mode="popLayout">
-          {inStock.map((item, index) => (
-            <m.div className="cell" key={item.id} {...listItem()}>
-              <BuyCard
-                item={item}
-                quantity={quantityOf(item.id)}
-                onAdd={handleAdd}
-                onChangeNum={handleChangeNum}
-                isPriority={index < PRIORITY_CARDS}
-              />
-            </m.div>
+      <section className="hero">
+        <picture>
+          <source type="image/avif" srcSet={HERO_AVIF} sizes={HERO_SIZES} />
+          <source type="image/webp" srcSet={HERO_WEBP} sizes={HERO_SIZES} />
+          <img
+            src={buy640Webp}
+            alt=""
+            loading="eager"
+            decoding="async"
+            // the largest thing on the page: fetch it first (lowercase:
+            // React 18 doesn't know fetchPriority yet)
+            {...{ fetchpriority: "high" }}
+            draggable={false}
+          />
+        </picture>
+        <div className="hero-text">
+          <h2>Four small stores, one cart</h2>
+          <p>
+            Watches, bags, phones and home goods from independent sellers. A
+            demo: no payment is taken.
+          </p>
+          <Button variant="contained" component={Link} to={ROUTES.search()}>
+            Shop all products
+          </Button>
+        </div>
+      </section>
+
+      <section aria-labelledby={categoriesId}>
+        <h2 id={categoriesId}>Shop by category</h2>
+        <ul className="tiles">
+          {tiles.map(({ id, label, image }) => (
+            <li key={id}>
+              <Link className="tile" to={ROUTES.category(id)}>
+                <span className="tile-frame">
+                  {image && (
+                    <img src={image} alt="" loading="lazy" decoding="async" />
+                  )}
+                </span>
+                <span className="tile-label">{label}</span>
+                <span className="tile-count">
+                  {productsLabel(categoryCounts[id])}
+                </span>
+              </Link>
+            </li>
           ))}
-        </AnimatePresence>
-      </div>
+        </ul>
+      </section>
+
+      <section aria-labelledby={storesId}>
+        <h2 id={storesId}>Our stores</h2>
+        <ul className="stores">
+          {stores.map((store) => (
+            <li key={store.id}>
+              <StoreCard
+                store={store}
+                productCount={productsPerStore[store.id] ?? 0}
+              />
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby={newId}>
+        <div className="section-head">
+          <h2 id={newId}>New arrivals</h2>
+          <Link className="see-all" to={`${ROUTES.search()}?sort=newest`}>
+            See all
+          </Link>
+        </div>
+        <div className="cards">
+          {newArrivals.map((item) => (
+            <BuyCard key={item.id} item={item} />
+          ))}
+        </div>
+      </section>
     </Holder>
   );
 };
@@ -158,62 +154,183 @@ const BuyHome = () => {
 // -----------------
 // Styled component
 // -----------------
-// "Added" holds, then fades; the stepper fades in after it
-const fadeOut = keyframes`
-  0%, 70% { opacity: 1; }
-  100% { opacity: 0; }
-`;
-const fadeIn = keyframes`
-  from { opacity: 0; }
-  to { opacity: 1; }
-`;
-
 const Holder = styled.div`
-  .container {
-    position: relative; /* for the leaving item (popLayout) */
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxl);
+
+  h2 {
+    margin: 0 0 var(--space-m);
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* -------- banner -------- */
+  .hero {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    min-height: clamp(280px, 38vw, 440px);
+    padding: var(--space-l);
+    overflow: hidden;
+    border: 1px solid ${color.bg2};
+    background-color: ${color.bg2};
+
+    picture,
+    img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    img {
+      object-fit: cover;
+      display: block;
+    }
+
+    ${media.phone} {
+      /* the text goes under the picture */
+      flex-direction: column;
+      align-items: stretch;
+      min-height: 0;
+      padding: 0;
+
+      picture {
+        position: relative;
+        display: block;
+        height: 200px;
+      }
+    }
+  }
+
+  .hero-text {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-s);
+    max-width: 520px;
+    padding: var(--space-l);
+    background-color: ${color.bg1};
+    border: 1px solid ${color.bg2};
+    box-shadow: var(--shadow-3);
+
+    h2 {
+      margin: 0;
+      font-size: clamp(1.5rem, 4vw, 2.25rem);
+      line-height: 1.15;
+    }
+
+    p {
+      margin: 0 0 var(--space-s);
+      color: ${color.fgMuted};
+    }
+
+    ${media.phone} {
+      max-width: none;
+      padding: var(--space-m);
+      border: none;
+      border-top: 4px solid ${color.primary};
+      box-shadow: none;
+    }
+  }
+
+  /* -------- categories -------- */
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: var(--space-m);
+  }
+
+  .tile {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background-color: ${color.bg1};
+    border: 1px solid ${color.bg2};
+    color: ${color.fg};
+    text-decoration: none;
+    transition:
+      transform 0.2s ease,
+      box-shadow 0.2s ease;
+
+    @media (hover: hover) {
+      &:hover {
+        transform: translate(-2px, -2px);
+        box-shadow: var(--shadow-2);
+        .tile-label {
+          color: ${color.primary};
+        }
+      }
+    }
+  }
+
+  .tile-frame {
+    display: block;
+    aspect-ratio: 4 / 3;
+    background-color: ${color.bg2};
+    border-bottom: 1px solid ${color.bg2};
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+  }
+
+  .tile-label {
+    padding: var(--space-s) var(--space-m) 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .tile-count {
+    ${font.Bold}
+    padding: 0 var(--space-m) var(--space-s);
+    font-size: 0.8rem;
+    color: ${color.fgMuted};
+  }
+
+  /* -------- stores -------- */
+  .stores {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+    gap: var(--space-m);
+
+    li {
+      display: grid;
+    }
+  }
+
+  /* -------- new arrivals -------- */
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-m);
+  }
+
+  .see-all {
+    ${font.Bold}
+    color: ${color.primary};
+  }
+
+  .cards {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
     gap: var(--space-l);
   }
-  /* the card fills its cell, so cards in a row stay the same height */
-  .cell {
-    display: grid;
-  }
-
-  .add-button {
-    flex: 1;
-    white-space: nowrap;
-
-    /* "Added" is the inverse of "Add to cart": page colour fill, accent text.
-       An inset outline instead of a border keeps the size the same. */
-    &.added,
-    &.added:hover {
-      background-color: ${color.bg};
-      color: ${color.primary};
-      box-shadow: inset 0 0 0 2px ${color.primary};
-    }
-  }
-
-  .MuiButton-startIcon:has(+ .added-label),
-  .added-label {
-    animation: ${fadeOut} ${ADDED_MS}ms ease forwards;
-  }
-
-  .stepper-in {
-    animation: ${fadeIn} 0.25s ease;
-  }
-
-  .empty {
-    color: ${color.fgMuted};
-  }
 
   @media (prefers-reduced-motion: reduce) {
-    .MuiButton-startIcon,
-    .added-label,
-    .stepper-in {
-      animation: none;
+    .tile {
+      transition: none;
     }
   }
 `;
 
-export default BuyHome;
+export default Home;

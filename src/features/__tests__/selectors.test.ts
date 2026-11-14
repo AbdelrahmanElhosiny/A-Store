@@ -4,7 +4,10 @@ import { buildSeed } from "../../seed/buildSeed";
 import { buildOrder } from "../orderBuild";
 import {
   selectBuyerAccounts,
+  selectCategoryCounts,
+  selectNewArrivals,
   selectToShipCount,
+  selectUnitsSoldByItem,
   selectDefaultAddress,
   selectCart,
   selectCartCount,
@@ -139,4 +142,33 @@ it("selectDefaultAddress", () => {
   expect(selectDefaultAddress(setupStore().getState())).toBeNull();
   seed.session.buyerId = "acc-ahmed";
   expect(selectDefaultAddress(setupStore(seed).getState())).toMatchObject({ city: "Cairo", label: "Home" });
+});
+
+describe("shop selectors", () => {
+  it("selectUnitsSoldByItem counts ordered units, not cancelled ones", () => {
+    const state = setupStore(buildSeed(0)).getState();
+    const units = selectUnitsSoldByItem(state);
+    expect(units["item-hl-ceramic-mug"]).toBe(4);
+    expect(Object.values(units).reduce((sum, n) => sum + n, 0)).toBe(27);
+    expect(units).not.toHaveProperty("item-ps-headphones");
+    expect(selectUnitsSoldByItem(state)).toBe(units);
+
+    const base = stateWith();
+    const cancelled = orderAt(base, "c", 100, [{ itemId: "item-ps-headphones", quantity: 3 }]);
+    cancelled.shipments.forEach((shipment) => { shipment.status = "cancelled"; });
+    expect(selectUnitsSoldByItem(stateWith({ orders: [cancelled] }))).toEqual({});
+  });
+
+  it("selectCategoryCounts counts active items, sold out included", () => {
+    const state = setupStore(buildSeed(0)).getState();
+    expect(selectCategoryCounts(state)).toEqual({ watches: 6, bags: 6, phones: 2, audio: 3, "home-kitchen": 6, accessories: 7 });
+  });
+
+  it("selectNewArrivals: 8 in-stock items, newest first", () => {
+    const state = setupStore(buildSeed(0)).getState();
+    const items = selectNewArrivals(state);
+    expect(items).toHaveLength(8);
+    items.forEach(({ stockNum }) => expect(stockNum).toBeGreaterThan(0));
+    items.slice(1).forEach((item, i) => expect(item.createdAt).toBeLessThanOrEqual(items[i].createdAt));
+  });
 });

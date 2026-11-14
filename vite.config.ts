@@ -1,13 +1,20 @@
 import { defineConfig, Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { ROUTES } from "./src/constant/routes";
+import { START_KEY_PATTERNS } from "./src/routes/startKey";
 
 import type { OutputBundle, OutputChunk } from "rollup";
 
+// Must match HERO_SIZES in src/pages/Buy/Home.tsx: the store home's banner,
+// the largest paint on /
+const HERO_SIZES = "100vw";
+
 // The code each route needs, as source files (mirrors START_CODE in
-// src/routes/Index.tsx). Destination pages and layouts are lazy-loaded.
+// src/routes/Index.tsx), keyed by startKey. Destination pages and layouts
+// are lazy-loaded.
 const ROUTE_SOURCES: Record<string, string[]> = {
   [ROUTES.home]: ["layout/BuyerLayout.tsx", "pages/Buy/Home.tsx"],
+  "/c/*": ["layout/BuyerLayout.tsx", "pages/Buy/Category.tsx"],
   [ROUTES.cart]: ["layout/BuyerLayout.tsx", "pages/Buy/Cart.tsx"],
   [ROUTES.accountOrders]: ["layout/BuyerLayout.tsx", "pages/Buy/TrackBought.tsx"],
   [ROUTES.signUp]: ["layout/BuyerLayout.tsx", "pages/SignUp.tsx"],
@@ -16,10 +23,6 @@ const ROUTE_SOURCES: Record<string, string[]> = {
   [ROUTES.sellerProductNew]: ["layout/SellerLayout.tsx", "pages/Sell/AddItem.tsx"],
   [ROUTES.sellerSignUp]: ["layout/SellerLayout.tsx", "pages/Seller/SellerSignUp.tsx"],
 };
-// The first product picture is the largest paint on the buyer home grid.
-// Seller products depend on the selected store, or show the signed-out picker.
-// Phase D's store home must update this regex if its first picture changes.
-const FIRST_PRODUCT_IMAGE = /^assets\/headphones-[\w-]+\.webp$/;
 
 // a chunk's file and every file it imports, so the page's code arrives in
 // one round trip instead of one per level of imports
@@ -37,8 +40,8 @@ const withImports = (
 // Every route shares index.html, and the browser only finds a page's code
 // and pictures after the main JavaScript has run. This adds a small script
 // to the built index.html that, for the page being opened, starts those
-// downloads straight away: the page's code and the first product picture
-// on the buyer home only. Build only: file names have hashes.
+// downloads straight away: the page's code, and on / the banner's AVIF
+// pictures. Build only: file names have hashes.
 const preloadStartPage = (): Plugin => ({
   name: "preload-start-page",
   apply: "build",
@@ -54,7 +57,20 @@ const preloadStartPage = (): Plugin => ({
           withImports(bundle, item.fileName, mainFiles);
       });
 
-      const productImage = files.find((name) => FIRST_PRODUCT_IMAGE.test(name));
+      // the banner's AVIF srcset, as the <picture> on / offers it
+      const heroSet = [640, 900, 1200]
+        .map((width) => {
+          const file = files.find((name) =>
+            new RegExp(`^assets/buy-${width}-[\\w-]+\\.avif$`).test(name),
+          );
+          return file && `/${file} ${width}w`;
+        })
+        .filter(Boolean)
+        .join(", ");
+      // startKey's patterns, from src/routes/startKey.ts
+      const keyPatterns = `[${START_KEY_PATTERNS.map(
+        ([pattern, key]) => `[${pattern}, ${JSON.stringify(key)}]`,
+      ).join(", ")}]`;
 
       const routeCode: Record<string, string[]> = {};
       Object.entries(ROUTE_SOURCES).forEach(([path, sources]) => {
@@ -77,6 +93,11 @@ const preloadStartPage = (): Plugin => ({
 
       const script = `(function () {
   var path = location.pathname.replace(/\\/+$/, "") || ${JSON.stringify(ROUTES.home)};
+  ${keyPatterns}.some(function (entry) {
+    if (!entry[0].test(path)) return false;
+    path = entry[1];
+    return true;
+  });
   function add(attrs) {
     var link = document.createElement("link");
     for (var key in attrs) link.setAttribute(key, attrs[key]);
@@ -85,8 +106,8 @@ const preloadStartPage = (): Plugin => ({
   (${JSON.stringify(routeCode)}[path] || []).forEach(function (file) {
     add({ rel: "modulepreload", href: file, crossorigin: "" });
   });
-  if (${JSON.stringify(productImage ? `/${productImage}` : "")} && path === ${JSON.stringify(ROUTES.home)})
-    add({ rel: "preload", as: "image", href: ${JSON.stringify(productImage ? `/${productImage}` : "")}, fetchpriority: "high" });
+  if (${JSON.stringify(heroSet)} && path === ${JSON.stringify(ROUTES.home)})
+    add({ rel: "preload", as: "image", type: "image/avif", imagesrcset: ${JSON.stringify(heroSet)}, imagesizes: ${JSON.stringify(HERO_SIZES)}, fetchpriority: "high" });
 })();`;
       // end of <head>: <meta charset> must come first; module scripts run later
       return [{ tag: "script", children: script, injectTo: "head" }];

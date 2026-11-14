@@ -19,7 +19,7 @@ describe("legacy redirects", () => {
   it.each(Object.entries(LEGACY_REDIRECTS))("redirects %s to %s", async (from, to) => {
     renderWithStore(app, { route: from });
     await waitFor(() => expect(screen.getByTestId("location").textContent).toBe(to));
-    await within(await screen.findByRole("main")).findByRole("heading", { level: 2 });
+    await within(await screen.findByRole("main")).findAllByRole("heading", { level: 2 });
   });
 
   it.each([
@@ -28,7 +28,7 @@ describe("legacy redirects", () => {
   ])("preserves queries and accepts trailing slashes: %s", async (from, to) => {
     renderWithStore(app, { route: from });
     await waitFor(() => expect(screen.getByTestId("location").textContent).toBe(to));
-    await within(await screen.findByRole("main")).findByRole("heading", { level: 2 });
+    await within(await screen.findByRole("main")).findAllByRole("heading", { level: 2 });
   });
 });
 
@@ -72,11 +72,17 @@ describe("mode layouts", () => {
     expect(screen.queryByText("Pick your store")).not.toBeInTheDocument();
   });
 
-  it("renders the category placeholder with buyer navigation", async () => {
+  it("renders a category page inside the buyer layout", async () => {
     renderWithStore(app, { route: ROUTES.category("watches") });
-    expect(await screen.findByRole("heading", { name: "Category" })).toBeInTheDocument();
-    expect(screen.getByText("Arrives in Phase D.")).toBeInTheDocument();
-    expect(within(screen.getByRole("main")).getByRole("link")).toHaveAttribute("href", ROUTES.home);
+    const title = await within(await screen.findByRole("main")).findByRole("heading", { name: "Watches", level: 2 });
+    expect(title.closest(".buy")).not.toBeNull();
+    expect(screen.getByText("6 results")).toBeInTheDocument();
+  });
+
+  it("renders an unknown category as a 404 inside the buyer layout", async () => {
+    renderWithStore(app, { route: "/c/shoes" });
+    const title = await screen.findByRole("heading", { name: "Page not found" });
+    expect(title.closest(".buy")).not.toBeNull();
   });
 });
 

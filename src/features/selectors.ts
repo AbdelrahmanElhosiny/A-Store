@@ -2,6 +2,7 @@ import { createSelector } from "@reduxjs/toolkit";
 import keyBy from "lodash/keyBy";
 import sumBy from "lodash/sumBy";
 import type { RootState } from "../app/store";
+import { CATEGORIES, CategoryId } from "../constant/categories";
 import { lineKey } from "./cart";
 import {
   Address,
@@ -97,6 +98,30 @@ export const selectShopItems = createSelector([selectItems], (items) =>
   items.filter(({ status }) => status === "active"),
 );
 
+// active items per category, sold out included
+export const selectCategoryCounts = createSelector([selectShopItems], (items) => {
+  const counts = Object.fromEntries(
+    CATEGORIES.map(({ id }) => [id, 0]),
+  ) as Record<CategoryId, number>;
+  items.forEach(({ category }) => {
+    counts[category] += 1;
+  });
+  return counts;
+});
+
+const NEW_ARRIVALS = 8;
+
+// the store home's row: in stock, newest first
+export const selectNewArrivals = createSelector([selectShopItems], (items) =>
+  items
+    .filter(({ stockNum }) => stockNum > 0)
+    .sort(
+      (a, b) =>
+        b.createdAt - a.createdAt || a.name.localeCompare(b.name, "en"),
+    )
+    .slice(0, NEW_ARRIVALS),
+);
+
 // a store's own list: every status
 export const selectItemsForStore = createSelector(
   [selectItems, (_: RootState, storeId: string) => storeId],
@@ -122,6 +147,24 @@ export const selectStockById = createSelector([selectItems], (items) => {
 // newest first (a copy: the state itself can't be sorted)
 export const selectAllOrders = createSelector([selectOrders], (orders) =>
   [...orders].sort((a, b) => b.placedAt - a.placedAt),
+);
+
+// units on order lines whose shipment wasn't cancelled, for "Best-selling"
+export const selectUnitsSoldByItem = createSelector(
+  [selectAllOrders],
+  (orders): Record<string, number> => {
+    const units: Record<string, number> = {};
+    orders.forEach((order) =>
+      order.shipments
+        .filter(({ status }) => status !== "cancelled")
+        .forEach((shipment) =>
+          shipment.lines.forEach(({ itemId, quantity }) => {
+            units[itemId] = (units[itemId] ?? 0) + quantity;
+          }),
+        ),
+    );
+    return units;
+  },
 );
 
 export const selectOrdersForBuyer = createSelector(

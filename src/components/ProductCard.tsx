@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import styled from "@emotion/styled";
 import { keyframes } from "@emotion/react";
 import { Item } from "../features/types";
@@ -12,6 +13,8 @@ interface Props {
   children?: React.ReactNode; // the buttons at the bottom of the card
   // the first cards are on screen right away: load their pictures first
   isPriority?: boolean;
+  // the product page: the name links there, and so does the picture
+  href?: string;
 }
 
 const stockInfo = (stockNum: number) => {
@@ -30,6 +33,7 @@ const ProductCard: React.FC<Props> = ({
   item,
   children,
   isPriority = false,
+  href,
 }) => {
   const { name, description, price, stockNum, image } = item;
   const [isLoaded, setIsLoaded] = useState(false);
@@ -45,33 +49,49 @@ const ProductCard: React.FC<Props> = ({
 
   const showImage = image && !hasFailed;
 
+  const picture = showImage ? (
+    <img
+      ref={imgRef}
+      src={image}
+      alt=""
+      loading={isPriority ? "eager" : "lazy"}
+      decoding="async"
+      // lowercase: React 18 doesn't know fetchPriority yet
+      {...{ fetchpriority: isPriority ? "high" : "auto" }}
+      draggable={false}
+      onLoad={() => setIsLoaded(true)}
+      onError={() => setHasFailed(true)}
+    />
+  ) : (
+    // no picture (or it failed to load): the first letter
+    <span className="placeholder" aria-hidden="true">
+      {name.trim().charAt(0).toUpperCase() || "?"}
+    </span>
+  );
+
   return (
     <Holder>
       <div className={`frame${showImage && !isLoaded ? " loading" : ""}`}>
-        {showImage ? (
-          <img
-            ref={imgRef}
-            src={image}
-            alt=""
-            loading={isPriority ? "eager" : "lazy"}
-            decoding="async"
-            // lowercase: React 18 doesn't know fetchPriority yet
-            {...{ fetchpriority: isPriority ? "high" : "auto" }}
+        {href ? (
+          // The name's link is the card's one tab stop; this one is for the
+          // mouse. Only the picture: screen readers still hear the stock.
+          <Link
+            to={href}
+            className="frame-link"
+            tabIndex={-1}
+            aria-hidden="true"
             draggable={false}
-            onLoad={() => setIsLoaded(true)}
-            onError={() => setHasFailed(true)}
-          />
+          >
+            {picture}
+          </Link>
         ) : (
-          // no picture (or it failed to load): the first letter
-          <span className="placeholder" aria-hidden="true">
-            {name.trim().charAt(0).toUpperCase() || "?"}
-          </span>
+          picture
         )}
         <span className={`stock ${stock.level}`}>{stock.label}</span>
       </div>
 
       <div className="body">
-        <h3 className="name">{name}</h3>
+        <h3 className="name">{href ? <Link to={href}>{name}</Link> : name}</h3>
         <p className="description">{description}</p>
         <div className="price">{formatPrice(price)}</div>
         {children && <div className="actions">{children}</div>}
@@ -110,6 +130,11 @@ const Holder = styled.article`
   }
 
   /* -------- picture -------- */
+  .frame-link {
+    position: absolute;
+    inset: 0;
+  }
+
   .frame {
     position: relative;
     aspect-ratio: 4 / 3;
@@ -191,6 +216,15 @@ const Holder = styled.article`
     font-weight: 600;
     line-height: 1.25;
     overflow-wrap: anywhere;
+
+    a {
+      color: inherit;
+      text-decoration: none;
+      &:hover {
+        color: ${color.primary};
+        text-decoration: underline;
+      }
+    }
   }
 
   .description {

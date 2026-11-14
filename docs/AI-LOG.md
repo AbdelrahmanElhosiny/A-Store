@@ -332,3 +332,38 @@ Before the final review fixes, the production build was compared with the wide-h
 Browser checks remain for the 360, 390, 768 and 1280 px layouts in both themes: horizontal overflow, header heights, sticky cart summary, long names, menu animation, scrolling, touch targets and loading behaviour when resizing across 767 px. Automated focus and history tests pass, but real-browser keyboard and transition behaviour has not been checked. The final review results are recorded in `.superpowers/sdd/2026-11-13-phase-c-navbar/final-fix-report.md`.
 
 **Changed by hand:** —
+
+## 17. Store home and category pages: sort, filters, chips, query-string state (Claude Code)
+
+**Prompt:** Phase D, task 1: replace the old product grid at `/` with a store home, and the `/c/:category` placeholder with a real category page. Build one shared listing (sort, price, store and stock filters, chips) whose state lives in the query string, with a 240 px filter column on wide screens and a "Filter and sort" sheet on phones. Preload the store home's banner instead of the first product picture.
+
+**Changes**
+- `features/listing/listingQuery.ts`: `ListingQuery`, `SORT_OPTIONS` (Best-selling, Price low to high, Price high to low, Newest), `parseListingQuery` and `serializeListingQuery`. Params are written in the order `q`, `category`, `sort`, `min`, `max`, `store`, `instock`, and defaults are left out. Junk falls back to the default, min above max is swapped, and store slugs are deduplicated and sorted. Also `clearFilters` and `activeFilterCount`.
+- `features/listing/applyListing.ts`: `matchesSearch`, `applyListing` (filters, then a sort that breaks ties by name, then id) and `facetCounts`. Each facet count applies every filter except its own. Store slugs are resolved through the stores, so an unknown slug is ignored.
+- New selectors: `selectUnitsSoldByItem` (skips cancelled shipments, memoised on `selectAllOrders`), `selectCategoryCounts` and `selectNewArrivals`.
+- `hooks/useListingQuery.ts` reads the query string and pushes a history entry per change, so Back undoes the last choice. It navigates with the canonical string, because `setSearchParams` would encode commas and write `+` for spaces.
+- `components/listing/`:
+  - `ProductListing`: title, "N results", sort, chips, and today's animated card grid.
+  - `FilterPanel`: price fields that commit on blur or Enter, store checkboxes with counts, "In stock only", and an optional category radio group.
+  - `FilterChips`, with an × per chip and "Clear all".
+  - `SortSelect`.
+  - `FilterSheet`: a full-screen dialog that edits a draft and offers "Show N results".
+  - An empty result shows "No products match" with "Clear all filters".
+- `CartControl` takes the add / "Added" / stepper logic out of the old `Buy/Home.tsx`, adds a disabled "Sold out", and gives each card its own live region. `BuyCard` wraps `ProductCard` with a link to the product page. `ProductCard` gains `href`: the name is the link. The picture links too, but is out of the tab order and hidden from screen readers, while the stock chip on it is still read. `StoreCard` links to the store page.
+- `pages/Buy/Category.tsx`: an unknown category renders the 404. `pages/Buy/Home.tsx` is now the store home: a banner `<picture>` with the AVIF and WebP sets loaded at high priority, "Shop by category" tiles with each category's best-selling in-stock picture, "Our stores" and "New arrivals".
+- `routes/startKey.ts` maps a path with an id to one key (`/c/watches` → `/c/*`). `START_CODE` and `ROUTE_SOURCES` gain `/c/*`. The build's preload script takes its patterns from `startKey.ts`, so they can't drift. On `/` it preloads the banner's AVIF srcset with `fetchpriority=high`. The first-product preload and its `FIRST_PRODUCT_IMAGE` regex are gone, since nothing else used them.
+- `redirects.test.tsx`:
+  - The category placeholder test now checks the real page and the 404.
+  - The legacy-redirect checks accept several h2s.
+
+**Check:** `npm test` passes (239 tests, 34 files), with the known Emotion "already loaded" warning as the only stderr. `npm run lint` passes with max-warnings 0, and `npm run build` passes. The new pure tests and component tests failed before the code existed. In the built `index.html`, `/c/*` has its own modulepreload list, `/` preloads the three `buy-*.avif` files as an `imagesrcset`, and nothing preloads the headphones picture. Measured with node gzip, `/`'s preload list is 47.66 KiB and holds no Dialog, Modal, Menu or Popover code.
+
+Browser checks not run, all from the brief, at 360 px and 1280 px:
+1. All four sections of the store home.
+2. Watches → "Price low to high" → tick Tick & Tock → refresh keeps the choices, and Back undoes the last one.
+3. The phone "Filter and sort" sheet.
+4. A fresh `/` preloads the banner AVIF with `fetchpriority=high`.
+
+No sideways scroll at 360 px and the Gruvbox look in both themes are also unchecked.
+
+**Changed by hand:** —

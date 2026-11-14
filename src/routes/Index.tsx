@@ -4,11 +4,13 @@ import { LEGACY_REDIRECTS, ROUTES, ROUTE_PATTERNS } from "../constant/routes";
 import useRouteFocus from "../hooks/useRouteFocus";
 import whenIdle from "../utils/whenIdle";
 import LegacyRedirect from "../pages/LegacyRedirect";
+import { startKey } from "./startKey";
 
 // Load each page and layout only when opened or prefetched.
 const load = {
   buyerLayout: () => import("../layout/BuyerLayout"),
   buyHome: () => import("../pages/Buy/Home"),
+  category: () => import("../pages/Buy/Category"),
   cart: () => import("../pages/Buy/Cart"),
   trackBought: () => import("../pages/Buy/TrackBought"),
   sellerLayout: () => import("../layout/SellerLayout"),
@@ -23,6 +25,7 @@ const load = {
 
 const BuyerLayout = lazy(load.buyerLayout);
 const BuyHome = lazy(load.buyHome);
+const Category = lazy(load.category);
 const Cart = lazy(load.cart);
 const TrackBought = lazy(load.trackBought);
 const SellerLayout = lazy(load.sellerLayout);
@@ -39,9 +42,11 @@ const prefetch = (loaders: (() => Promise<unknown>)[]) =>
   loaders.forEach((loader) => loader().catch(() => undefined));
 
 // Fetch the starting page and its layout together, avoiding an extra round trip.
+// Keyed by startKey (a path with an id shares one key, e.g. "/c/*").
 // Keep the build's ROUTE_SOURCES in vite.config.ts in sync.
 const START_CODE: Record<string, (() => Promise<unknown>)[]> = {
   [ROUTES.home]: [load.buyerLayout, load.buyHome],
+  "/c/*": [load.buyerLayout, load.category],
   [ROUTES.cart]: [load.buyerLayout, load.cart],
   [ROUTES.accountOrders]: [load.buyerLayout, load.trackBought],
   [ROUTES.signUp]: [load.buyerLayout, load.signUp],
@@ -50,9 +55,7 @@ const START_CODE: Record<string, (() => Promise<unknown>)[]> = {
   [ROUTES.sellerProductNew]: [load.sellerLayout, load.addItem],
   [ROUTES.sellerSignUp]: [load.sellerLayout, load.sellerSignUp],
 };
-prefetch(
-  START_CODE[window.location.pathname.replace(/\/+$/, "") || ROUTES.home] ?? [],
-);
+prefetch(START_CODE[startKey(window.location.pathname)] ?? []);
 
 const RouterIndex = () => {
   useRouteFocus();
@@ -74,7 +77,7 @@ const RouterIndex = () => {
           />
           <Route
             path={ROUTE_PATTERNS.category}
-            element={<ComingSoon title="Category" phase="Phase D" />}
+            element={<Category />}
           />
           <Route
             path={ROUTES.search()}
