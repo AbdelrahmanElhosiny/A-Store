@@ -29,6 +29,7 @@ const lamp = {
   price: 45,
   stockNum: 3,
   image: "lamp.webp",
+  status: "active",
 } as Item;
 const shirt = {
   id: "shirt",
@@ -37,10 +38,13 @@ const shirt = {
   price: 20,
   stockNum: 10,
   image: "shirt.webp",
+  status: "active",
   variants: [{ id: "m-red", values: ["M", "Red"], price: 22, stockNum: 4, sku: "S-1" }],
 } as Item;
-const mug = { id: "mug", storeId: "s2", name: "Mug", price: 14, stockNum: 9 } as Item;
-const itemsById = { lamp, shirt, mug };
+const mug = { id: "mug", storeId: "s2", name: "Mug", price: 14, stockNum: 9, status: "active" } as Item;
+const archived = { ...mug, id: "old-mug", status: "archived" } as Item;
+const soldOut = { ...lamp, id: "sold-lamp", stockNum: 0 } as Item;
+const itemsById = { lamp, shirt, mug, "old-mug": archived, "sold-lamp": soldOut };
 
 const build = (cart: Parameters<typeof buildOrder>[0]["cart"]) =>
   buildOrder({
@@ -115,6 +119,41 @@ describe("buildOrder", () => {
     ]);
     expect(partial.shipments).toHaveLength(1);
     expect(partial.shipments[0].lines.map((l) => l.itemId)).toEqual(["lamp"]);
+  });
+
+  it("skips a line whose item isn't active", () => {
+    const partial = build([
+      { itemId: "old-mug", quantity: 1 },
+      { itemId: "lamp", quantity: 1 },
+    ]);
+    expect(partial.shipments.flatMap((s) => s.lines.map((l) => l.itemId))).toEqual(["lamp"]);
+  });
+
+  it("orders no more than the stock", () => {
+    const capped = build([
+      { itemId: "lamp", quantity: 5 },
+      { itemId: "shirt", variantId: "m-red", quantity: 6 },
+    ]);
+    expect(capped.shipments.map((s) => s.lines.map((l) => l.quantity))).toEqual([[3], [4]]);
+  });
+
+  it("5 against a stock of 2 orders 2", () => {
+    const twoLeft = { ...lamp, id: "two-left", stockNum: 2 } as Item;
+    const order = buildOrder({
+      id: "o2", number: "A-10002", buyerId: "acc-ahmed", now,
+      cart: [{ itemId: "two-left", quantity: 5 }],
+      itemsById: { "two-left": twoLeft }, storesById, shipTo, payment,
+    });
+    expect(order.shipments[0].lines[0].quantity).toBe(2);
+  });
+
+  it("skips a line at stock 0", () => {
+    const partial = build([
+      { itemId: "sold-lamp", quantity: 1 },
+      { itemId: "mug", quantity: 1 },
+    ]);
+    expect(partial.shipments).toHaveLength(1);
+    expect(partial.shipments[0].lines.map((l) => l.itemId)).toEqual(["mug"]);
   });
 
   it("fills in the order itself", () => {

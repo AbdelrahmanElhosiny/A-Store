@@ -482,7 +482,7 @@ Browser checks not run, at 360 px and 1280 px:
 - `redirects.test.tsx`:
   - Payments moves from the placeholder table to the account pages table, which now also checks that no "Arrives in …" placeholder text shows.
   - The overview tile now expects "Visa ending 4242".
-  - The long saved-data reload test gets a 15 s timeout. Every page rendered earlier in the file leaves its styles in jsdom, and adding this page's styles took it from about 2.5 s to just over 5 s in the full suite.
+  - The long saved-data reload test gets a 15 s timeout. With this page added, the tests before it in the same file slowed it from about 2.5 s to just over 5 s in the full suite; the cause wasn't found. Entry 21 moves it to its own file and drops the timeout.
 - `useAuth` is unchanged: sign-up already gives a new buyer cash on delivery as the default.
 
 **Check:**
@@ -496,5 +496,60 @@ Browser checks not run, at 360 px and 1280 px:
 - As Nour, add `5555 5555 5555 4444` and refresh: DevTools → Local Storage holds no `5555555555554444`.
 - Rename the card, make it the default, then remove it.
 - No sideways scroll at 360 px; the rows wrapping their buttons; both themes; focus after a failed Save and after a removal.
+
+**Changed by hand:** —
+
+## 21. Checkout and buyer orders: one shipment per store, tracking cards (Claude Code)
+
+**Prompt:** Phase D, task 5: replace the placeholder checkout and the old "Track shipment" page. Checkout has three steps (ship to, pay with, review) for a signed-in buyer, and a guest logs in there and keeps their cart. The order splits into one shipment per store. `/account/orders` lists the buyer's orders, and each order's page has a tracking card per shipment. Pin the ordering rules Phase A left open: skip items that aren't active, cap at the stock, and only signed-in buyers can order. Never trust `isDefault` on a card without checking that it hasn't expired.
+
+**Changes**
+- Ordering rules:
+  - `buildOrder` skips lines whose item isn't active, and caps each line at its stock (the variant's for a variant line). A line capped to 0 is skipped.
+  - `placeOrder` returns `null` for a guest, or when nothing can be ordered. Lines that ordered something leave the cart, capped ones included; lines that ordered nothing stay. `GUEST_ID` is gone.
+- `features/cart.ts`: `CartRow` moves here from `useBuy` and gains `problem` (`"inactive"`, `"sold-out"`, `"short"` or `null`). `joinCart` builds the rows, and `useBuy` uses it.
+- `features/checkout.ts` (pure):
+  - `isAddressComplete` uses `addressSchema`, so old addresses with no city can't be shipped to.
+  - `isUsablePayment`: cash on delivery, or a card that hasn't expired.
+  - `pickAddress`: the pick if it's complete, then the default if complete, then the first complete one, else `null`.
+  - `pickPayment`: the pick if usable, then the default if usable, else cash on delivery. An expired default is never preselected.
+  - `groupCartByStore` and `checkoutTotals`. The delivery fee follows the same rule as `buildOrder`, so the review and the saved order agree.
+- `features/orderView.ts` (pure): the order status labels, the four tracking steps, `trackStepIndex`, `shipmentText` (headline and carrier · tracking for each status, read through `effectiveStatus`), `hasPendingDelivery` and `orderTotals` (cancelled shipments left out).
+- `pages/Buy/Checkout.tsx`:
+  - An empty cart, or one with nothing left to order, goes back to `/cart`. This happens before the login guard, so a guest is never sent to a login box for nothing.
+  - Guests see "Log in to check out" and "Your cart (N items) comes with you."
+  - "1. Ship to" and "2. Pay with" show the current choice. "Change" opens radio buttons. An address with no city is disabled ("Incomplete: edit to add the city"), and so is an expired card ("Expired MM/YY").
+  - Each address has "Edit", which saves with `updateAddress`. "Add a new address" and "Add a card" open the existing forms in dialogs and pick the new entry. The forms load once the page is idle.
+  - The page shows `pickAddress` and `pickPayment` on every render, so a removed address or an expired card falls back by itself.
+  - "3. Review" shows "Ships from <store>" with its lines and delivery for each store, then "Won't be ordered" (no longer available or sold out), the totals, "Place order" and "Demo store: no payment is taken."
+  - Placing is guarded by a ref, so a second click is ignored. On success it replaces `/checkout` with the order's page, so Back goes to the cart. If nothing could be ordered, a toast says "Nothing in your cart could be ordered."
+- `Cart`: "Place order", the guest placeholder address and "Track shipment" are gone. The summary button is now a "Checkout" link, disabled when nothing can be ordered. Each line says why it orders less: short, "Sold out: won't be ordered" or "No longer available: won't be ordered".
+- `pages/Account/Orders.tsx` ("Your orders"): one link per order with its number, the day it was placed, the item count, up to 4 pictures, the total and the status. The clock ticks only while a parcel is due. When there are no orders, it shows the old empty state.
+- `pages/Account/OrderPage.tsx`:
+  - It shows only the active buyer's own orders. Anything else is the 404.
+  - It shows "Order A-10014 placed" after checkout, the date, status, address, payment and totals.
+  - Each shipment gets a card: "From <store link>", a four-step status line (the old page's CSS, hidden when cancelled), the headline and detail, a polite live copy of the headline that names the store, and the lines.
+- Routes: `/checkout`, `/account/orders` and `/account/orders/:orderId` use the new pages, and `START_CODE` and `ROUTE_SOURCES` gain `/checkout` and `/account/orders/*`. `TrackBought.tsx` and `utils/orders.ts` are deleted.
+- Tests:
+  - `renderWithStore` gains `routerEntries`.
+  - `slices.test.ts`: "guest can't place an order" replaces the guest-order test. The sold-out test orders as Ahmed, and a new test caps a preloaded smart watch ×3 at 2, keeps the Chronograph and numbers the order A-10014.
+  - `redirects.test.tsx` drops the checkout and order placeholder rows, and checks `/account/orders` and an order page in the account nav. The saved-data reload test moved to `modeSessions.test.tsx` without its 15 s timeout. Earlier tests in the same file slowed it. In its own file it takes about 1.2 s in the full suite.
+
+**Check:**
+- The new pure tests, the checkout and cart tests, and the order list and order page tests failed before the code existed. The exception is the smart watch cap test in `slices.test.ts`, which passed from the start because Phase A's `placeOrder` already capped at the stock.
+- One more check: with the ref guard removed, two clicks in one `act` made the double-click test fail on the false "Nothing in your cart could be ordered." toast.
+- `npm test` passes (421 tests, 55 files). The only stderr is the known Emotion "already loaded" warning. Checkout's tests let the layout's lazy animation code load inside `act`. Without that, an act warning was printed.
+- `npm run lint` passes with max-warnings 0, and `npm run build` passes.
+- In the built `index.html`, measured with node gzip:
+  - `/checkout` is 38 files and 73.33 KiB. It includes yup, for `isAddressComplete`, and the dialog code.
+  - `/account/orders` is 27 files and 44.50 KiB.
+  - `/account/orders/*` is 29 files and 46.55 KiB.
+
+Browser checks not run, at 360 px and 1280 px:
+- As a guest, add a watch and a backpack, go to Checkout, log in as Ahmed, and check that the cart carried over.
+- Pick Work and add a card. The review shows two "Ships from" groups.
+- Place the order. The order page shows two cards reading "Order placed, waiting for the store".
+- Press Back: the cart is empty. `/account/orders` lists the order first, as "Placed".
+- No sideways scroll at 360 px; both themes; focus after the dialogs; the status line labels at phone width.
 
 **Changed by hand:** —

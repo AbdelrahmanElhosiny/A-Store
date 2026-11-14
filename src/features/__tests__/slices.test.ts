@@ -8,13 +8,22 @@ import { logOut } from "../sessionSlice";
 import { removeItem } from "../itemSlice";
 import { addOrder } from "../ordersSlice";
 import { buildOrder } from "../orderBuild";
-import { Address, BuyerAccount, CartLine, GUEST_ID, Order } from "../types";
+import { Address, BuyerAccount, CartLine, Order } from "../types";
 import { selectItemsById, selectStoresById } from "../selectors";
 
 const HEADPHONES = "item-ps-headphones";
 const MUG = "item-hl-ceramic-mug";
 
-const shipTo = { id: "guest", name: "", line1: "" } as Address;
+const shipTo: Address = {
+  id: "addr-ahmed-home",
+  label: "Home",
+  name: "Ahmed",
+  line1: "14 Nile Street",
+  city: "Cairo",
+  zipCode: "11511",
+  phoneNum: "+20 100 000 0001",
+  isDefault: true,
+};
 const payment: Order["payment"] = { kind: "cod", label: "Cash on delivery" };
 
 // the seed at time 0 without its past orders (these tests count their own),
@@ -173,10 +182,10 @@ describe("placeOrder", () => {
 
   it("orders only what's in stock and keeps sold-out lines in the cart", () => {
     const lamp = "item-hl-desk-lamp"; // 3 in stock
-    const store = makeStore([
-      { itemId: lamp, quantity: 5 },
-      { itemId: MUG, quantity: 1 },
-    ]);
+    const store = makeStore();
+    store.dispatch(logInAs("buyer", "acc-ahmed"));
+    store.dispatch(setCartQuantity(lamp, 5));
+    store.dispatch(setCartQuantity(MUG, 1));
     store.dispatch(placeOrder({ shipTo, payment }));
     // the lamp sells out; the next order can't include it
     store.dispatch(setCartQuantity(lamp, 1));
@@ -186,22 +195,46 @@ describe("placeOrder", () => {
     expect(first.shipments[0].lines.map((l) => l.quantity)).toEqual([3, 1]);
     expect(stockOf(store, lamp)).toBe(0);
     expect(second).toBeNull();
-    expect(store.getState().session.guestCart).toEqual([
-      { itemId: lamp, quantity: 1 },
-    ]);
+    expect(buyer(store, "acc-ahmed").cart).toEqual([{ itemId: lamp, quantity: 1 }]);
   });
 
-  it("gives a guest's order the guest id and numbers orders on", () => {
+  it("guest can't place an order", () => {
     const store = makeStore([{ itemId: MUG, quantity: 1 }]);
-    const first = store.dispatch(placeOrder({ shipTo, payment }));
-    store.dispatch(setCartQuantity(MUG, 1));
-    const second = store.dispatch(placeOrder({ shipTo, payment }));
-    expect(first?.buyerId).toBe(GUEST_ID);
-    expect(second?.number).toBe("A-10002");
+    const orders = store.getState().orders;
+    expect(store.dispatch(placeOrder({ shipTo, payment }))).toBeNull();
+    expect(store.getState().orders).toBe(orders);
+    expect(stockOf(store, MUG)).toBe(40);
+    expect(store.getState().session.guestCart).toEqual([{ itemId: MUG, quantity: 1 }]);
+  });
+
+  it("caps a line at the stock, keeps a sold-out line and numbers on from the seed", () => {
+    // the seed with its 13 orders; the cart is preloaded, as addToCart caps
+    const seed = buildSeed(0);
+    const cart: CartLine[] = [
+      { itemId: "item-tt-smart-watch", quantity: 3 }, // 2 in stock
+      { itemId: "item-tt-chronograph-leather-strap", quantity: 1 }, // sold out
+    ];
+    const store = setupStore({
+      ...seed,
+      accounts: seed.accounts.map((account) =>
+        account.id === "acc-ahmed" ? { ...account, cart } : account,
+      ),
+      session: { ...seed.session, buyerId: "acc-ahmed" },
+    });
+    const order = store.dispatch(placeOrder({ shipTo, payment }));
+    expect(order?.number).toBe("A-10014");
+    expect(order?.shipments.flatMap((s) => s.lines)).toEqual([
+      expect.objectContaining({ itemId: "item-tt-smart-watch", quantity: 2 }),
+    ]);
+    expect(stockOf(store, "item-tt-smart-watch")).toBe(0);
+    expect(buyer(store, "acc-ahmed").cart).toEqual([
+      { itemId: "item-tt-chronograph-leather-strap", quantity: 1 },
+    ]);
   });
 
   it("returns null for an empty cart", () => {
     const store = makeStore();
+    store.dispatch(logInAs("buyer", "acc-ahmed"));
     expect(store.dispatch(placeOrder({ shipTo, payment }))).toBeNull();
     expect(store.getState().orders).toEqual([]);
   });

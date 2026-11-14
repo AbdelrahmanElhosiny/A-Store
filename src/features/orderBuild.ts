@@ -1,3 +1,4 @@
+import { stockOf } from "./cart";
 import { Address, CartLine, Item, Order, OrderLine, Shipment, Store } from "./types";
 
 // "A-10001": seed orders start there, new ones count on from the highest
@@ -13,7 +14,9 @@ export const nextOrderNumber = (orders: Pick<Order, "number">[]) => {
 
 // One order from a cart: a shipment per store, in the order the cart first
 // mentions each store. Each line keeps a copy of the item as it is now.
-// Lines whose item (or variant) no longer exists are left out.
+// Only what can be sold is ordered: a line whose item (or variant) is gone
+// or isn't active is left out, and a line asking for more than the stock
+// orders the stock (none left: left out).
 export const buildOrder = ({
   id,
   number,
@@ -37,13 +40,15 @@ export const buildOrder = ({
 }): Order => {
   const linesByStore = new Map<string, OrderLine[]>();
 
-  cart.forEach(({ itemId, variantId, quantity }) => {
+  cart.forEach(({ itemId, variantId, quantity: asked }) => {
     const item = itemsById[itemId];
-    if (!item) return;
+    if (!item || item.status !== "active") return;
     const variant = variantId
       ? item.variants?.find((other) => other.id === variantId)
       : undefined;
     if (variantId && !variant) return;
+    const quantity = Math.min(asked, stockOf(item, variantId));
+    if (quantity <= 0) return;
 
     const line: OrderLine = {
       itemId,

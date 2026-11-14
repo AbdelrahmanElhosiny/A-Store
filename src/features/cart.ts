@@ -17,10 +17,42 @@ const isLine =
   (line: CartLine) =>
     line.itemId === itemId && line.variantId === variantId;
 
-const stockOf = (item: Item, variantId?: string) =>
+export const stockOf = (item: Item, variantId?: string) =>
   variantId
     ? (item.variants?.find(({ id }) => id === variantId)?.stockNum ?? 0)
     : item.stockNum;
+
+// What stops a cart line being ordered in full: the item was unlisted
+// (archived or back to draft), it sold out, or less is left than asked for.
+export type CartProblem = "inactive" | "sold-out" | "short" | null;
+
+// a cart line joined with its item
+export interface CartRow {
+  item: Item;
+  quantity: number;
+  // what can actually be ordered: the stock may have dropped since adding
+  orderableNum: number;
+  problem: CartProblem;
+}
+
+// Cart lines with their items, in cart order. A line whose item (or
+// variant) is gone is dropped; the others say how much can be ordered.
+export const joinCart = (
+  cart: CartLine[],
+  itemsById: Record<string, Item>,
+): CartRow[] =>
+  cart.flatMap(({ itemId, variantId, quantity }): CartRow[] => {
+    const item = itemsById[itemId];
+    if (!item) return [];
+    if (variantId && !item.variants?.some(({ id }) => id === variantId)) return [];
+    if (item.status !== "active")
+      return [{ item, quantity, orderableNum: 0, problem: "inactive" }];
+    const stock = stockOf(item, variantId);
+    if (stock <= 0) return [{ item, quantity, orderableNum: 0, problem: "sold-out" }];
+    if (stock < quantity)
+      return [{ item, quantity, orderableNum: stock, problem: "short" }];
+    return [{ item, quantity, orderableNum: quantity, problem: null }];
+  });
 
 // one more of the item, but never past its stock
 export const addToCart = (

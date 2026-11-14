@@ -1,0 +1,52 @@
+import { afterEach, expect, it } from "vitest";
+import { cleanup, screen } from "@testing-library/react";
+import Cart from "../Cart";
+import { ROUTES } from "../../../constant/routes";
+import { buildSeed } from "../../../seed/buildSeed";
+import { renderWithStore } from "../../../test/renderWithStore";
+import { CartLine, Item } from "../../../features/types";
+
+afterEach(cleanup);
+
+const WATCH = "item-tt-smart-watch"; // 2 in stock
+const BACKPACK = "item-cc-city-backpack";
+const CHRONOGRAPH = "item-tt-chronograph-leather-strap"; // sold out
+
+const renderCart = (guestCart: CartLine[], changeItems = (items: Item[]) => items) => {
+  const seed = buildSeed(Date.now());
+  return renderWithStore(<Cart />, {
+    route: ROUTES.cart,
+    preloadedState: {
+      ...seed,
+      items: changeItems(seed.items),
+      session: { ...seed.session, guestCart },
+    },
+  });
+};
+
+it("sends the buyer to checkout instead of placing the order", () => {
+  renderCart([{ itemId: WATCH, quantity: 1 }]);
+  const checkout = screen.getByRole("link", { name: "Checkout" });
+  expect(checkout).toHaveAttribute("href", ROUTES.checkout);
+  expect(checkout).not.toHaveAttribute("aria-disabled");
+  expect(screen.queryByRole("button", { name: "Place order" })).toBeNull();
+});
+
+it("says why a line won't be ordered", () => {
+  renderCart(
+    [
+      { itemId: WATCH, quantity: 3 },
+      { itemId: BACKPACK, quantity: 1 },
+      { itemId: CHRONOGRAPH, quantity: 1 },
+    ],
+    (items) => items.map((item) => (item.id === BACKPACK ? { ...item, status: "archived" } : item)),
+  );
+  expect(screen.getByText("Only 2 in stock: 2 will be ordered")).toBeInTheDocument();
+  expect(screen.getByText("No longer available: won't be ordered")).toBeInTheDocument();
+  expect(screen.getByText("Sold out: won't be ordered")).toBeInTheDocument();
+});
+
+it("can't check out when nothing can be ordered", () => {
+  renderCart([{ itemId: CHRONOGRAPH, quantity: 1 }]);
+  expect(screen.getByRole("link", { name: "Checkout" })).toHaveAttribute("aria-disabled", "true");
+});

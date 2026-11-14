@@ -1,9 +1,7 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
 import styled from "@emotion/styled";
 import { Button } from "@mui/material";
 import ShoppingCartOutlinedIcon from "@mui/icons-material/ShoppingCartOutlined";
-import CheckIcon from "@mui/icons-material/Check";
 import CartStepper from "../../components/CartStepper";
 import ProductThumb from "../../components/ProductThumb";
 import EmptyState from "../../components/EmptyState";
@@ -11,35 +9,25 @@ import { ROUTES } from "../../constant/routes";
 import { color } from "../../styles/tokens";
 import font from "../../styles/font";
 import formatPrice from "../../utils/formatPrice";
-import useBuy from "./useBuy";
-import { useAppSelector } from "../../app/hooks";
-import { selectActiveBuyer } from "../../features/selectors";
-import { Address, GUEST_ID } from "../../features/types";
+import useBuy, { CartRow } from "./useBuy";
 import { AnimatePresence, m } from "motion/react";
 import { listItem } from "../../styles/motion";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
 
-// a guest has no address yet; checkout asks for one from Phase D on
-const GUEST_ADDRESS: Address = {
-  id: GUEST_ID,
-  label: "",
-  name: "",
-  line1: "",
-  city: "",
-  zipCode: "",
-  phoneNum: "",
-  isDefault: false,
+// why a line orders less than asked, or nothing
+const problemText = ({ item, orderableNum, problem }: CartRow) => {
+  if (problem === "short")
+    return `Only ${item.stockNum} in stock: ${orderableNum} will be ordered`;
+  if (problem === "sold-out") return "Sold out: won't be ordered";
+  if (problem === "inactive") return "No longer available: won't be ordered";
+  return null;
 };
 
 // -----------------
 // JSX
 // -----------------
 const Cart = () => {
-  const { cartRows, setCartQuantity, placeOrder } = useBuy();
-  const buyer = useAppSelector(selectActiveBuyer);
-  const [placedOrderNumber, setPlacedOrderNumber] = useState<string | null>(
-    null,
-  );
+  const { cartRows, setCartQuantity } = useBuy();
   useDocumentTitle("Cart");
 
   const units = cartRows.reduce((sum, row) => sum + row.orderableNum, 0);
@@ -48,45 +36,19 @@ const Cart = () => {
     0,
   );
 
-  const handleOrder = () => {
-    const shipTo =
-      buyer?.addresses.find(({ isDefault }) => isDefault) ?? GUEST_ADDRESS;
-    const order = placeOrder({
-      shipTo,
-      payment: { kind: "cod", label: "Cash on delivery" },
-    });
-    if (order) setPlacedOrderNumber(order.number);
-  };
-
-  // nothing in the cart: either the order just went through, or it's empty
   if (cartRows.length === 0) {
     return (
       <Holder>
         <h2>Cart</h2>
-        {placedOrderNumber ? (
-          <EmptyState
-            icon={<CheckIcon />}
-            title={`Order ${placedOrderNumber} placed`}
-            text="It ships in a few seconds. Follow it on Track Shipment."
-          >
-            <Button variant="contained" component={Link} to={ROUTES.accountOrders}>
-              Track shipment
-            </Button>
-            <Button variant="outlined" component={Link} to={ROUTES.home}>
-              Keep shopping
-            </Button>
-          </EmptyState>
-        ) : (
-          <EmptyState
-            icon={<ShoppingCartOutlinedIcon />}
-            title="Your cart is empty"
-            text="Find something you like in the shop."
-          >
-            <Button variant="contained" component={Link} to={ROUTES.home}>
-              Browse the shop
-            </Button>
-          </EmptyState>
-        )}
+        <EmptyState
+          icon={<ShoppingCartOutlinedIcon />}
+          title="Your cart is empty"
+          text="Find something you like in the shop."
+        >
+          <Button variant="contained" component={Link} to={ROUTES.home}>
+            Browse the shop
+          </Button>
+        </EmptyState>
       </Holder>
     );
   }
@@ -98,36 +60,34 @@ const Cart = () => {
         <ul className="lines">
           {/* a removed line shrinks away and the ones below move up */}
           <AnimatePresence initial={false} mode="popLayout">
-            {cartRows.map(({ item, quantity, orderableNum }) => (
-              <m.li className="line" key={item.id} {...listItem()}>
-                <ProductThumb
-                  className="thumb"
-                  name={item.name}
-                  image={item.image}
-                />
-                <div className="info">
-                  <h3 className="name">{item.name}</h3>
-                  <span className="each">{formatPrice(item.price)} each</span>
-                  {orderableNum < quantity && (
-                    <span className="warning">
-                      {item.stockNum > 0
-                        ? `Only ${item.stockNum} in stock: ${orderableNum} will be ordered`
-                        : "Sold out: won't be ordered"}
-                    </span>
-                  )}
-                </div>
-                <CartStepper
-                  className="stepper"
-                  itemName={item.name}
-                  value={quantity}
-                  max={Math.max(item.stockNum, quantity)}
-                  onChange={(next) => setCartQuantity(item.id, next)}
-                />
-                <span className="line-total">
-                  {formatPrice(item.price * orderableNum)}
-                </span>
-              </m.li>
-            ))}
+            {cartRows.map((row) => {
+              const { item, quantity, orderableNum } = row;
+              const problem = problemText(row);
+              return (
+                <m.li className="line" key={item.id} {...listItem()}>
+                  <ProductThumb
+                    className="thumb"
+                    name={item.name}
+                    image={item.image}
+                  />
+                  <div className="info">
+                    <h3 className="name">{item.name}</h3>
+                    <span className="each">{formatPrice(item.price)} each</span>
+                    {problem && <span className="warning">{problem}</span>}
+                  </div>
+                  <CartStepper
+                    className="stepper"
+                    itemName={item.name}
+                    value={quantity}
+                    max={Math.max(item.stockNum, quantity)}
+                    onChange={(next) => setCartQuantity(item.id, next)}
+                  />
+                  <span className="line-total">
+                    {formatPrice(item.price * orderableNum)}
+                  </span>
+                </m.li>
+              );
+            })}
           </AnimatePresence>
         </ul>
 
@@ -151,10 +111,11 @@ const Cart = () => {
             variant="contained"
             size="large"
             fullWidth
-            onClick={handleOrder}
+            component={Link}
+            to={ROUTES.checkout}
             disabled={units === 0}
           >
-            Place order
+            Checkout
           </Button>
           <p className="note">Demo store: no payment is taken.</p>
         </aside>

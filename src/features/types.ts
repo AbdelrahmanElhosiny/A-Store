@@ -68,9 +68,6 @@ export interface SellerAccount extends AccountBase {
 
 export type Account = BuyerAccount | SellerAccount;
 
-// the buyer id of orders placed while signed out
-export const GUEST_ID = "guest";
-
 // Who is signed in, per mode. The mode itself comes from the address.
 export interface SessionState {
   buyerId: string | null;
@@ -179,7 +176,7 @@ export interface Shipment {
 export interface Order {
   id: string;
   number: string; // "A-10001"
-  buyerId: string; // an account id, or GUEST_ID
+  buyerId: string; // a buyer account id (only signed-in buyers can order)
   placedAt: number;
   shipTo: Address;
   payment: { kind: "card" | "cod"; label: string };

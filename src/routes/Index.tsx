@@ -15,10 +15,12 @@ const load = {
   product: () => import("../pages/Buy/Product"),
   storePage: () => import("../pages/Buy/StorePage"),
   cart: () => import("../pages/Buy/Cart"),
-  trackBought: () => import("../pages/Buy/TrackBought"),
+  checkout: () => import("../pages/Buy/Checkout"),
   requireBuyer: () => import("../components/RequireBuyer"),
   accountLayout: () => import("../pages/Account/AccountLayout"),
   overview: () => import("../pages/Account/Overview"),
+  accountOrders: () => import("../pages/Account/Orders"),
+  orderPage: () => import("../pages/Account/OrderPage"),
   addresses: () => import("../pages/Account/Addresses"),
   payments: () => import("../pages/Account/Payments"),
   profile: () => import("../pages/Account/Profile"),
@@ -39,10 +41,12 @@ const Search = lazy(load.search);
 const Product = lazy(load.product);
 const StorePage = lazy(load.storePage);
 const Cart = lazy(load.cart);
-const TrackBought = lazy(load.trackBought);
+const Checkout = lazy(load.checkout);
 const RequireBuyer = lazy(load.requireBuyer);
 const AccountLayout = lazy(load.accountLayout);
 const Overview = lazy(load.overview);
+const AccountOrders = lazy(load.accountOrders);
+const OrderPage = lazy(load.orderPage);
 const Addresses = lazy(load.addresses);
 const Payments = lazy(load.payments);
 const Profile = lazy(load.profile);
@@ -69,8 +73,10 @@ const START_CODE: Record<string, (() => Promise<unknown>)[]> = {
   "/p/*": [load.buyerLayout, load.product],
   "/store/*": [load.buyerLayout, load.storePage],
   [ROUTES.cart]: [load.buyerLayout, load.cart],
+  [ROUTES.checkout]: [load.buyerLayout, load.checkout],
   [ROUTES.account]: [load.buyerLayout, load.requireBuyer, load.accountLayout, load.overview],
-  [ROUTES.accountOrders]: [load.buyerLayout, load.requireBuyer, load.accountLayout, load.trackBought],
+  [ROUTES.accountOrders]: [load.buyerLayout, load.requireBuyer, load.accountLayout, load.accountOrders],
+  "/account/orders/*": [load.buyerLayout, load.requireBuyer, load.accountLayout, load.orderPage],
   [ROUTES.accountAddresses]: [load.buyerLayout, load.requireBuyer, load.accountLayout, load.addresses],
   [ROUTES.accountPayments]: [load.buyerLayout, load.requireBuyer, load.accountLayout, load.payments],
   [ROUTES.signUp]: [load.buyerLayout, load.signUp],
@@ -121,7 +127,7 @@ const RouterIndex = () => {
           />
           <Route
             path={ROUTES.checkout}
-            element={<ComingSoon title="Checkout" phase="Phase D" />}
+            element={<Checkout />}
           />
           <Route
             path={ROUTES.signUp}
@@ -134,11 +140,11 @@ const RouterIndex = () => {
             <Route index element={<Overview />} />
             <Route
               path={ROUTES.accountOrders}
-              element={<TrackBought />}
+              element={<AccountOrders />}
             />
             <Route
               path={ROUTE_PATTERNS.accountOrder}
-              element={<ComingSoon title="Order details" phase="Phase D" />}
+              element={<OrderPage />}
             />
             <Route
               path={ROUTES.accountAddresses}

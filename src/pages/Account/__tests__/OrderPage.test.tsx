@@ -1,0 +1,111 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { act, cleanup, screen, within } from "@testing-library/react";
+import { Route, Routes } from "react-router-dom";
+import OrderPage from "../OrderPage";
+import { ROUTES, ROUTE_PATTERNS } from "../../../constant/routes";
+import { buildSeed } from "../../../seed/buildSeed";
+import { renderWithStore } from "../../../test/renderWithStore";
+import { Order } from "../../../features/types";
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const page = (
+  <Routes>
+    <Route path={`${ROUTES.account}/${ROUTE_PATTERNS.accountOrder}`} element={<OrderPage />} />
+  </Routes>
+);
+
+// the seed at the page's own time, plus any fixture orders
+const renderOrder = (
+  buyerId: string,
+  pick: (orders: Order[]) => Order | string,
+  { extra = [] as Order[], state = undefined as unknown } = {},
+) => {
+  const seed = buildSeed(Date.now());
+  const orders = [...seed.orders, ...extra];
+  const picked = pick(orders);
+  const id = typeof picked === "string" ? picked : picked.id;
+  const rendered = renderWithStore(page, {
+    routerEntries: [{ pathname: ROUTES.accountOrder(id), state }],
+    preloadedState: { ...seed, orders, session: { ...seed.session, buyerId } },
+  });
+  return { ...rendered, order: typeof picked === "string" ? null : picked };
+};
+const byNumber = (number: string) => (orders: Order[]) =>
+  orders.find((o) => o.number === number)!;
+
+// one shipment's card, found by its "From <store>" heading
+const card = (store: string) =>
+  within(screen.getByRole("heading", { name: `From ${store}` }).closest("article")!);
+const currentStep = (store: string) =>
+  card(store)
+    .getAllByRole("listitem")
+    .find((step) => step.getAttribute("aria-current") === "step");
+
+it("shows each shipment of Omar's A-10011 on its own card", () => {
+  const { order } = renderOrder("acc-omar", byNumber("A-10011"));
+  expect(screen.getByRole("heading", { name: "Order A-10011", level: 2 })).toBeInTheDocument();
+  expect(document.title).toBe("Order A-10011 · A-Store");
+
+  expect(card("Carry Co.").getByText("Order placed, waiting for the store")).toBeInTheDocument();
+  expect(currentStep("Carry Co.")).toHaveTextContent("Placed");
+  expect(card("Carry Co.").getByRole("link", { name: "Carry Co." })).toHaveAttribute("href", ROUTES.store("carry-co"));
+
+  expect(card("Hearth Lane").getByText("Being packed by Hearth Lane")).toBeInTheDocument();
+  expect(currentStep("Hearth Lane")).toHaveTextContent("Packed");
+
+  expect(screen.getByText("8 Corniche Road")).toBeInTheDocument();
+  expect(screen.getByText(order!.payment.label)).toBeInTheDocument();
+  expect(screen.getByText("Being packed")).toBeInTheDocument();
+});
+
+it("A-10008: one parcel on its way, one delivered", () => {
+  renderOrder("acc-omar", byNumber("A-10008"));
+  expect(card("Pocket Signal").getByText("On its way")).toBeInTheDocument();
+  expect(card("Pocket Signal").getByText(/^(Nile Express|Delta Post) · (NE|DP)\d{9}$/)).toBeInTheDocument();
+  expect(currentStep("Pocket Signal")).toHaveTextContent("Shipped");
+  expect(card("Tick & Tock").getByText(/^Delivered \w{3} \d{1,2}, \d{2}:\d{2}$/)).toBeInTheDocument();
+  expect(currentStep("Tick & Tock")).toHaveTextContent("Delivered");
+});
+
+it("ticks only while a delivery is pending", () => {
+  vi.useFakeTimers();
+  const seed = buildSeed(Date.now());
+  const base = seed.orders.find((o) => o.number === "A-10009")!; // Nour's, shipped
+  const parcel: Order = {
+    ...base,
+    id: "order-fixture",
+    number: "A-10020",
+    shipments: [{ ...base.shipments[0], deliverAt: Date.now() + 2000 }],
+  };
+  renderOrder("acc-nour", () => parcel, { extra: [parcel] });
+  expect(card("Tick & Tock").getByText("On its way")).toBeInTheDocument();
+  act(() => { vi.advanceTimersByTime(2000); });
+  expect(card("Tick & Tock").getByText(/^Delivered /)).toBeInTheDocument();
+  expect(currentStep("Tick & Tock")).toHaveTextContent("Delivered");
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it("another buyer's order is a 404", () => {
+  renderOrder("acc-nour", byNumber("A-10011"));
+  expect(screen.getByRole("heading", { name: "Page not found" })).toBeInTheDocument();
+  cleanup();
+  renderOrder("acc-nour", () => "order-nope");
+  expect(screen.getByRole("heading", { name: "Page not found" })).toBeInTheDocument();
+});
+
+it("says the order was just placed", () => {
+  const seed = buildSeed(Date.now());
+  const base = seed.orders.find((o) => o.number === "A-10013")!; // Ahmed's
+  const placed: Order = { ...base, id: "order-new", number: "A-10014" };
+  renderOrder("acc-ahmed", () => placed, { extra: [placed], state: { placedNumber: "A-10014" } });
+  expect(screen.getByText("Order A-10014 placed")).toBeInTheDocument();
+});
+
+it("no banner without the state", () => {
+  renderOrder("acc-ahmed", byNumber("A-10013"));
+  expect(screen.queryByText(/placed$/)).toBeNull();
+});

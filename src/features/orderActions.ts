@@ -9,34 +9,29 @@ import {
   selectActiveBuyer,
   selectCart,
   selectItemsById,
-  selectStockById,
   selectStoresById,
 } from "./selectors";
-import { Address, GUEST_ID, Order } from "./types";
+import { Address, Order } from "./types";
 
-// Orders what's in the active cart and in stock (a line asking for more
-// than the stock orders the stock), takes it off the shelf and out of the
-// cart. Lines that can't be ordered stay in the cart. Returns the order,
-// or null when nothing could be ordered.
+// Orders what the signed-in buyer's cart can (see buildOrder: active items,
+// up to the stock), takes it off the shelf and out of the cart. A line that
+// ordered anything leaves the cart, even if it ordered less than asked;
+// lines that ordered nothing stay. Returns the order, or null for a guest
+// or when nothing could be ordered.
 export const placeOrder =
   (args: { shipTo: Address; payment: Order["payment"] }): AppThunk<Order | null> =>
   (dispatch, getState) => {
     const state = getState();
+    const buyer = selectActiveBuyer(state);
+    if (!buyer) return null;
     const cart = selectCart(state);
-    const stockById = selectStockById(state);
-    const orderable = cart
-      .map((line) => ({
-        ...line,
-        quantity: Math.min(line.quantity, stockById[lineKey(line)] ?? 0),
-      }))
-      .filter(({ quantity }) => quantity > 0);
 
     const order = buildOrder({
       id: uuid(),
       number: nextOrderNumber(state.orders),
-      buyerId: selectActiveBuyer(state)?.id ?? GUEST_ID,
+      buyerId: buyer.id,
       now: Date.now(),
-      cart: orderable,
+      cart,
       itemsById: selectItemsById(state),
       storesById: selectStoresById(state),
       ...args,

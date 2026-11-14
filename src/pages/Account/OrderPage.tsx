@@ -1,0 +1,496 @@
+import { Link, useLocation, useParams } from "react-router-dom";
+import styled from "@emotion/styled";
+import CheckIcon from "@mui/icons-material/Check";
+import ProductThumb from "../../components/ProductThumb";
+import { useAppSelector } from "../../app/hooks";
+import { ROUTES } from "../../constant/routes";
+import { lineKey } from "../../features/cart";
+import {
+  ORDER_STATUS_LABEL,
+  TRACK_STEPS,
+  hasPendingDelivery,
+  orderTotals,
+  shipmentText,
+  trackStepIndex,
+} from "../../features/orderView";
+import {
+  selectActiveBuyer,
+  selectOrdersForBuyer,
+  selectStoresById,
+} from "../../features/selectors";
+import { effectiveStatus, orderSummaryStatus } from "../../features/shipmentStatus";
+import { Order } from "../../features/types";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
+import useNow from "../../hooks/useNow";
+import { media } from "../../styles/breakpoints";
+import font from "../../styles/font";
+import { color } from "../../styles/tokens";
+import { formatDateTime } from "../../utils/formatWhen";
+import formatPrice from "../../utils/formatPrice";
+import Error404 from "../Error404";
+
+const priceOrFree = (amount: number) => (amount === 0 ? "Free" : formatPrice(amount));
+
+// One order: who it goes to and how it's paid, then a card per store's
+// shipment with its own status line, since each store ships on its own.
+const OrderDetails: React.FC<{ order: Order }> = ({ order }) => {
+  useDocumentTitle(`Order ${order.number}`);
+  const { state } = useLocation();
+  const storesById = useAppSelector(selectStoresById);
+  // the clock only ticks while a parcel is due to arrive
+  const now = useNow(hasPendingDelivery([order], Date.now()));
+  const totals = orderTotals(order);
+  const status = orderSummaryStatus(order, now);
+  const { shipTo } = order;
+  // set by checkout, for the order it just placed
+  const placedNumber = (state as { placedNumber?: string } | null)?.placedNumber;
+
+  return (
+    <Holder>
+      {placedNumber === order.number && (
+        <div className="placed" role="status">
+          <span className="placed-icon" aria-hidden="true">
+            <CheckIcon />
+          </span>
+          <div>
+            <strong>Order {order.number} placed</strong>
+            <p>Each store ships its part on its own. Follow them below.</p>
+          </div>
+        </div>
+      )}
+
+      <header className="head">
+        <h2>Order {order.number}</h2>
+        <span className={`status ${status}`}>{ORDER_STATUS_LABEL[status]}</span>
+        <span className="when">Placed {formatDateTime(order.placedAt)}</span>
+      </header>
+
+      <div className="facts">
+        <section>
+          <h3>Ship to</h3>
+          <address>
+            <span>{shipTo.name}</span>
+            <span>{shipTo.line1}</span>
+            {shipTo.line2 && <span>{shipTo.line2}</span>}
+            <span>{`${shipTo.city} ${shipTo.zipCode}`.trim()}</span>
+            <span>{shipTo.phoneNum}</span>
+          </address>
+        </section>
+        <section>
+          <h3>Payment</h3>
+          <span>{order.payment.label}</span>
+        </section>
+        <section>
+          <h3>Total</h3>
+          <dl>
+            <div>
+              <dt>Items ({totals.units})</dt>
+              <dd>{formatPrice(totals.itemsTotal)}</dd>
+            </div>
+            <div>
+              <dt>Delivery</dt>
+              <dd>{priceOrFree(totals.delivery)}</dd>
+            </div>
+            <div className="total">
+              <dt>Order total</dt>
+              <dd>{formatPrice(totals.total)}</dd>
+            </div>
+          </dl>
+        </section>
+      </div>
+
+      <ol className="shipments" aria-label="Shipments">
+        {order.shipments.map((shipment) => {
+          const store = storesById[shipment.storeId];
+          const storeName = store?.name ?? "A store";
+          const current = effectiveStatus(shipment, now);
+          const step = trackStepIndex(current);
+          const { headline, detail } = shipmentText(shipment, storeName, now);
+          return (
+            <li key={shipment.id}>
+              <article className={`shipment ${current}`}>
+                <h3>
+                  From{" "}
+                  {store ? <Link to={ROUTES.store(store.slug)}>{store.name}</Link> : storeName}
+                </h3>
+
+                {/* four evenly spaced steps; the bar fills up to the current one */}
+                {step >= 0 && (
+                  <div
+                    className="progress"
+                    style={{ "--progress": step / (TRACK_STEPS.length - 1) } as React.CSSProperties}
+                  >
+                    <div className="track" aria-hidden="true">
+                      <div className="fill" />
+                    </div>
+                    <ol className="steps" aria-label="Delivery status">
+                      {TRACK_STEPS.map(({ status: stepStatus, label }, index) => (
+                        <li
+                          key={stepStatus}
+                          className={index <= step ? "done" : ""}
+                          style={{ "--at": index / (TRACK_STEPS.length - 1) } as React.CSSProperties}
+                          aria-current={index === step ? "step" : undefined}
+                        >
+                          <span className="marker" aria-hidden="true" />
+                          <span className="step-label">{label}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                )}
+
+                <div className="text">
+                  <p className="headline">{headline}</p>
+                  {detail && <p className="detail">{detail}</p>}
+                  {/* screen readers hear the change when a parcel arrives */}
+                  <span className="visually-hidden" aria-live="polite">
+                    {`${storeName}: ${headline}`}
+                  </span>
+                </div>
+
+                <ul className="lines">
+                  {shipment.lines.map((line) => (
+                    <li className="line" key={lineKey(line)}>
+                      <ProductThumb className="thumb" name={line.name} image={line.image} />
+                      <span className="name">
+                        {line.name}
+                        {line.variantLabel && <span className="variant">{line.variantLabel}</span>}
+                      </span>
+                      <span className="qty">
+                        {line.quantity} × {formatPrice(line.price)}
+                      </span>
+                      <span className="line-total">{formatPrice(line.price * line.quantity)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            </li>
+          );
+        })}
+      </ol>
+    </Holder>
+  );
+};
+
+// Only the signed-in buyer's own orders; anything else is a 404.
+const OrderPage = () => {
+  const { orderId } = useParams();
+  const buyer = useAppSelector(selectActiveBuyer);
+  const orders = useAppSelector((state) => selectOrdersForBuyer(state, buyer?.id ?? ""));
+  const order = orders.find(({ id }) => id === orderId);
+  return order ? <OrderDetails order={order} /> : <Error404 />;
+};
+
+// -----------------
+// Styled component
+// -----------------
+const Holder = styled.section`
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-l);
+  max-width: 800px;
+
+  /* -------- just placed -------- */
+  .placed {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-m);
+    padding: var(--space-m);
+    background-color: ${color.bg1};
+    border: 1px solid ${color.green};
+
+    strong {
+      font-size: 1.1rem;
+    }
+    p {
+      margin: var(--space-xs) 0 0;
+      color: ${color.fgMuted};
+    }
+  }
+
+  .placed-icon {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    background-color: ${color.green};
+    color: ${color.bg};
+  }
+
+  /* -------- the order -------- */
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-s) var(--space-m);
+
+    h2 {
+      margin: 0;
+    }
+  }
+
+  .when {
+    flex-basis: 100%;
+    color: ${color.fgMuted};
+  }
+
+  .status {
+    ${font.Bold}
+    padding: 2px var(--space-s);
+    font-size: 0.8rem;
+    border: 1px solid ${color.primary};
+    color: ${color.primary};
+  }
+  .status.delivered {
+    border-color: ${color.green};
+    color: ${color.green};
+  }
+  .status.cancelled {
+    border-color: ${color.red};
+    color: ${color.red};
+  }
+
+  .facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+    gap: var(--space-m);
+
+    section {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      min-width: 0;
+      padding: var(--space-m);
+      background-color: ${color.bg1};
+      border: 1px solid ${color.bg2};
+      overflow-wrap: anywhere;
+    }
+    h3 {
+      ${font.Bold}
+      margin: 0 0 var(--space-xs);
+      font-size: 0.85rem;
+      color: ${color.fgMuted};
+    }
+    address {
+      display: flex;
+      flex-direction: column;
+      font-style: normal;
+    }
+    dl {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      margin: 0;
+    }
+    dl div {
+      display: flex;
+      justify-content: space-between;
+      gap: var(--space-s);
+    }
+    dt {
+      color: ${color.fgMuted};
+    }
+    dd {
+      ${font.Bold}
+      margin: 0;
+    }
+    .total dt {
+      color: ${color.fg};
+    }
+  }
+
+  /* -------- shipments -------- */
+  .shipments {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-l);
+  }
+
+  .shipment {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-l);
+    padding: var(--space-l);
+    background-color: ${color.bg1};
+    border: 1px solid ${color.bg2};
+
+    h3 {
+      margin: 0;
+      font-size: 1.1rem;
+      overflow-wrap: anywhere;
+    }
+    h3 a {
+      color: ${color.primary};
+    }
+  }
+
+  .text p {
+    margin: 0;
+  }
+
+  .headline {
+    ${font.Bold}
+    color: ${color.primary};
+  }
+  .shipment.delivered .headline {
+    color: ${color.green};
+  }
+  .shipment.cancelled .headline {
+    color: ${color.red};
+  }
+
+  .detail {
+    margin-top: var(--space-xs);
+    font-size: 0.9rem;
+    color: ${color.fgMuted};
+    overflow-wrap: anywhere;
+  }
+
+  /* -------- status line -------- */
+  .progress {
+    position: relative;
+    padding-top: 6px;
+  }
+
+  .track {
+    height: 4px;
+    background-color: ${color.bg2};
+
+    .fill {
+      height: 100%;
+      width: calc(var(--progress) * 100%);
+      background-color: ${color.primary};
+      transition: width 1s linear;
+    }
+  }
+  .shipment.delivered .fill {
+    background-color: ${color.green};
+  }
+
+  .steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    position: relative;
+    height: 2.4em;
+
+    li {
+      position: absolute;
+      top: 0;
+      left: calc(var(--at) * 100%);
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    /* the first and last labels stay inside the box */
+    li:first-of-type {
+      transform: none;
+      align-items: flex-start;
+    }
+    li:last-of-type {
+      transform: translateX(-100%);
+      align-items: flex-end;
+    }
+  }
+
+  .marker {
+    width: 14px;
+    height: 14px;
+    /* centred on the 4px bar above */
+    margin-top: -9px;
+    background-color: ${color.bg1};
+    border: 2px solid ${color.bg2};
+  }
+  li.done .marker {
+    background-color: ${color.primary};
+    border-color: ${color.primary};
+  }
+  .shipment.delivered li.done .marker {
+    background-color: ${color.green};
+    border-color: ${color.green};
+  }
+
+  .step-label {
+    ${font.Bold}
+    margin-top: var(--space-xs);
+    font-size: 0.8rem;
+    white-space: nowrap;
+    color: ${color.fgMuted};
+  }
+  li[aria-current="step"] .step-label {
+    color: ${color.fg};
+  }
+
+  /* -------- items in the shipment -------- */
+  .lines {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-s);
+  }
+
+  .line {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr) auto auto;
+    grid-template-areas: "thumb name qty total";
+    align-items: center;
+    gap: var(--space-m);
+  }
+
+  .thumb {
+    grid-area: thumb;
+  }
+
+  .name {
+    grid-area: name;
+    display: flex;
+    flex-direction: column;
+    overflow-wrap: anywhere;
+  }
+
+  .variant {
+    font-size: 0.85rem;
+    color: ${color.fgMuted};
+  }
+
+  .qty {
+    ${font.Regular}
+    grid-area: qty;
+    font-size: 0.9rem;
+    color: ${color.fgMuted};
+  }
+
+  .line-total {
+    ${font.Bold}
+    grid-area: total;
+    text-align: right;
+  }
+
+  ${media.phone} {
+    .shipment {
+      padding: var(--space-m);
+    }
+    .line {
+      grid-template-columns: 56px minmax(0, 1fr) auto;
+      grid-template-areas:
+        "thumb name name"
+        "thumb qty total";
+      gap: var(--space-xs) var(--space-s);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .track .fill {
+      transition: none;
+    }
+  }
+`;
+
+export default OrderPage;
