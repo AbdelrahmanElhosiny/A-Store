@@ -11,6 +11,9 @@ const load = {
   buyerLayout: () => import("../layout/BuyerLayout"),
   buyHome: () => import("../pages/Buy/Home"),
   category: () => import("../pages/Buy/Category"),
+  search: () => import("../pages/Buy/Search"),
+  product: () => import("../pages/Buy/Product"),
+  storePage: () => import("../pages/Buy/StorePage"),
   cart: () => import("../pages/Buy/Cart"),
   trackBought: () => import("../pages/Buy/TrackBought"),
   sellerLayout: () => import("../layout/SellerLayout"),
@@ -26,6 +29,9 @@ const load = {
 const BuyerLayout = lazy(load.buyerLayout);
 const BuyHome = lazy(load.buyHome);
 const Category = lazy(load.category);
+const Search = lazy(load.search);
+const Product = lazy(load.product);
+const StorePage = lazy(load.storePage);
 const Cart = lazy(load.cart);
 const TrackBought = lazy(load.trackBought);
 const SellerLayout = lazy(load.sellerLayout);
@@ -47,6 +53,9 @@ const prefetch = (loaders: (() => Promise<unknown>)[]) =>
 const START_CODE: Record<string, (() => Promise<unknown>)[]> = {
   [ROUTES.home]: [load.buyerLayout, load.buyHome],
   "/c/*": [load.buyerLayout, load.category],
+  [ROUTES.search()]: [load.buyerLayout, load.search],
+  "/p/*": [load.buyerLayout, load.product],
+  "/store/*": [load.buyerLayout, load.storePage],
   [ROUTES.cart]: [load.buyerLayout, load.cart],
   [ROUTES.accountOrders]: [load.buyerLayout, load.trackBought],
   [ROUTES.signUp]: [load.buyerLayout, load.signUp],
@@ -81,15 +90,15 @@ const RouterIndex = () => {
           />
           <Route
             path={ROUTES.search()}
-            element={<ComingSoon title="Search results" phase="Phase D" />}
+            element={<Search />}
           />
           <Route
             path={ROUTE_PATTERNS.product}
-            element={<ComingSoon title="Product" phase="Phase D" />}
+            element={<Product />}
           />
           <Route
             path={ROUTE_PATTERNS.store}
-            element={<ComingSoon title="Store" phase="Phase D" />}
+            element={<StorePage />}
           />
           <Route
             path={ROUTES.cart}

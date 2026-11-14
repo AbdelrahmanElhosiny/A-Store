@@ -79,6 +79,22 @@ describe("mode layouts", () => {
     expect(screen.getByText("6 results")).toBeInTheDocument();
   });
 
+  it.each([
+    [ROUTES.search("a b"), 'Results for "a b"'],
+    [ROUTES.product("item-tt-smart-watch"), "Smart watch"],
+    [ROUTES.store("tick-tock"), "Tick & Tock"],
+  ])("renders %s inside the buyer layout", async (route, title) => {
+    renderWithStore(app, { route });
+    const heading = await within(await screen.findByRole("main")).findByRole("heading", { name: title, level: 2 });
+    expect(heading.closest(".buy")).not.toBeNull();
+  });
+
+  it.each([ROUTES.product("item-1"), ROUTES.store("nope")])("renders %s as a 404 inside the buyer layout", async (route) => {
+    renderWithStore(app, { route });
+    const title = await screen.findByRole("heading", { name: "Page not found" });
+    expect(title.closest(".buy")).not.toBeNull();
+  });
+
   it("renders an unknown category as a 404 inside the buyer layout", async () => {
     renderWithStore(app, { route: "/c/shoes" });
     const title = await screen.findByRole("heading", { name: "Page not found" });
@@ -89,9 +105,6 @@ describe("mode layouts", () => {
 
 describe("route coverage", () => {
   it.each([
-    [ROUTES.search("a b"), "Search results", "Phase D"],
-    [ROUTES.product("item-1"), "Product", "Phase D"],
-    [ROUTES.store("tick-tock"), "Store", "Phase D"],
     [ROUTES.checkout, "Checkout", "Phase D"],
     [ROUTES.account, "Your account", "Phase D"],
     [ROUTES.accountOrder("order-1"), "Order details", "Phase D"],

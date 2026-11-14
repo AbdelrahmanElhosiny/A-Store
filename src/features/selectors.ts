@@ -98,6 +98,21 @@ export const selectShopItems = createSelector([selectItems], (items) =>
   items.filter(({ status }) => status === "active"),
 );
 
+// one item for its product page: drafts and archived items aren't for sale
+export const selectShopItem = (state: RootState, itemId: string): Item | null => {
+  const item = selectItemsById(state)[itemId];
+  return item?.status === "active" ? item : null;
+};
+
+export const selectStoreBySlug = (state: RootState, slug: string): Store | null =>
+  selectStores(state).find((store) => store.slug === slug) ?? null;
+
+// what buyers see of one store: its active items
+export const selectStoreItems = createSelector(
+  [selectShopItems, (_: RootState, storeId: string) => storeId],
+  (items, storeId) => items.filter((item) => item.storeId === storeId),
+);
+
 // active items per category, sold out included
 export const selectCategoryCounts = createSelector([selectShopItems], (items) => {
   const counts = Object.fromEntries(

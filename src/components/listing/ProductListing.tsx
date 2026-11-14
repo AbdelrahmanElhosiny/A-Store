@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { Suspense, lazy, useMemo, useState } from "react";
 import styled from "@emotion/styled";
 import { Button } from "@mui/material";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
@@ -26,7 +26,6 @@ import BuyCard from "../BuyCard";
 import EmptyState from "../EmptyState";
 import FilterChips from "./FilterChips";
 import FilterPanel from "./FilterPanel";
-import FilterSheet from "./FilterSheet";
 import SortSelect from "./SortSelect";
 import { listItem } from "../../styles/motion";
 import { media } from "../../styles/breakpoints";
@@ -41,6 +40,9 @@ interface Props {
 
 // the first row on a wide screen: their pictures load before the rest
 const PRIORITY_CARDS = 4;
+
+// phones only: wide screens never download the dialog code
+const FilterSheet = lazy(() => import("./FilterSheet"));
 
 const resultsLabel = (count: number) =>
   `${count} ${count === 1 ? "result" : "results"}`;
@@ -180,17 +182,20 @@ const ProductListing: React.FC<Props> = ({
               Filter and sort{filterCount > 0 ? ` (${filterCount})` : ""}
             </Button>
           </div>
-          <FilterSheet
-            isOpen={isSheetOpen}
-            onClose={() => setIsSheetOpen(false)}
-            draft={draft}
-            onDraftChange={setDraft}
-            onApply={applyDraft}
-            resultCount={draftCount}
-            facets={draftFacets}
-            showStoreFilter={showStoreFilter}
-            showCategoryFilter={showCategoryFilter}
-          />
+          {/* its own boundary: the page stays while the sheet's code loads */}
+          <Suspense fallback={null}>
+            <FilterSheet
+              isOpen={isSheetOpen}
+              onClose={() => setIsSheetOpen(false)}
+              draft={draft}
+              onDraftChange={setDraft}
+              onApply={applyDraft}
+              resultCount={draftCount}
+              facets={draftFacets}
+              showStoreFilter={showStoreFilter}
+              showCategoryFilter={showCategoryFilter}
+            />
+          </Suspense>
         </>
       )}
     </Holder>

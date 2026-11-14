@@ -1,0 +1,246 @@
+import { useId, useMemo, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import styled from "@emotion/styled";
+import { useAppSelector } from "../../app/hooks";
+import { ROUTES } from "../../constant/routes";
+import {
+  selectShopItem,
+  selectStoreItems,
+  selectStoresById,
+  selectUnitsSoldByItem,
+} from "../../features/selectors";
+import { applyListing } from "../../features/listing/applyListing";
+import { EMPTY_QUERY } from "../../features/listing/listingQuery";
+import { Item } from "../../features/types";
+import BuyCard from "../../components/BuyCard";
+import CartControl from "../../components/CartControl";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
+import formatPrice from "../../utils/formatPrice";
+import stockInfo from "../../utils/stockInfo";
+import { media } from "../../styles/breakpoints";
+import font from "../../styles/font";
+import { color } from "../../styles/tokens";
+import Error404 from "../Error404";
+
+// how many of the store's other products show under the product
+const MORE_FROM_STORE = 4;
+
+// -----------------
+// JSX
+// -----------------
+// an active item; its own component so the 404 keeps its title
+const ProductView: React.FC<{ item: Item }> = ({ item }) => {
+  const { name, description, price, stockNum, image } = item;
+  useDocumentTitle(name);
+  const storesById = useAppSelector(selectStoresById);
+  const unitsSold = useAppSelector(selectUnitsSoldByItem);
+  const storeItems = useAppSelector((state) =>
+    selectStoreItems(state, item.storeId),
+  );
+  const [hasFailed, setHasFailed] = useState(false);
+  const nameId = useId();
+  const moreId = useId();
+  const store = storesById[item.storeId];
+  const stock = stockInfo(stockNum);
+
+  // the store's other products, best-selling first
+  const moreItems = useMemo(
+    () =>
+      applyListing(
+        storeItems.filter(({ id }) => id !== item.id),
+        EMPTY_QUERY,
+        { storesById, unitsSold },
+      ).slice(0, MORE_FROM_STORE),
+    [storeItems, item.id, storesById, unitsSold],
+  );
+
+  return (
+    <Holder>
+      <section className="product" aria-labelledby={nameId}>
+        <div className="picture">
+          {image && !hasFailed ? (
+            <img
+              src={image}
+              alt=""
+              loading="eager"
+              decoding="async"
+              // the largest thing on the page: fetch it first (lowercase:
+              // React 18 doesn't know fetchPriority yet)
+              {...{ fetchpriority: "high" }}
+              draggable={false}
+              onError={() => setHasFailed(true)}
+            />
+          ) : (
+            // no picture (or it failed to load): the first letter
+            <span className="placeholder" aria-hidden="true">
+              {name.trim().charAt(0).toUpperCase() || "?"}
+            </span>
+          )}
+        </div>
+
+        <div className="info">
+          <h2 id={nameId}>{name}</h2>
+          <p className="price">{formatPrice(price)}</p>
+          <p>
+            <span className={`stock ${stock.level}`}>{stock.label}</span>
+          </p>
+          <p className="description">{description}</p>
+          {store && (
+            <p className="seller">
+              Sold by <Link to={ROUTES.store(store.slug)}>{store.name}</Link>
+            </p>
+          )}
+          <div className="cart">
+            <CartControl item={item} />
+          </div>
+        </div>
+      </section>
+
+      {store && moreItems.length > 0 && (
+        <section aria-labelledby={moreId}>
+          <h2 id={moreId}>More from {store.name}</h2>
+          <div className="cards">
+            {moreItems.map((other) => (
+              <BuyCard key={other.id} item={other} />
+            ))}
+          </div>
+        </section>
+      )}
+    </Holder>
+  );
+};
+
+// /p/:itemId. Drafts, archived and unknown items are a 404.
+const Product = () => {
+  const { itemId = "" } = useParams();
+  const item = useAppSelector((state) => selectShopItem(state, itemId));
+  // keyed: going to another product starts its cart button and picture afresh
+  return item ? <ProductView key={item.id} item={item} /> : <Error404 />;
+};
+
+// -----------------
+// Styled component
+// -----------------
+const Holder = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxl);
+
+  h2 {
+    margin: 0 0 var(--space-m);
+  }
+
+  /* -------- the product: picture | text -------- */
+  .product {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-xl);
+    align-items: start;
+
+    ${media.phone} {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-l);
+    }
+  }
+
+  .picture {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    background-color: ${color.bg2};
+    border: 1px solid ${color.bg2};
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+  }
+
+  .placeholder {
+    ${font.ItalicBold}
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-size: 6rem;
+    color: ${color.primary};
+  }
+
+  .info {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-s);
+    min-width: 0;
+
+    h2 {
+      margin: 0;
+      font-size: clamp(1.5rem, 4vw, 2.25rem);
+      line-height: 1.15;
+      overflow-wrap: anywhere;
+    }
+
+    p {
+      margin: 0;
+    }
+  }
+
+  .price {
+    ${font.Bold}
+    font-size: 1.75rem;
+  }
+
+  .stock {
+    ${font.Bold}
+    display: inline-block;
+    font-size: 0.85rem;
+    padding: 2px var(--space-s);
+    background-color: ${color.bg1};
+    color: ${color.fg};
+    border: 1px solid ${color.bg2};
+
+    &.low {
+      background-color: ${color.orange};
+      border-color: ${color.orange};
+      color: ${color.bg};
+    }
+    &.out {
+      background-color: ${color.red};
+      border-color: ${color.red};
+      color: ${color.bg};
+    }
+  }
+
+  .description {
+    color: ${color.fgMuted};
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .seller {
+    overflow-wrap: anywhere;
+
+    a {
+      ${font.Bold}
+      color: ${color.primary};
+    }
+  }
+
+  .cart {
+    display: flex;
+    align-self: stretch;
+    max-width: 360px;
+    margin-top: var(--space-s);
+  }
+
+  /* -------- more from the store -------- */
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+    gap: var(--space-l);
+  }
+`;
+
+export default Product;

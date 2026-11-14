@@ -6,7 +6,7 @@ import { Item } from "../features/types";
 import { color } from "../styles/tokens";
 import font from "../styles/font";
 import formatPrice from "../utils/formatPrice";
-import { LOW_STOCK } from "../constant/stockConstant";
+import stockInfo from "../utils/stockInfo";
 
 interface Props {
   item: Item;
@@ -16,13 +16,6 @@ interface Props {
   // the product page: the name links there, and so does the picture
   href?: string;
 }
-
-const stockInfo = (stockNum: number) => {
-  if (stockNum <= 0) return { label: "Sold out", level: "out" };
-  if (stockNum <= LOW_STOCK)
-    return { label: `Only ${stockNum} left`, level: "low" };
-  return { label: `${stockNum} in stock`, level: "ok" };
-};
 
 // -----------------
 // JSX

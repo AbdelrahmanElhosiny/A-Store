@@ -1,0 +1,56 @@
+import { afterEach, expect, it } from "vitest";
+import { cleanup, screen, within } from "@testing-library/react";
+import { Route, Routes } from "react-router-dom";
+import Search from "../Search";
+import { ROUTES } from "../../../constant/routes";
+import { renderWithStore } from "../../../test/renderWithStore";
+import { setViewportWidth } from "../../../test/viewport";
+
+afterEach(cleanup);
+
+const renderAt = (route: string) =>
+  renderWithStore(
+    <Routes>
+      <Route path={ROUTES.search()} element={<Search />} />
+    </Routes>,
+    { route },
+  );
+const chips = () => screen.queryByRole("list", { name: "Active filters" });
+
+it("searches names, descriptions and store names", () => {
+  renderAt(ROUTES.search("hearth"));
+  expect(screen.getByRole("heading", { name: 'Results for "hearth"', level: 2 })).toBeInTheDocument();
+  // the store name matches
+  expect(screen.getByText("6 results")).toBeInTheDocument();
+  expect(document.title).toBe("Search · A-Store");
+  cleanup();
+  renderAt(ROUTES.search("skillet"));
+  expect(screen.getByText("1 result")).toBeInTheDocument();
+});
+
+it("filters by the header's category", () => {
+  renderAt(`${ROUTES.search()}?category=audio`);
+  expect(screen.getByText("3 results")).toBeInTheDocument();
+  expect(within(chips()!).getByText("Audio")).toBeInTheDocument();
+});
+
+it("no query lists every product", () => {
+  renderAt(ROUTES.search());
+  expect(screen.getByRole("heading", { name: "All products", level: 2 })).toBeInTheDocument();
+  expect(screen.getByText("30 results")).toBeInTheDocument();
+  expect(chips()).toBeNull();
+});
+
+it("no match shows the empty state", () => {
+  renderAt(ROUTES.search("zzzz"));
+  expect(screen.getByText("0 results")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "No products match" })).toBeInTheDocument();
+});
+
+it("wide: the category facet with counts", () => {
+  setViewportWidth(1280);
+  renderAt(ROUTES.search());
+  const facet = screen.getByRole("radiogroup", { name: "Category" });
+  expect(within(facet).getByRole("radio", { name: "Audio (3)" })).toBeInTheDocument();
+  expect(within(facet).getByRole("radio", { name: "All categories" })).toBeChecked();
+});

@@ -16,8 +16,11 @@ import {
   selectOrdersForBuyer,
   selectSellerAccounts,
   selectShipmentsForStore,
+  selectShopItem,
   selectShopItems,
   selectStockById,
+  selectStoreBySlug,
+  selectStoreItems,
   selectStoresById,
 } from "../selectors";
 import { Address, CartLine, Item } from "../types";
@@ -170,5 +173,34 @@ describe("shop selectors", () => {
     expect(items).toHaveLength(8);
     items.forEach(({ stockNum }) => expect(stockNum).toBeGreaterThan(0));
     items.slice(1).forEach((item, i) => expect(item.createdAt).toBeLessThanOrEqual(items[i].createdAt));
+  });
+});
+
+describe("product and store selectors", () => {
+  it("selectShopItem finds an active item only", () => {
+    const seed = buildSeed(0);
+    expect(selectShopItem(setupStore(seed).getState(), "item-tt-smart-watch")?.name).toBe("Smart watch");
+    expect(selectShopItem(setupStore(seed).getState(), "nope")).toBeNull();
+    const items: Item[] = seed.items.map((item) =>
+      item.id === "item-tt-smart-watch" ? { ...item, status: "draft" } : item,
+    );
+    expect(selectShopItem(stateWith({ items }), "item-tt-smart-watch")).toBeNull();
+  });
+
+  it("selectStoreBySlug", () => {
+    const state = setupStore(buildSeed(0)).getState();
+    expect(selectStoreBySlug(state, "carry-co")?.name).toBe("Carry Co.");
+    expect(selectStoreBySlug(state, "nope")).toBeNull();
+  });
+
+  it("selectStoreItems: that store's active items", () => {
+    const seed = buildSeed(0);
+    expect(selectStoreItems(setupStore(seed).getState(), "store-hearth-lane")).toHaveLength(6);
+    const items: Item[] = seed.items.map((item) =>
+      item.id === "item-hl-desk-lamp" ? { ...item, status: "archived" } : item,
+    );
+    const state = stateWith({ items });
+    expect(selectStoreItems(state, "store-hearth-lane")).toHaveLength(5);
+    expect(selectStoreItems(state, "store-hearth-lane")).toBe(selectStoreItems(state, "store-hearth-lane"));
   });
 });

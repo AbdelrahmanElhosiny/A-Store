@@ -15,6 +15,9 @@ const HERO_SIZES = "100vw";
 const ROUTE_SOURCES: Record<string, string[]> = {
   [ROUTES.home]: ["layout/BuyerLayout.tsx", "pages/Buy/Home.tsx"],
   "/c/*": ["layout/BuyerLayout.tsx", "pages/Buy/Category.tsx"],
+  [ROUTES.search()]: ["layout/BuyerLayout.tsx", "pages/Buy/Search.tsx"],
+  "/p/*": ["layout/BuyerLayout.tsx", "pages/Buy/Product.tsx"],
+  "/store/*": ["layout/BuyerLayout.tsx", "pages/Buy/StorePage.tsx"],
   [ROUTES.cart]: ["layout/BuyerLayout.tsx", "pages/Buy/Cart.tsx"],
   [ROUTES.accountOrders]: ["layout/BuyerLayout.tsx", "pages/Buy/TrackBought.tsx"],
   [ROUTES.signUp]: ["layout/BuyerLayout.tsx", "pages/SignUp.tsx"],

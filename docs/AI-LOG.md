@@ -367,3 +367,43 @@ Browser checks not run, all from the brief, at 360 px and 1280 px:
 No sideways scroll at 360 px and the Gruvbox look in both themes are also unchecked.
 
 **Changed by hand:** —
+
+## 18. Search, product page and store page (Claude Code)
+
+**Prompt:** Phase D, task 2: replace the `/search`, `/p/:itemId` and `/store/:slug` placeholders with real pages. Search and the store page reuse the shared listing, and the product page shows the item, its seller, the cart button and more from the same store. Drafts, archived items and unknown ids or slugs are a 404. Also lazy-load the phone filter sheet, so wide screens don't download the dialog code.
+
+**Changes**
+- New selectors:
+  - `selectShopItem` returns an item only when it's active.
+  - `selectStoreBySlug`.
+  - `selectStoreItems` returns a store's active items, memoised per store id.
+- `pages/Buy/Search.tsx`: every active product in `ProductListing` with the category filter on. The title is `Results for "<q>"`, or "All products" with no search, and the document title is "Search". The header's `?q=` and `?category=` work as they are.
+- `pages/Buy/Product.tsx`, two columns on wide screens and one on phones:
+  1. The picture, loaded eagerly with `fetchpriority=high`.
+  2. The name (h2).
+  3. The price.
+  4. The stock chip ("Sold out", "Only N left", "N in stock").
+  5. The description.
+  6. "Sold by" with a link to the store.
+  7. `CartControl`.
+
+  `More from <store>` shows the store's other active items as four best-selling `BuyCard`s. The inner view is keyed by item id, so moving between products resets the cart button and the picture.
+- `pages/Buy/StorePage.tsx`: the store's banner picture, or a band in its logo colour with the letter. Below it come the name (h2), the tagline, `Since <Month Year>` and `ProductListing` titled "Products" without the store filter.
+- `utils/stockInfo.ts` holds the stock labels that `ProductCard` and the product page share.
+- `ProductListing` lazy-loads `FilterSheet` behind its own `Suspense` and renders it only on phones.
+- Routes: the three pages replace their `ComingSoon`. `START_CODE` and `ROUTE_SOURCES` gain `/search`, `/p/*` and `/store/*`.
+- `redirects.test.tsx`: the three placeholder rows are replaced with checks that the real pages render inside the buyer layout. Two more checks show that an unknown product or store renders a 404 there.
+
+**Check:**
+- The new selector tests and page tests failed before the code existed.
+- `npm test` passes (256 tests, 37 files). The only stderr is the known Emotion "already loaded" warning.
+- `npm run lint` passes with max-warnings 0, and `npm run build` passes.
+- In the built `index.html`, measured with node gzip:
+  - `/c/*` is 38 files and 82.61 KiB (84.14 KiB before), with no `FilterSheet` or Dialog code.
+  - `/search` is 37 files and 81.84 KiB.
+  - `/store/*` is 38 files and 83.25 KiB.
+  - `/p/*` is 26 files and 47.55 KiB, with no Dialog, Modal, Menu or Popover code.
+
+Browser checks not run, at 360 px and 1280 px: search "watch" → Diver watch → Sold by → store page → In stock only → Back twice, with the search results unchanged. No sideways scroll at 360 px, the product page's two columns, the store band and both themes are also unchecked.
+
+**Changed by hand:** —
