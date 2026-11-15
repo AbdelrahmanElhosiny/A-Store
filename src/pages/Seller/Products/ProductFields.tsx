@@ -1,6 +1,6 @@
 import styled from "@emotion/styled";
 import { FormControlLabel, FormHelperText, MenuItem, Radio, RadioGroup } from "@mui/material";
-import { useField } from "formik";
+import { useField, useFormikContext } from "formik";
 import { useId } from "react";
 import TextField from "../../../components/form/TextField";
 import PriceField from "../../../components/form/PriceField";
@@ -11,10 +11,14 @@ import { ItemStatus } from "../../../features/types";
 import { media } from "../../../styles/breakpoints";
 import font from "../../../styles/font";
 import { color } from "../../../styles/tokens";
+import { ProductFormFields } from "./productForm";
+import VariantsEditor from "./VariantsEditor";
 
 interface Props {
   minStock: 0 | 1; // same as the schema: a new item needs at least 1
   isNew: boolean; // a new product can't start archived
+  itemId: string; // a new product's too: its variant ids start with it
+  usedVariantIds: { id: string }[]; // the saved product's variants
 }
 
 const STATUS_CHOICES: { value: ItemStatus; label: string; hint: string }[] = [
@@ -43,32 +47,42 @@ const StatusField: React.FC<{ isNew: boolean }> = ({ isNew }) => {
 };
 
 // The product form's fields: what the buyer sees, then how the seller
-// files it (category, SKU, status)
-const ProductFields: React.FC<Props> = ({ minStock, isNew }) => (
-  <Holder>
-    <TextField name="name" label="Name" />
-    <TextField name="description" label="Description" multiline minRows={2} />
-    <div className="row">
-      <PriceField name="price" label="Price" />
-      <StockField name="stockNum" label="Stock" min={minStock} />
-    </div>
-    <div className="row">
-      <TextField name="category" label="Category" select>
-        {CATEGORIES.map(({ id, label }) => (
-          <MenuItem key={id} value={id}>{label}</MenuItem>
-        ))}
-      </TextField>
-      <TextField
-        name="sku"
-        label="SKU"
-        helperText="Your own code for it, like T-012"
-        inputProps={{ autoComplete: "off", spellCheck: false }}
-      />
-    </div>
-    <StatusField isNew={isNew} />
-    <ImageField name="image" label="Picture (optional)" />
-  </Holder>
-);
+// files it (category, SKU), its options and variants, and its status. With
+// options, the price and stock are set per variant instead.
+const ProductFields: React.FC<Props> = ({ minStock, isNew, itemId, usedVariantIds }) => {
+  const { values } = useFormikContext<ProductFormFields>();
+  const hasOptions = values.options.length > 0;
+  return (
+    <Holder>
+      <TextField name="name" label="Name" />
+      <TextField name="description" label="Description" multiline minRows={2} />
+      {hasOptions ? (
+        <p className="per-variant">Price and stock are set per variant below.</p>
+      ) : (
+        <div className="row">
+          <PriceField name="price" label="Price" />
+          <StockField name="stockNum" label="Stock" min={minStock} />
+        </div>
+      )}
+      <div className="row">
+        <TextField name="category" label="Category" select>
+          {CATEGORIES.map(({ id, label }) => (
+            <MenuItem key={id} value={id}>{label}</MenuItem>
+          ))}
+        </TextField>
+        <TextField
+          name="sku"
+          label="SKU"
+          helperText="Your own code for it, like T-012"
+          inputProps={{ autoComplete: "off", spellCheck: false }}
+        />
+      </div>
+      <VariantsEditor itemId={itemId} usedIds={usedVariantIds} />
+      <StatusField isNew={isNew} />
+      <ImageField name="image" label="Picture (optional)" />
+    </Holder>
+  );
+};
 
 const Holder = styled.div`
   display: flex;
@@ -85,6 +99,11 @@ const Holder = styled.div`
     .row {
       grid-template-columns: minmax(0, 1fr);
     }
+  }
+
+  .per-variant {
+    margin: 0;
+    color: ${color.fgMuted};
   }
 
   .group-label {

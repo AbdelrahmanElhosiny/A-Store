@@ -21,6 +21,22 @@ const storesById = keyBy(seed.stores, "id");
 const item = (id: string, extra: Partial<Item> = {}) =>
   ({ id, storeId: "s1", name: id, price: 10, stockNum: 5, status: "active", ...extra }) as Item;
 
+describe("groupCartByStore with variants", () => {
+  it("groupCartByStore uses the variant price", () => {
+    const TOTE = "item-cc-canvas-tote";
+    const rows = joinCart(
+      [
+        { itemId: TOTE, variantId: `${TOTE}-v4`, quantity: 1 },
+        { itemId: TOTE, variantId: `${TOTE}-v1`, quantity: 2 },
+      ],
+      itemsById,
+    );
+    const [group] = groupCartByStore(rows, storesById);
+    expect(group.store.name).toBe("Carry Co.");
+    expect(group.itemsTotal).toBe(93);
+  });
+});
+
 describe("joinCart", () => {
   it("drops missing items and names each problem", () => {
     const byId = {

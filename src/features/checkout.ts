@@ -1,6 +1,6 @@
 import { ValidationError } from "yup";
 import { addressSchema } from "../utils/validation";
-import type { CartRow } from "./cart";
+import { CartRow, rowPrice } from "./cart";
 import { isExpired } from "./cardUtils";
 import { Address, PaymentMethod, Store } from "./types";
 
@@ -95,8 +95,9 @@ export const groupCartByStore = (
   return [...byStore].flatMap(([storeId, storeRows]) => {
     const store = storesById[storeId];
     if (!store) return [];
+    // the variant's own price, never the item's "from" price
     const itemsTotal = storeRows.reduce(
-      (sum, { item, orderableNum }) => sum + item.price * orderableNum,
+      (sum, row) => sum + rowPrice(row) * row.orderableNum,
       0,
     );
     const isFree =

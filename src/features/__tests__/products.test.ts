@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   duplicateItem,
   filterProducts,
+  hasVariantsLabel,
   itemIdsWithOrders,
   nextSku,
   parseProductFilters,
@@ -134,7 +135,7 @@ describe("products", () => {
       ],
     };
     const variantCopy = duplicateItem(withVariants, { id: "n2", sku: "T-010", now: 7 });
-    expect(variantCopy.variants?.map(({ id }) => id)).toEqual(["n2-v0", "n2-v1"]);
+    expect(variantCopy.variants?.map(({ id }) => id)).toEqual(["n2-v1", "n2-v2"]);
     expect(withVariants.variants[0].id).toBe("v-a");
   });
 
@@ -147,5 +148,21 @@ describe("products", () => {
     expect(validateQuickEdit("price", "0")).toEqual({ ok: false, error: "The price must be more than $0" });
     expect(validateQuickEdit("price", "12.345")).toEqual({ ok: false, error: "At most 2 decimals" });
     expect(validateQuickEdit("price", "12.5")).toEqual({ ok: true, value: 12.5 });
+  });
+
+  it("duplicateItem renumbers variants", () => {
+    const tote = seed.items.find(({ id }) => id === "item-cc-canvas-tote")!;
+    const copy = duplicateItem(tote, { id: "n1", sku: "C-009", now: 7 });
+    expect(copy.variants?.map(({ id }) => id)).toEqual(["n1-v1", "n1-v2", "n1-v3", "n1-v4"]);
+    expect(copy.variants?.map(({ sku }) => sku)).toEqual(["C-009-1", "C-009-2", "C-009-3", "C-009-4"]);
+    expect(copy.variants?.map(({ price, stockNum }) => [price, stockNum])).toEqual(
+      tote.variants!.map(({ price, stockNum }) => [price, stockNum]),
+    );
+    expect(copy.options).toEqual(tote.options);
+    expect(copy.options).not.toBe(tote.options);
+  });
+
+  it("hasVariantsLabel", () => {
+    expect(hasVariantsLabel(byName("Leather watch strap, 20 mm"))).toBe("40 across 3 variants");
   });
 });

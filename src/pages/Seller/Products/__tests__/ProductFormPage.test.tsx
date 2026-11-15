@@ -7,7 +7,7 @@ import { ROUTES } from "../../../../constant/routes";
 import { fill } from "../../../../test/fill";
 import { LocationProbe } from "../../../../test/LocationProbe";
 import { renderWithStore } from "../../../../test/renderWithStore";
-import { sellerState } from "../../../../test/sellerState";
+import { liveOrder, sellerState } from "../../../../test/sellerState";
 
 const app = <><RouterIndex /><LocationProbe /></>;
 
@@ -150,4 +150,267 @@ it("saving goes back to the filtered list it came from", async () => {
   await fillNew(user, "Low watch");
   await user.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(location()).toBe(`${ROUTES.sellerProducts}?stock=low`));
+});
+
+// -------- options and variants --------
+const STRAP = "item-tt-leather-watch-strap-20-mm";
+const optionNames = () => screen.getAllByRole("textbox", { name: "Option name" });
+const optionValues = () => screen.getAllByRole("textbox", { name: "Values, separated by commas" });
+const rowLabels = () =>
+  within(screen.getByRole("list", { name: "Variants" }))
+    .getAllByRole("listitem")
+    .map((row) => row.querySelector(".row-label")?.textContent);
+// adds an option and fills it in, leaving the values field (rows follow on blur)
+const addOption = async (user: ReturnType<typeof setupUser>, name: string, values: string) => {
+  await user.click(screen.getByRole("button", { name: "Add option" }));
+  const index = optionNames().length - 1;
+  if (name) await fill(user, optionNames()[index], name);
+  await user.click(optionValues()[index]);
+  if (values) await user.paste(values);
+  await user.tab();
+};
+const stored = (store: { getState: () => RootState }, id: string) =>
+  store.getState().items.find((item) => item.id === id);
+
+it("add options builds variant rows", async () => {
+  const user = setupUser();
+  renderAt(ROUTES.sellerProductNew);
+  await screen.findByRole("heading", { name: "Add product", level: 2 });
+  expect(screen.getByRole("textbox", { name: "Price" })).toBeInTheDocument();
+  await addOption(user, "Size", "S, M, L");
+  await addOption(user, "Colour", "Red, Blue");
+  expect(rowLabels()).toEqual(["S / Red", "S / Blue", "M / Red", "M / Blue", "L / Red", "L / Blue"]);
+  expect(screen.queryByRole("textbox", { name: "Price" })).toBeNull();
+  expect(screen.queryByRole("spinbutton", { name: "Stock" })).toBeNull();
+  expect(screen.getByText("Price and stock are set per variant below.")).toBeInTheDocument();
+  expect(screen.getByRole("spinbutton", { name: "Stock, M / Blue" })).toHaveValue("0");
+  // numbered on past the S, M and L rows the second option replaced
+  expect(screen.getByRole("textbox", { name: "SKU, S / Red" })).toHaveValue("T-009-4");
+});
+
+it("up to 3 options", async () => {
+  const user = setupUser();
+  renderAt(ROUTES.sellerProductNew);
+  await screen.findByRole("heading", { name: "Add product", level: 2 });
+  const add = screen.getByRole("button", { name: "Add option" });
+  await user.click(add);
+  await user.click(add);
+  expect(screen.queryByText("Up to 3 options")).toBeNull();
+  await user.click(add);
+  expect(optionNames()).toHaveLength(3);
+  expect(screen.getByRole("button", { name: "Add option" })).toBeDisabled();
+  expect(screen.getByText("Up to 3 options")).toBeInTheDocument();
+});
+
+it("too many variants", async () => {
+  const user = setupUser();
+  const { store } = renderAt(ROUTES.sellerProductNew);
+  await screen.findByRole("heading", { name: "Add product", level: 2 });
+  const before = store.getState().items.length;
+  await fill(user, screen.getByRole("textbox", { name: "Name" }), "Big shirt");
+  await fill(user, screen.getByRole("textbox", { name: "Description" }), "Too many sizes for the test.");
+  await addOption(user, "Size", "1, 2, 3, 4, 5, 6");
+  await addOption(user, "Colour", "a, b, c, d, e, f");
+  expect(screen.getByText("That makes 36 variants. Keep it to 30 or fewer.")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(location()).toBe(ROUTES.sellerProductNew));
+  expect(store.getState().items).toHaveLength(before);
+});
+
+it("option rules", async () => {
+  const user = setupUser();
+  renderAt(ROUTES.sellerProductNew);
+  await screen.findByRole("heading", { name: "Add product", level: 2 });
+  // no name, no values
+  await user.click(screen.getByRole("button", { name: "Add option" }));
+  await user.click(optionNames()[0]);
+  await user.tab();
+  expect(await screen.findByText("Name the option")).toBeInTheDocument();
+  await user.tab();
+  expect(await screen.findByText("Add at least one value")).toBeInTheDocument();
+  // the same name twice, any case
+  await fill(user, optionNames()[0], "Size");
+  await fill(user, optionValues()[0], "S, M");
+  await user.tab();
+  await addOption(user, "size", "L");
+  expect(await screen.findByText("Each option needs its own name")).toBeInTheDocument();
+  // a value too long
+  await fill(user, optionValues()[1], ", 123456789012345678901");
+  await user.tab();
+  expect(await screen.findByText("Values can be 20 characters at most")).toBeInTheDocument();
+});
+
+it("variant row rules", async () => {
+  const user = setupUser();
+  renderAt(ROUTES.sellerProduct(STRAP));
+  await screen.findByRole("heading", { name: "Edit product", level: 2 });
+  const price = screen.getByRole("textbox", { name: "Price, Black" });
+  await user.clear(price);
+  await fill(user, price, "0");
+  const stock = screen.getByRole("spinbutton", { name: "Stock, Brown" });
+  await user.clear(stock);
+  await fill(user, stock, "2.5");
+  for (const label of ["Black", "Tan"]) {
+    const sku = screen.getByRole("textbox", { name: `SKU, ${label}` });
+    await user.clear(sku);
+    await fill(user, sku, "T-009-1");
+  }
+  await user.tab();
+  expect(await screen.findByText("The price must be more than $0")).toBeInTheDocument();
+  expect(screen.getByText("Enter a whole number")).toBeInTheDocument();
+  expect(screen.getByText("Each variant needs its own SKU")).toBeInTheDocument();
+});
+
+it("a new product needs stock on at least one variant", async () => {
+  const user = setupUser();
+  const { store } = renderAt(ROUTES.sellerProductNew);
+  await screen.findByRole("heading", { name: "Add product", level: 2 });
+  const before = store.getState().items.length;
+  await fill(user, screen.getByRole("textbox", { name: "Name" }), "Plain shirt");
+  await fill(user, screen.getByRole("textbox", { name: "Description" }), "A shirt for the test.");
+  await addOption(user, "Size", "S, M");
+  for (const label of ["S", "M"]) await fill(user, screen.getByRole("textbox", { name: `Price, ${label}` }), "10");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  expect(await screen.findByText("Add stock to at least one variant")).toBeInTheDocument();
+  expect(store.getState().items).toHaveLength(before);
+});
+
+it("editing keeps rows by values", async () => {
+  const user = setupUser();
+  const { store } = renderAt(ROUTES.sellerProduct(STRAP));
+  await screen.findByRole("heading", { name: "Edit product", level: 2 });
+  expect(optionValues()[0]).toHaveValue("Black, Brown, Tan");
+  await user.clear(optionValues()[0]);
+  await fill(user, optionValues()[0], "Black, Brown, Tan, Green");
+  await user.tab();
+  expect(rowLabels()).toEqual(["Black", "Brown", "Tan", "Green"]);
+  expect(screen.getByRole("spinbutton", { name: "Stock, Black" })).toHaveValue("18");
+  expect(screen.getByRole("spinbutton", { name: "Stock, Brown" })).toHaveValue("14");
+  expect(screen.getByRole("spinbutton", { name: "Stock, Tan" })).toHaveValue("8");
+  expect(screen.getByRole("textbox", { name: "Price, Green" })).toHaveValue("19");
+  expect(screen.getByRole("spinbutton", { name: "Stock, Green" })).toHaveValue("0");
+  expect(screen.getByRole("textbox", { name: "SKU, Green" })).toHaveValue("T-007-4");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(location()).toBe(ROUTES.sellerProducts));
+  const strap = stored(store, STRAP)!;
+  expect(strap.variants).toHaveLength(4);
+  expect(strap.variants![3]).toMatchObject({ id: `${STRAP}-v4`, values: ["Green"], price: 19, stockNum: 0 });
+  expect(strap.stockNum).toBe(40);
+});
+
+it("a dropped value's id isn't reused by a new one", async () => {
+  const user = setupUser();
+  const { store } = renderAt(ROUTES.sellerProduct(STRAP));
+  await screen.findByRole("heading", { name: "Edit product", level: 2 });
+  await user.clear(optionValues()[0]);
+  await fill(user, optionValues()[0], "Black, Brown");
+  await user.tab();
+  await user.clear(optionValues()[0]);
+  await fill(user, optionValues()[0], "Black, Brown, Green");
+  await user.tab();
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(location()).toBe(ROUTES.sellerProducts));
+  expect(stored(store, STRAP)!.variants!.map(({ id }) => id)).toEqual([`${STRAP}-v1`, `${STRAP}-v2`, `${STRAP}-v4`]);
+});
+
+it("removing the last option goes back to one price and stock", async () => {
+  const user = setupUser();
+  const { store } = renderAt(ROUTES.sellerProduct(STRAP));
+  await screen.findByRole("heading", { name: "Edit product", level: 2 });
+  expect(screen.queryByRole("textbox", { name: "Price" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Remove option" }));
+  expect(screen.getByRole("textbox", { name: "Price" })).toHaveValue("19");
+  expect(screen.getByRole("spinbutton", { name: "Stock" })).toHaveValue("40");
+  expect(screen.queryByRole("list", { name: "Variants" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(location()).toBe(ROUTES.sellerProducts));
+  const strap = stored(store, STRAP)!;
+  expect(strap).not.toHaveProperty("options");
+  expect(strap).not.toHaveProperty("variants");
+  expect(strap.stockNum).toBe(40);
+});
+
+it("a new product's variant ids use its own id", async () => {
+  const user = setupUser();
+  const { store } = renderAt(ROUTES.sellerProductNew);
+  await screen.findByRole("heading", { name: "Add product", level: 2 });
+  await fill(user, screen.getByRole("textbox", { name: "Name" }), "Sized shirt");
+  await fill(user, screen.getByRole("textbox", { name: "Description" }), "A shirt in two sizes.");
+  await addOption(user, "Size", "S, M");
+  for (const label of ["S", "M"]) {
+    await fill(user, screen.getByRole("textbox", { name: `Price, ${label}` }), label === "S" ? "10" : "12");
+    const stock = screen.getByRole("spinbutton", { name: `Stock, ${label}` });
+    await user.clear(stock);
+    await fill(user, stock, "2");
+  }
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(location()).toBe(ROUTES.sellerProducts));
+  const saved = store.getState().items.find(({ name }) => name === "Sized shirt")!;
+  expect(saved.variants!.map(({ id }) => id)).toEqual([`${saved.id}-v1`, `${saved.id}-v2`]);
+  expect(saved.variants!.map(({ sku }) => sku)).toEqual(["T-009-1", "T-009-2"]);
+  expect(saved).toMatchObject({ price: 10, stockNum: 4, options: [{ name: "Size", values: ["S", "M"] }] });
+});
+
+it("adding and removing an option keeps a plain product's price and stock", async () => {
+  const user = setupUser();
+  renderAt(ROUTES.sellerProduct("item-tt-smart-watch"));
+  await screen.findByRole("heading", { name: "Edit product", level: 2 });
+  await addOption(user, "Size", "S");
+  expect(rowLabels()).toEqual(["S"]);
+  await user.click(screen.getByRole("button", { name: "Remove option" }));
+  expect(screen.getByRole("textbox", { name: "Price" })).toHaveValue("129");
+  expect(screen.getByRole("spinbutton", { name: "Stock" })).toHaveValue("2");
+});
+
+// -------- ids an order still holds --------
+// Mona's store with a placed order for the strap's Tan (-v3)
+const withTanOrder = (): Partial<RootState> => {
+  const state = sellerState("acc-mona", Date.now());
+  const order = liveOrder(Date.now(), [
+    {
+      lines: [{ itemId: STRAP, variantId: `${STRAP}-v3`, variantLabel: "Tan", name: "Leather watch strap, 20 mm", price: 19, quantity: 1 }],
+    },
+  ]);
+  return { ...state, orders: [...(state.orders ?? []), order] };
+};
+const saveAndReopen = async (user: ReturnType<typeof setupUser>) => {
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(location()).toBe(ROUTES.sellerProducts));
+  await user.click(await screen.findByRole("link", { name: "Leather watch strap, 20 mm" }));
+  await screen.findByRole("heading", { name: "Edit product", level: 2 });
+};
+
+it("a variant id an order still holds isn't handed out again after a save", async () => {
+  const user = setupUser();
+  const { store } = renderWithStore(app, { preloadedState: withTanOrder(), route: ROUTES.sellerProduct(STRAP) });
+  await screen.findByRole("heading", { name: "Edit product", level: 2 });
+  await user.clear(optionValues()[0]);
+  await fill(user, optionValues()[0], "Black, Brown");
+  await user.tab();
+  await saveAndReopen(user);
+  expect(stored(store, STRAP)!.variants!.map(({ id }) => id)).toEqual([`${STRAP}-v1`, `${STRAP}-v2`]);
+  await user.clear(optionValues()[0]);
+  await fill(user, optionValues()[0], "Black, Brown, Green");
+  await user.tab();
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(location()).toBe(ROUTES.sellerProducts));
+  expect(stored(store, STRAP)!.variants!.map(({ id }) => id)).toEqual([`${STRAP}-v1`, `${STRAP}-v2`, `${STRAP}-v4`]);
+});
+
+it("options added again after going plain number past the ids orders hold", async () => {
+  const user = setupUser();
+  const { store } = renderWithStore(app, { preloadedState: withTanOrder(), route: ROUTES.sellerProduct(STRAP) });
+  await screen.findByRole("heading", { name: "Edit product", level: 2 });
+  await user.click(screen.getByRole("button", { name: "Remove option" }));
+  await saveAndReopen(user);
+  expect(stored(store, STRAP)).not.toHaveProperty("variants");
+  await addOption(user, "Colour", "Black, Green");
+  for (const label of ["Black", "Green"]) {
+    const stock = screen.getByRole("spinbutton", { name: `Stock, ${label}` });
+    await user.clear(stock);
+    await fill(user, stock, "5");
+  }
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(location()).toBe(ROUTES.sellerProducts));
+  expect(stored(store, STRAP)!.variants!.map(({ id }) => id)).toEqual([`${STRAP}-v4`, `${STRAP}-v5`]);
 });

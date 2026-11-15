@@ -1,6 +1,7 @@
 import { Link, useLocation, useParams } from "react-router-dom";
 import styled from "@emotion/styled";
 import CheckIcon from "@mui/icons-material/Check";
+import LineName from "../../components/LineName";
 import ProductThumb from "../../components/ProductThumb";
 import { useAppSelector } from "../../app/hooks";
 import { ROUTES } from "../../constant/routes";
@@ -152,10 +153,7 @@ const OrderDetails: React.FC<{ order: Order }> = ({ order }) => {
                   {shipment.lines.map((line) => (
                     <li className="line" key={lineKey(line)}>
                       <ProductThumb className="thumb" name={line.name} image={line.image} />
-                      <span className="name">
-                        {line.name}
-                        {line.variantLabel && <span className="variant">{line.variantLabel}</span>}
-                      </span>
+                      <LineName className="name" name={line.name} variantLabel={line.variantLabel} />
                       <span className="qty">
                         {line.quantity} × {formatPrice(line.price)}
                       </span>
@@ -453,11 +451,6 @@ const Holder = styled.section`
     display: flex;
     flex-direction: column;
     overflow-wrap: anywhere;
-  }
-
-  .variant {
-    font-size: 0.85rem;
-    color: ${color.fgMuted};
   }
 
   .qty {

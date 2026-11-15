@@ -52,8 +52,8 @@ const BulkStockDialog: React.FC<Props> = ({ isOpen, onClose, count, skippedCount
           />
           {skippedCount > 0 && (
             <p className="note">
-              {skippedCount === 1 ? "1 product has" : `${skippedCount} products have`} options with
-              their own stock, so {skippedCount === 1 ? "it stays" : "they stay"} as is.
+              Products with variants are skipped ({skippedCount}). Change their stock per variant on
+              the product page.
             </p>
           )}
           <div className="buttons">

@@ -1,9 +1,11 @@
 import { useEffect, useRef } from "react";
-import { useFormikContext } from "formik";
+import { getIn, useFormikContext } from "formik";
 
 interface Props {
   formRef: React.RefObject<HTMLFormElement>;
-  names: string[]; // the fields in the order they appear
+  // the fields in the order they appear; a row's field by its path,
+  // "variants[0].price"
+  names: string[];
 }
 
 // After a submit that fails validation, moves focus to the first field in
@@ -19,7 +21,7 @@ const FocusFirstError: React.FC<Props> = ({ formRef, names }) => {
     if (submitCount < handled.current) handled.current = submitCount;
     if (isSubmitting || isValidating || submitCount === handled.current) return;
     handled.current = submitCount;
-    const name = names.find((key) => errors[key]);
+    const name = names.find((key) => typeof getIn(errors, key) === "string");
     const field = name ? formRef.current?.elements.namedItem(name) : null;
     if (field instanceof HTMLElement) field.focus();
   }, [submitCount, isSubmitting, isValidating, errors, names, formRef]);

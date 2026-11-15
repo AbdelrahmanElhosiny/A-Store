@@ -6,6 +6,7 @@ import {
   Shipment,
   ShipmentStatus,
 } from "../features/types";
+import { findVariant, variantLabel } from "../features/variants";
 
 // The past orders of the starter world. Every time is an offset from "now",
 // so the seed never ages. Seed orders don't lower stock: the stock in
@@ -27,7 +28,8 @@ const STEPS: ShipmentStatus[] = ["placed", "packed", "shipped", "delivered"];
 
 interface SeedShipment {
   store: keyof typeof STORE_IDS;
-  lines: [itemId: string, quantity: number][];
+  // a variant item's line names its variant
+  lines: ([itemId: string, quantity: number] | [itemId: string, quantity: number, variantId: string])[];
   status: "placed" | "packed" | "shipped" | "delivered";
   // set for shipments that have left the store (shipped and delivered)
   carrier?: string;
@@ -66,7 +68,7 @@ const SEED_ORDERS: SeedOrder[] = [
     shipments: [
       {
         store: "cc",
-        lines: [["item-cc-canvas-tote", 2]],
+        lines: [["item-cc-canvas-tote", 2, "item-cc-canvas-tote-v1"]],
         status: "delivered",
         carrier: DELTA,
         trackingNo: "DP730184952",
@@ -101,7 +103,7 @@ const SEED_ORDERS: SeedOrder[] = [
     shipments: [
       {
         store: "ps",
-        lines: [["item-ps-clear-phone-case", 2]],
+        lines: [["item-ps-clear-phone-case", 2, "item-ps-clear-phone-case-v2"]],
         status: "delivered",
         carrier: NILE,
         trackingNo: "NE603847215",
@@ -174,7 +176,7 @@ const SEED_ORDERS: SeedOrder[] = [
       },
       {
         store: "tt",
-        lines: [["item-tt-leather-watch-strap-20-mm", 2]],
+        lines: [["item-tt-leather-watch-strap-20-mm", 2, "item-tt-leather-watch-strap-20-mm-v2"]],
         status: "delivered",
         carrier: NILE,
         trackingNo: "NE860317592",
@@ -256,7 +258,8 @@ const SEED_ORDERS: SeedOrder[] = [
 ];
 
 // The buyer's default address and payment method are the ones each order
-// used. Lines copy the item's name, price and picture, as a real order does.
+// used. Lines copy the item's name, price and picture, as a real order does,
+// and a variant line its variant's price and label.
 export const buildSeedOrders = (
   now: number,
   items: Item[],
@@ -270,16 +273,23 @@ export const buildSeedOrders = (
     const placedAt = now - ago;
 
     const built: Shipment[] = shipments.map((row) => {
-      const lines: OrderLine[] = row.lines.map(([itemId, quantity]) => {
+      const lines: OrderLine[] = row.lines.map(([itemId, quantity, variantId]) => {
         const item = items.find(({ id }) => id === itemId);
         if (!item) throw new Error(`Seed order ${number}: no item ${itemId}`);
-        return {
+        const variant = findVariant(item, variantId);
+        if (variantId && !variant) throw new Error(`Seed order ${number}: no variant ${variantId}`);
+        const line: OrderLine = {
           itemId,
           name: item.name,
-          price: item.price,
+          price: variant?.price ?? item.price,
           image: item.image,
           quantity,
         };
+        if (variant) {
+          line.variantId = variant.id;
+          line.variantLabel = variantLabel(variant.values);
+        }
+        return line;
       });
       const steps = STEPS.slice(0, STEPS.indexOf(row.status) + 1);
       const shipment: Shipment = {

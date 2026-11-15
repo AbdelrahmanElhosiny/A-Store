@@ -779,3 +779,86 @@ Browser checks not run, as Mona at 360 px and 1280 px:
 5. No sideways scroll at 360 px (stacked rows and figure tiles), both themes, and the sort menu in the sell accent.
 
 **Changed by hand:** —
+
+## 26. Product variants: options, per-variant price and stock, picker, variant cart lines (Claude Code)
+
+**Prompt:** Phase F, task 1 (spec task 16): let a seller give a product up to three options (Size, Colour) and set a price, stock and SKU for each combination, up to 30 variants. The buyer picks a variant on the product page, the pick stays in the address, and each variant is a cart line of its own at its own price. The item's stock is the sum of its variants and its price the lowest one, so every page from Phases A to E keeps reading `item.stockNum` and `item.price`. A cart line whose variant the seller removes leaves every cart on save. One left in an older save shows as "No longer available" with Remove. The seed gives the strap, the tote and the phone case variants without moving any pinned figure.
+
+**Changes**
+- `features/variants.ts` (pure):
+  - `MAX_OPTIONS` (3) and `MAX_VARIANTS` (30).
+  - `variantLabel`, `parseOptionValues` (trimmed, no empties, the first spelling of a value kept), and `combinations` and `variantCount`, with the first option outermost.
+  - Ids: `variantId` (`<itemId>-v<n>`) and `nextVariantNumber`. `syncVariants` keeps a row whose values are unchanged as the same object with the same id, and numbers new rows past every id it has seen, so a number is never reused.
+  - Lookups: `hasVariants`, `findVariant`, `findVariantByValues` and `defaultVariant` (the first in stock).
+  - `withVariantTotals`: the stock is the sum of the variants and the price the lowest variant price. It makes a new object only when one of them changes. With no options or no variants, it drops both keys.
+- `features/pricing.ts`: `priceRange` and `itemPriceProps`. A variant's own price is never "from". Without one, the price is the lowest, marked "from" when the prices differ.
+- Cart, order and checkout:
+  - `CartRow` gains `variant` and the line's own `variantId`.
+  - `rowPrice` gives the variant's price.
+  - `joinCart` keeps a line whose variant is gone, or a line with no variant on a variant item, as "inactive" with 0 to order.
+  - `addToCart` ignores a variant item without a resolving variant.
+  - `dropStaleVariantLines` returns the same array when nothing drops.
+  - `buildOrder` skips the lines `joinCart` marks inactive and caps at the variant's stock. `groupCartByStore` totals with `rowPrice`.
+- Slices:
+  - `itemSlice` stores `withVariantTotals` on `addNewItem` and `updateItem`.
+  - `decreaseStock` and the cancel restock change only the line's variant, then re-total. A line whose variant is gone, or that names none, changes nothing, where before it moved the item's total.
+  - `cancelShipmentAndRestock` passes each line's `variantLabel` (a new optional field on `RestockLine`). The restock skips a line whose variant now has a different label, so a reused id never gets phantom stock.
+  - `accountsSlice` and `sessionSlice` run `dropStaleVariantLines` on every cart when an item is updated.
+- Seed:
+  - `catalogue.ts` holds the strap's, tote's and case's options and variants. `buildSeed` copies them on each call and passes every item through `withVariantTotals`.
+  - The A-10002, A-10004 and A-10008 lines carry their variant id and label at the Phase A price, so every pinned total holds.
+- Buyer:
+  - `PriceTag` shows "$29" or "from $29". `LineName` shows the name with the variant label under it, on the cart, checkout (review and "Won't be ordered"), order, seller order and customer pages.
+  - `VariantPicker`: one radio group per option (a fieldset with `role="radiogroup"`). Native radios sit under square buttons with Gruvbox borders, at least 44 px tall. A value whose variant is sold out is struck through but stays selectable.
+  - The product page reads `?variant=` (unknown or missing: `defaultVariant`) and writes it with replace. The price and the stock chip follow the pick, and the cart button is keyed by variant.
+  - `CartControl` takes `variantId` and reads that line and that variant's stock. A variant item with no pick (a listing card) shows a "Choose options" link.
+  - The cart and checkout use `rowPrice` for line totals, `lineKey` for keys, and the line's own variant id for the stepper and Remove.
+- Seller:
+  - The product form makes a new product's id once on mount. New variant ids number past the product's own and past every variant id on this store's order lines for it. That holds after a variant was removed and saved, or the product went plain in between.
+  - `VariantsEditor` sits under the category and SKU row:
+    - Options: name and comma-separated values, Remove, and Add option, up to 3 ("Up to 3 options").
+    - The rows follow the options on blur and on Remove. A half-typed option, or one that makes more than 30 variants, leaves them as they are. A save from Enter first shows the new rows.
+    - Each row has Price, Stock and SKU. On screen the labels are short; screen readers hear "Price, S / Red". On phones each row stacks (`media.phone`).
+    - With options, the item's Price and Stock give way to "Price and stock are set per variant below.". A product saved with variants starts with both empty. Removing the last option fills an empty one with the rows' lowest price or stock sum, and keeps one the seller filled in, so adding and then removing an option on a plain product leaves its stock as it was.
+  - `productSchema` checks:
+    - option names: trimmed, at most 20 characters, unique in any case;
+    - values: at least one, each at most 20 characters;
+    - the "That makes 36 variants" cap, before any row is built;
+    - each row's price and stock, with the same rules and messages as `validateQuickEdit` (shared rule builders, no import cycle);
+    - SKUs unique within the item;
+    - "Add stock to at least one variant" on a new product.
+
+    The whole-product messages use their own error paths. `FocusFirstError` now finds a row's field by its path.
+  - `toFormFields` and `fromFormFields` carry the options and rows. With no options, the saved item has neither key.
+  - `duplicateItem` numbers variant ids from 1 and gives SKUs `<sku>-<n>`. `hasVariantsLabel` gives "40 across 3 variants".
+  - The products table shows a variant item's price as a `PriceTag` and its stock as that label with an "Edit variants" link, with no quick edits. The bulk stock dialog says "Products with variants are skipped (1). Change their stock per variant on the product page."
+- Tests:
+  - New: `variants.test.ts` and `itemVariants.test.ts`, the latter including a `-v9` cancel and a `-v9` `decreaseStock` that leave the tote unchanged.
+  - Added to: `cart`, `orderBuild`, `checkout`, `products` and `buildSeed`, and on the pages to `Product`, `StorePage`, `Cart`, `OrderPage`, `ProductFormPage` and `ProductsPage`. `ProductFormPage` also checks:
+    - a dropped value's id isn't reused, in the same session or after a save, while an order holds it;
+    - options added again after the product went plain number past the order's id;
+    - adding and removing an option keeps a plain product's price and stock.
+  - `itemVariants.test` also checks that a cancelled line whose variant id now has another label leaves the stock unchanged.
+  - `PRODUCT_FIELD_NAMES` gave way to `productFieldNames(values)`, which knows the option and row fields. Nothing else used it.
+  - Changed: `products.test` expects `n2-v1` and `n2-v2`, and the "More from" card check reads the name's link, since a variant card also links to its options.
+
+**Check:**
+- The new tests failed first:
+  - pure tests: 20 failing (`variants.ts` missing, slices not re-totalling);
+  - buyer pages: 10 failing;
+  - seller pages: 13 failing, plus 1 more for the remove-option fix (Stock came back as 0 instead of 2);
+  - the reused-id fixes: 2 form tests (Green got `-v3`; re-added options started at `-v1`) and 1 slice test (the relabelled variant was restocked to 5).
+
+  The OrderPage line test passed from the start, because that page already showed `variantLabel`.
+- `npm test` passes (657 tests, 76 files), with no raised timeouts. The only stderr is the known Emotion "already loaded" warning.
+- `npm run lint` passes with max-warnings 0, and `npm run build` passes.
+
+Browser checks not run, at 360 px and 1280 px:
+1. Pick Large / Black on the Canvas tote and refresh: the pick stays.
+2. Add it and a Standard / Natural tote: two cart lines, $35 and $29.
+3. As Karim, rename "Black" to "Charcoal": the Black lines leave Ahmed's cart.
+4. Add a third option and watch the rows multiply. The "36 variants" error blocks Save.
+5. The products table shows "Edit variants" on the tote.
+6. No sideways scroll at 360 px on the picker or the variant rows, in both themes, with the focus ring on the picker's buttons.
+
+**Changed by hand:** —

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildSeed } from "../buildSeed";
 import { SEED_IMAGES } from "../images";
 import { BuyerAccount, SellerAccount } from "../../features/types";
+import { withVariantTotals } from "../../features/variants";
 
 describe("buildSeed", () => {
   const seed = buildSeed(0);
@@ -211,5 +212,92 @@ describe("buildSeed", () => {
     expect(labelOf("acc-ahmed")).toEqual(["Visa ending 4242"]);
     expect(labelOf("acc-omar")).toEqual(["Cash on delivery"]);
     expect(labelOf("acc-nour")).toEqual(["Visa ending 4242"]);
+  });
+
+  it("variant products keep their Phase A totals", () => {
+    const expected: Record<string, { options: unknown; variants: [string, string[], number, number, string][]; price: number; stockNum: number }> = {
+      "item-tt-leather-watch-strap-20-mm": {
+        options: [{ name: "Colour", values: ["Black", "Brown", "Tan"] }],
+        variants: [
+          ["-v1", ["Black"], 19, 18, "T-007-1"],
+          ["-v2", ["Brown"], 19, 14, "T-007-2"],
+          ["-v3", ["Tan"], 19, 8, "T-007-3"],
+        ],
+        price: 19,
+        stockNum: 40,
+      },
+      "item-cc-canvas-tote": {
+        options: [
+          { name: "Size", values: ["Standard", "Large"] },
+          { name: "Colour", values: ["Natural", "Black"] },
+        ],
+        variants: [
+          ["-v1", ["Standard", "Natural"], 29, 10, "C-002-1"],
+          ["-v2", ["Standard", "Black"], 29, 7, "C-002-2"],
+          ["-v3", ["Large", "Natural"], 35, 5, "C-002-3"],
+          ["-v4", ["Large", "Black"], 35, 3, "C-002-4"],
+        ],
+        price: 29,
+        stockNum: 25,
+      },
+      "item-ps-clear-phone-case": {
+        options: [{ name: "Size", values: ["5.8 inch", "6.1 inch", "6.7 inch"] }],
+        variants: [
+          ["-v1", ["5.8 inch"], 12, 0, "P-005-1"],
+          ["-v2", ["6.1 inch"], 12, 35, "P-005-2"],
+          ["-v3", ["6.7 inch"], 14, 25, "P-005-3"],
+        ],
+        price: 12,
+        stockNum: 60,
+      },
+    };
+    seed.items.forEach((item) => {
+      const want = expected[item.id];
+      if (!want) {
+        expect(item).not.toHaveProperty("options");
+        expect(item).not.toHaveProperty("variants");
+        return;
+      }
+      expect(item.options).toEqual(want.options);
+      expect(item.variants).toEqual(
+        want.variants.map(([suffix, values, price, stockNum, sku]) => ({
+          id: item.id + suffix,
+          values,
+          price,
+          stockNum,
+          sku,
+        })),
+      );
+      expect(item).toMatchObject({ price: want.price, stockNum: want.stockNum });
+      expect(withVariantTotals(item)).toEqual(item);
+    });
+    // each call builds its own arrays
+    const again = buildSeed(0).items.find(({ id }) => id === "item-cc-canvas-tote")!;
+    const tote = seed.items.find(({ id }) => id === "item-cc-canvas-tote")!;
+    expect(again.variants).not.toBe(tote.variants);
+    expect(again.variants![0]).not.toBe(tote.variants![0]);
+    expect(again.options![0].values).not.toBe(tote.options![0].values);
+  });
+
+  it("seed variant lines", () => {
+    const lineOf = (number: string) =>
+      seed.orders.find((order) => order.number === number)!.shipments.flatMap(({ lines }) => lines)
+        .find(({ variantId }) => variantId)!;
+    const cases: [string, string, string][] = [
+      ["A-10002", "item-cc-canvas-tote-v1", "Standard / Natural"],
+      ["A-10004", "item-ps-clear-phone-case-v2", "6.1 inch"],
+      ["A-10008", "item-tt-leather-watch-strap-20-mm-v2", "Brown"],
+    ];
+    cases.forEach(([number, variantId, variantLabel]) => {
+      const line = lineOf(number);
+      expect(line).toMatchObject({ variantId, variantLabel, quantity: 2 });
+      const item = seed.items.find(({ id }) => id === line.itemId)!;
+      const variant = item.variants!.find(({ id }) => id === variantId)!;
+      expect(line.price).toBe(variant.price);
+    });
+    // no other seed line has a variant
+    const withVariant = seed.orders.flatMap(({ shipments }) => shipments.flatMap(({ lines }) => lines))
+      .filter(({ variantId }) => variantId);
+    expect(withVariant).toHaveLength(3);
   });
 });

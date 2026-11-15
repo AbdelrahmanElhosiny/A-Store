@@ -1,5 +1,6 @@
 import { Link, useParams } from "react-router-dom";
 import styled from "@emotion/styled";
+import LineName from "../../../components/LineName";
 import ProductThumb from "../../../components/ProductThumb";
 import { ROUTES } from "../../../constant/routes";
 import { lineKey } from "../../../features/cart";
@@ -112,9 +113,10 @@ const CustomerDetails: React.FC<{ profile: CustomerProfile }> = ({ profile }) =>
                   <ul className="lines">
                     {order.lines.map((line) => (
                       <li key={lineKey(line)}>
-                        {line.name}
-                        {line.variantLabel && ` (${line.variantLabel})`}
-                        {line.quantity > 1 && ` × ${line.quantity}`}
+                        <LineName
+                          name={line.quantity > 1 ? `${line.name} × ${line.quantity}` : line.name}
+                          variantLabel={line.variantLabel}
+                        />
                       </li>
                     ))}
                   </ul>

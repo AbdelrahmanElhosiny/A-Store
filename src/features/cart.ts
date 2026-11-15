@@ -1,4 +1,5 @@
-import { CartLine, Item } from "./types";
+import { CartLine, Item, Variant } from "./types";
+import { findVariant, hasVariants } from "./variants";
 
 // Pure cart helpers, shared by the guest cart (session) and buyer carts
 // (accounts). They return a new array and never change the one passed in.
@@ -18,25 +19,47 @@ const isLine =
     line.itemId === itemId && line.variantId === variantId;
 
 export const stockOf = (item: Item, variantId?: string) =>
-  variantId
-    ? (item.variants?.find(({ id }) => id === variantId)?.stockNum ?? 0)
-    : item.stockNum;
+  variantId ? (findVariant(item, variantId)?.stockNum ?? 0) : item.stockNum;
 
 // What stops a cart line being ordered in full: the item was unlisted
-// (archived or back to draft), it sold out, or less is left than asked for.
+// (archived or back to draft) or its variant is gone, it sold out, or less
+// is left than asked for.
 export type CartProblem = "inactive" | "sold-out" | "short" | null;
 
-// a cart line joined with its item
+// a cart line joined with its item, and its variant when it has one
 export interface CartRow {
   item: Item;
+  // null for a plain item, and for a line whose variant is gone
+  variant: Variant | null;
+  // the line's own variant id, even when the variant is gone: the cart's
+  // stepper and Remove find the line by it
+  variantId?: string;
   quantity: number;
   // what can actually be ordered: the stock may have dropped since adding
   orderableNum: number;
   problem: CartProblem;
 }
 
-// Cart lines with their items, in cart order. A line whose item (or
-// variant) is gone is dropped; the others say how much can be ordered.
+// what one unit of the row costs: the variant's price, never the item's
+// "from" price
+export const rowPrice = (row: CartRow): number => row.variant?.price ?? row.item.price;
+
+// Does this line point at something that can be bought? A variant line
+// needs its variant; an item with variants needs a variant on the line.
+const resolveVariant = (
+  item: Item,
+  variantId?: string,
+): { ok: true; variant: Variant | null } | { ok: false } => {
+  if (!variantId) return hasVariants(item) ? { ok: false } : { ok: true, variant: null };
+  const variant = findVariant(item, variantId);
+  return variant ? { ok: true, variant } : { ok: false };
+};
+
+// Cart lines with their items, in cart order. A line whose item is gone is
+// dropped. A line whose variant is gone (or a variant item's line without
+// one) stays as "inactive", so the cart shows it with Remove instead of
+// hiding it while the badge still counts it. The others say how much can be
+// ordered.
 export const joinCart = (
   cart: CartLine[],
   itemsById: Record<string, Item>,
@@ -44,15 +67,29 @@ export const joinCart = (
   cart.flatMap(({ itemId, variantId, quantity }): CartRow[] => {
     const item = itemsById[itemId];
     if (!item) return [];
-    if (variantId && !item.variants?.some(({ id }) => id === variantId)) return [];
+    const line = variantId ? { variantId } : {};
+    const resolved = resolveVariant(item, variantId);
+    if (!resolved.ok)
+      return [{ item, variant: null, ...line, quantity, orderableNum: 0, problem: "inactive" }];
+    const { variant } = resolved;
     if (item.status !== "active")
-      return [{ item, quantity, orderableNum: 0, problem: "inactive" }];
-    const stock = stockOf(item, variantId);
-    if (stock <= 0) return [{ item, quantity, orderableNum: 0, problem: "sold-out" }];
+      return [{ item, variant, ...line, quantity, orderableNum: 0, problem: "inactive" }];
+    const stock = variant ? variant.stockNum : item.stockNum;
+    if (stock <= 0)
+      return [{ item, variant, ...line, quantity, orderableNum: 0, problem: "sold-out" }];
     if (stock < quantity)
-      return [{ item, quantity, orderableNum: stock, problem: "short" }];
-    return [{ item, quantity, orderableNum: quantity, problem: null }];
+      return [{ item, variant, ...line, quantity, orderableNum: stock, problem: "short" }];
+    return [{ item, variant, ...line, quantity, orderableNum: quantity, problem: null }];
   });
+
+// After a seller edits an item: its lines whose variant no longer exists
+// leave the cart, and so does a line without a variant once the item has
+// them. Other items' lines stay. The same array when nothing goes.
+export const dropStaleVariantLines = (cart: CartLine[], item: Item): CartLine[] => {
+  const isStale = (line: CartLine) =>
+    line.itemId === item.id && !resolveVariant(item, line.variantId).ok;
+  return cart.some(isStale) ? cart.filter((line) => !isStale(line)) : cart;
+};
 
 // one more of the item, but never past its stock
 export const addToCart = (
@@ -60,6 +97,8 @@ export const addToCart = (
   item: Item,
   variantId?: string,
 ): CartLine[] => {
+  // an item with variants is bought one variant at a time
+  if (!resolveVariant(item, variantId).ok) return cart;
   const stock = stockOf(item, variantId);
   const line = cart.find(isLine(item.id, variantId));
   if (!line) {

@@ -7,6 +7,7 @@ import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import ConfirmDialog from "../../../components/ConfirmDialog";
 import EmptyState from "../../../components/EmptyState";
+import PriceTag from "../../../components/PriceTag";
 import ProductThumb from "../../../components/ProductThumb";
 import { useAppDispatch, useAppSelector } from "../../../app/hooks";
 import { categoryLabel } from "../../../constant/categories";
@@ -17,6 +18,7 @@ import {
   ProductFilters,
   canDelete,
   filterProducts,
+  hasVariantsLabel,
   itemIdsWithOrders,
   parseProductFilters,
   planBulkDelete,
@@ -24,8 +26,10 @@ import {
   stockLevel,
   unitsSoldByItem,
 } from "../../../features/products";
+import { itemPriceProps } from "../../../features/pricing";
 import { selectItemsForStore } from "../../../features/selectors";
 import { Item, ItemStatus } from "../../../features/types";
+import { hasVariants } from "../../../features/variants";
 import useDocumentTitle from "../../../hooks/useDocumentTitle";
 import useNotification from "../../../hooks/useNotification";
 import useSide from "../../../hooks/useSide";
@@ -67,7 +71,9 @@ type Dialog =
   | { kind: "delete"; item: Item };
 
 // The store's products, every status, in a table: filters in the address,
-// quick price and stock edits, a menu per row and bulk actions.
+// quick price and stock edits, a menu per row and bulk actions. A product
+// with variants has no quick edits: its prices and stocks are per variant,
+// edited in one place, the product form.
 const ProductsPage = () => {
   useDocumentTitle("Products");
   const dispatch = useAppDispatch();
@@ -256,7 +262,7 @@ const ProductsPage = () => {
           canDeleteAny={bulkPlan.deletable.length > 0}
           onSetStatus={bulkStatus}
           onAdjustStock={() => {
-            const changed = selected.filter((item) => !item.variants?.length);
+            const changed = selected.filter((item) => !hasVariants(item));
             open({ kind: "bulk-stock", changed, skipped: selected.length - changed.length });
           }}
           onDeleteDrafts={() =>
@@ -338,12 +344,32 @@ const ProductsPage = () => {
                     </td>
                     <td data-label="SKU" className="sku">{item.sku}</td>
                     <td data-label="Category">{categoryLabel(item.category)}</td>
-                    <td data-label="Price">
-                      <QuickEditCell item={item} field="price" />
-                    </td>
-                    <td data-label="Stock">
-                      <QuickEditCell item={item} field="stockNum" tone={level === "ok" ? undefined : level} />
-                    </td>
+                    {hasVariants(item) ? (
+                      <>
+                        <td data-label="Price">
+                          <PriceTag className="table-price" {...itemPriceProps(item)} />
+                        </td>
+                        <td data-label="Stock">
+                          <span className="variant-stock">
+                            <span className={level === "ok" ? undefined : `tone ${level}`}>
+                              {hasVariantsLabel(item)}
+                            </span>
+                            <Link to={ROUTES.sellerProduct(item.id)} state={fromList}>
+                              Edit variants
+                            </Link>
+                          </span>
+                        </td>
+                      </>
+                    ) : (
+                      <>
+                        <td data-label="Price">
+                          <QuickEditCell item={item} field="price" />
+                        </td>
+                        <td data-label="Stock">
+                          <QuickEditCell item={item} field="stockNum" tone={level === "ok" ? undefined : level} />
+                        </td>
+                      </>
+                    )}
                     <td data-label="Status">
                       <span className={`chip ${item.status}`}>{ITEM_STATUS_LABEL[item.status]}</span>
                     </td>
@@ -594,6 +620,29 @@ const Holder = styled.section`
     tbody tr:hover,
     tr.selected {
       background-color: ${color.bg2};
+    }
+    /* an item with variants: its price and "40 across 3 variants" */
+    .table-price {
+      ${font.Regular}
+      font-size: 1rem;
+      white-space: nowrap;
+    }
+    .variant-stock {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-variant-numeric: tabular-nums;
+
+      a {
+        color: ${color.primary};
+        font-size: 0.85rem;
+      }
+    }
+    .tone.low {
+      color: ${color.orange};
+    }
+    .tone.out {
+      color: ${color.red};
     }
   }
 

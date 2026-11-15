@@ -1,5 +1,5 @@
-import { stockOf } from "./cart";
 import { Address, CartLine, Item, Order, OrderLine, Shipment, Store } from "./types";
+import { findVariant, hasVariants, variantLabel } from "./variants";
 
 // "A-10001": seed orders start there, new ones count on from the highest
 const FIRST_ORDER_NUMBER = 10001;
@@ -15,8 +15,10 @@ export const nextOrderNumber = (orders: Pick<Order, "number">[]) => {
 // One order from a cart: a shipment per store, in the order the cart first
 // mentions each store. Each line keeps a copy of the item as it is now.
 // Only what can be sold is ordered: a line whose item (or variant) is gone
-// or isn't active is left out, and a line asking for more than the stock
-// orders the stock (none left: left out).
+// or isn't active is left out, and so is a line without a variant on an item
+// that has them (joinCart marks both "inactive"). A line asking for more
+// than the stock (the variant's, for a variant) orders the stock (none
+// left: left out).
 export const buildOrder = ({
   id,
   number,
@@ -43,11 +45,9 @@ export const buildOrder = ({
   cart.forEach(({ itemId, variantId, quantity: asked }) => {
     const item = itemsById[itemId];
     if (!item || item.status !== "active") return;
-    const variant = variantId
-      ? item.variants?.find((other) => other.id === variantId)
-      : undefined;
-    if (variantId && !variant) return;
-    const quantity = Math.min(asked, stockOf(item, variantId));
+    const variant = findVariant(item, variantId);
+    if (variantId ? !variant : hasVariants(item)) return;
+    const quantity = Math.min(asked, variant ? variant.stockNum : item.stockNum);
     if (quantity <= 0) return;
 
     const line: OrderLine = {
@@ -58,7 +58,7 @@ export const buildOrder = ({
     };
     if (variant) {
       line.variantId = variant.id;
-      line.variantLabel = variant.values.join(" / ");
+      line.variantLabel = variantLabel(variant.values);
     }
     if (item.image) line.image = item.image;
 

@@ -1,8 +1,9 @@
 import { PayloadAction, createSlice } from "@reduxjs/toolkit";
 import resetDemoData from "../app/resetDemoData";
 import { buildSeed, initialSeed } from "../seed/buildSeed";
-import { removeItemsFromCart } from "./cart";
+import { dropStaleVariantLines, removeItemsFromCart } from "./cart";
 import { removeItem, setItemsStatus, updateItem } from "./itemSlice";
+import { withVariantTotals } from "./variants";
 import { CartLine, Role } from "./types";
 
 // Dispatched only by the logInAs thunk (cartActions.ts), which checks the
@@ -55,9 +56,11 @@ const sessionSlice = createSlice({
       if (payload.status !== "active")
         state.guestCart = removeItemsFromCart(state.guestCart, payload.ids);
     });
+    // and so does a line whose variant the edit removed
     builder.addCase(updateItem, (state, { payload }) => {
       if (payload.status !== "active")
         state.guestCart = removeItemsFromCart(state.guestCart, [payload.id]);
+      state.guestCart = dropStaleVariantLines(state.guestCart, withVariantTotals(payload));
     });
   },
 });

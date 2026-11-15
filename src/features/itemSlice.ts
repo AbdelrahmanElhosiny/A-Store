@@ -5,6 +5,7 @@ import resetDemoData from "../app/resetDemoData";
 import { buildSeed, initialSeed } from "../seed/buildSeed";
 import { cancelShipment } from "./ordersSlice";
 import { Item, ItemStatus } from "./types";
+import { findVariant, hasVariants, variantLabel, withVariantTotals } from "./variants";
 
 // the most a shelf holds (the product form's limit too)
 const MAX_STOCK = 9999;
@@ -16,19 +17,45 @@ interface StockTaken {
   quantity: number;
 }
 
+// One line's stock change, `change` turning the old count into the new.
+// An item with variants changes only the line's variant, then its total is
+// worked out again. A line whose variant is gone (or that names none)
+// changes nothing, and nor does one whose label no longer matches: the
+// seller changed that variant's values since, so the id means another
+// variant now. A plain item changes its own stock.
+const changeStock = (
+  state: Item[],
+  { itemId, variantId, variantLabel: label }: { itemId: string; variantId?: string; variantLabel?: string },
+  change: (stockNum: number) => number,
+) => {
+  const index = state.findIndex(({ id }) => id === itemId);
+  if (index === -1) return;
+  const item = state[index];
+  if (!hasVariants(item)) {
+    if (!variantId) item.stockNum = change(item.stockNum);
+    return;
+  }
+  const variant = findVariant(item, variantId);
+  if (!variant || (label !== undefined && variantLabel(variant.values) !== label)) return;
+  variant.stockNum = change(variant.stockNum);
+  state[index] = withVariantTotals(item);
+};
+
 const itemSlice = createSlice({
   name: "items",
   initialState: initialSeed.items,
   reducers: {
-    // addNewItem
+    // addNewItem: its stock and price come from its variants, if any
     addNewItem: (state, action: PayloadAction<Item>) => {
-      state.push(action.payload);
+      state.push(withVariantTotals(action.payload));
     },
 
-    // updateItem: an item saved as a draft or archived leaves every cart
+    // updateItem: re-totalled from its variants. An item saved as a draft
+    // or archived leaves every cart, and so does a line whose variant is
+    // gone (accounts and session slices).
     updateItem: (state, action: PayloadAction<Item>) => {
       const index = findIndex(state, { id: action.payload.id });
-      if (index !== -1) state[index] = action.payload;
+      if (index !== -1) state[index] = withVariantTotals(action.payload);
     },
 
     // removeItem: carts drop it too (accounts and session slices)
@@ -59,36 +86,27 @@ const itemSlice = createSlice({
       });
     },
 
-    // decreaseStock: never below 0. A variant's stock and the item's total
-    // both go down.
+    // decreaseStock: never below 0. A variant goes down, and the item's
+    // total with it.
     decreaseStock: (state, action: PayloadAction<StockTaken[]>) => {
-      action.payload.forEach(({ itemId, variantId, quantity }) => {
-        const item = state.find(({ id }) => id === itemId);
-        if (!item) return;
-        item.stockNum = Math.max(item.stockNum - quantity, 0);
-        const variant = variantId
-          ? item.variants?.find(({ id }) => id === variantId)
-          : undefined;
-        if (variant) variant.stockNum = Math.max(variant.stockNum - quantity, 0);
-      });
+      action.payload.forEach((line) =>
+        changeStock(state, line, (stockNum) => Math.max(stockNum - line.quantity, 0)),
+      );
     },
   },
   extraReducers: (builder) => {
     builder.addCase(resetDemoData, (_, { payload }) => buildSeed(payload.now).items);
     // A cancelled shipment puts its lines back, the opposite of
-    // decreaseStock: the variant's stock and the item's total both go up.
-    // An archived item is restocked too; a deleted one is skipped. Only the
-    // cancel thunk dispatches this, after checking the shipment can be cancelled.
+    // decreaseStock: the variant goes up (to 9999 at most), and the item's
+    // total with it. An archived item is restocked too; a deleted item or
+    // variant is skipped, and so is a variant whose label changed since the
+    // order (cancelShipmentAndRestock passes each line's label). Only the
+    // cancel thunk dispatches this, after checking the shipment can be
+    // cancelled.
     builder.addCase(cancelShipment, (state, { payload }) => {
-      payload.lines.forEach(({ itemId, variantId, quantity }) => {
-        const item = state.find(({ id }) => id === itemId);
-        if (!item) return;
-        item.stockNum = Math.min(item.stockNum + quantity, MAX_STOCK);
-        const variant = variantId
-          ? item.variants?.find(({ id }) => id === variantId)
-          : undefined;
-        if (variant) variant.stockNum = Math.min(variant.stockNum + quantity, MAX_STOCK);
-      });
+      payload.lines.forEach((line) =>
+        changeStock(state, line, (stockNum) => Math.min(stockNum + line.quantity, MAX_STOCK)),
+      );
     });
   },
 });

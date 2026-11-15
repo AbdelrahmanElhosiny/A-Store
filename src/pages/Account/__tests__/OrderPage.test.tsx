@@ -135,3 +135,9 @@ it("no banner without the state", () => {
   renderOrder("acc-ahmed", byNumber("A-10013"));
   expect(screen.queryByText(/placed$/)).toBeNull();
 });
+
+it("a variant line shows its label under the name", () => {
+  renderOrder("acc-omar", byNumber("A-10002"));
+  const line = card("Carry Co.").getByText("Canvas tote").closest("li")!;
+  expect(within(line).getByText("Standard / Natural")).toBeInTheDocument();
+});

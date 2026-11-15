@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import styled from "@emotion/styled";
 import { Button } from "@mui/material";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import { Form, Formik } from "formik";
+import { Form, Formik, FormikHelpers, useFormikContext } from "formik";
 import { v4 as uuid } from "uuid";
 import { useAppDispatch, useAppSelector } from "../../../app/hooks";
 import FocusFirstError from "../../../components/form/FocusFirstError";
@@ -13,13 +13,19 @@ import { selectItemsForStore } from "../../../features/selectors";
 import { Item } from "../../../features/types";
 import useDocumentTitle from "../../../hooks/useDocumentTitle";
 import useNotification from "../../../hooks/useNotification";
-import { useSellerStore } from "../../../hooks/useSellerStore";
+import { useSellerStore, useStoreShipments } from "../../../hooks/useSellerStore";
 import { color } from "../../../styles/tokens";
 import Error404 from "../../Error404";
 import ProductFields from "./ProductFields";
 import { listReturnOf } from "./listReturn";
 import getItemSchema from "./productSchema";
-import { PRODUCT_FIELD_NAMES, ProductFormFields, fromFormFields, toFormFields } from "./productForm";
+import {
+  ProductFormFields,
+  fromFormFields,
+  productFieldNames,
+  resyncVariantRows,
+  toFormFields,
+} from "./productForm";
 import useDuplicateProduct from "./useDuplicateProduct";
 
 // what the toast says once saved
@@ -27,6 +33,14 @@ const savedMessage = (saved: Item, before: Item | null) => {
   if (saved.status === "draft") return `${saved.name} saved as a draft`;
   if (saved.status === "archived") return `${saved.name} archived`;
   return before?.status === "active" ? `${saved.name} saved` : `${saved.name} is now in the shop`;
+};
+
+// after a failed save, focus goes to the first field in error, options and
+// variant rows included
+const FocusFirstProductError: React.FC<{ formRef: React.RefObject<HTMLFormElement> }> = ({ formRef }) => {
+  const { values } = useFormikContext<ProductFormFields>();
+  const names = useMemo(() => productFieldNames(values), [values]);
+  return <FocusFirstError formRef={formRef} names={names} />;
 };
 
 // The full product form, new (/seller/products/new) or one of the store's
@@ -43,6 +57,22 @@ const ProductForm: React.FC<{ item: Item | null }> = ({ item }) => {
   const store = useSellerStore();
   const items = useAppSelector((state) => selectItemsForStore(state, store.id));
   const formRef = useRef<HTMLFormElement>(null);
+  // a new product's id exists from the start, so its variant ids can too
+  const [itemId] = useState(() => item?.id ?? `item-${uuid()}`);
+  // Variant ids never handed out again: the product's own, and every one on
+  // this store's order lines for it. A cancelled order's line restocks by
+  // its id, so a new variant must not take an old one's, even after the old
+  // one was removed and saved, or the product went plain in between.
+  const entries = useStoreShipments();
+  const usedVariantIds = useMemo(() => {
+    const ids = new Set((item?.variants ?? []).map(({ id }) => id));
+    entries.forEach(({ shipment }) =>
+      shipment.lines.forEach((line) => {
+        if (line.itemId === itemId && line.variantId) ids.add(line.variantId);
+      }),
+    );
+    return [...ids].map((id) => ({ id }));
+  }, [item?.variants, entries, itemId]);
 
   // the store's other items' SKUs, upper-cased, with their names
   const skusInUse = useMemo(
@@ -69,12 +99,23 @@ const ProductForm: React.FC<{ item: Item | null }> = ({ item }) => {
           category: store.categoryFocus,
           sku: nextSku(store.logoLetter, items.map(({ sku }) => sku)),
           status: "active",
+          options: [],
+          variants: [],
         },
   );
 
-  const submit = (values: ProductFormFields) => {
+  const submit = (values: ProductFormFields, { setFieldValue }: FormikHelpers<ProductFormFields>) => {
+    // Enter in an option field saves without leaving it: the rows must
+    // follow the options first. When they don't yet, show the new rows
+    // instead of saving.
+    const rows = resyncVariantRows(itemId, values, usedVariantIds);
+    const idsOf = (list: { id: string }[]) => list.map(({ id }) => id).join(" ");
+    if (idsOf(rows) !== idsOf(values.variants)) {
+      setFieldValue("variants", rows);
+      return;
+    }
     const saved = fromFormFields(
-      item ?? { id: `item-${uuid()}`, storeId: store.id, createdAt: Date.now() },
+      item ?? { id: itemId, storeId: store.id, createdAt: Date.now() },
       values,
     );
     dispatch(item ? updateItem(saved) : addNewItem(saved));
@@ -97,8 +138,13 @@ const ProductForm: React.FC<{ item: Item | null }> = ({ item }) => {
       </header>
       <Formik initialValues={initialValues} validationSchema={schema} onSubmit={submit}>
         <Form noValidate ref={formRef}>
-          <FocusFirstError formRef={formRef} names={PRODUCT_FIELD_NAMES} />
-          <ProductFields minStock={isNew ? 1 : 0} isNew={isNew} />
+          <FocusFirstProductError formRef={formRef} />
+          <ProductFields
+            minStock={isNew ? 1 : 0}
+            isNew={isNew}
+            itemId={itemId}
+            usedVariantIds={usedVariantIds}
+          />
           <div className="buttons">
             <Button variant="contained" size="large" type="submit">
               Save

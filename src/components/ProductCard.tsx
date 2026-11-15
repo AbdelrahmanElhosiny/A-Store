@@ -3,11 +3,12 @@ import { Link } from "react-router-dom";
 import styled from "@emotion/styled";
 import { keyframes } from "@emotion/react";
 import { useAppSelector } from "../app/hooks";
+import { itemPriceProps } from "../features/pricing";
 import { selectStoresById } from "../features/selectors";
 import { Item } from "../features/types";
 import { color } from "../styles/tokens";
 import font from "../styles/font";
-import formatPrice from "../utils/formatPrice";
+import PriceTag from "./PriceTag";
 import stockInfo from "../utils/stockInfo";
 
 interface Props {
@@ -30,7 +31,7 @@ const ProductCard: React.FC<Props> = ({
   isPriority = false,
   href,
 }) => {
-  const { name, description, price, stockNum, image } = item;
+  const { name, description, stockNum, image } = item;
   const [isLoaded, setIsLoaded] = useState(false);
   const [hasFailed, setHasFailed] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
@@ -90,7 +91,7 @@ const ProductCard: React.FC<Props> = ({
       <div className="body">
         <h3 className="name">{href ? <Link to={href}>{name}</Link> : name}</h3>
         <p className="description">{description}</p>
-        <div className="price">{formatPrice(price)}</div>
+        <PriceTag className="price" {...itemPriceProps(item)} />
         {children && <div className="actions">{children}</div>}
       </div>
     </Holder>
@@ -238,8 +239,6 @@ const Holder = styled.article`
   }
 
   .price {
-    ${font.Bold}
-    font-size: 1.35rem;
     margin-top: var(--space-xs);
   }
 

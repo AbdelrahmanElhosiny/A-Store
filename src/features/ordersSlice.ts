@@ -12,6 +12,9 @@ export type ShipmentRef = { orderId: string; shipmentId: string };
 export interface RestockLine {
   itemId: string;
   variantId?: string;
+  // the variant as ordered ("Large / Black"): an id that now means another
+  // variant isn't restocked
+  variantLabel?: string;
   quantity: number;
 }
 

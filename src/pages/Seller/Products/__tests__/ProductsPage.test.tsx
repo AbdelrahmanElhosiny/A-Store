@@ -269,3 +269,42 @@ it("the menus and the filters' lists take the seller's colour", async () => {
   await user.click(screen.getByRole("button", { name: "Set status" }));
   expect(paperOf(screen.getByRole("menu"))).toHaveClass("sell");
 });
+
+// -------- variants --------
+const STRAP_NAME = "Leather watch strap, 20 mm";
+
+it("variant rows can't be quick-edited", async () => {
+  await renderProducts();
+  const strap = within(rowOf(STRAP_NAME));
+  expect(strap.queryByRole("textbox")).toBeNull();
+  expect(strap.queryByRole("spinbutton")).toBeNull();
+  expect(strap.getByText("40 across 3 variants")).toBeInTheDocument();
+  expect(strap.getByText("$19")).toBeInTheDocument();
+  expect(strap.getByRole("link", { name: "Edit variants" })).toHaveAttribute(
+    "href",
+    ROUTES.sellerProduct("item-tt-leather-watch-strap-20-mm"),
+  );
+});
+
+it("bulk stock skips variant items", async () => {
+  const user = setupUser();
+  const { store } = await renderProducts();
+  await user.click(screen.getByRole("checkbox", { name: `Select ${STRAP_NAME}` }));
+  await user.click(screen.getByRole("checkbox", { name: "Select Field watch, 38 mm" }));
+  await user.click(screen.getByRole("button", { name: "Adjust stock" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(
+    within(dialog).getByText(
+      "Products with variants are skipped (1). Change their stock per variant on the product page.",
+    ),
+  ).toBeInTheDocument();
+  await user.type(within(dialog).getByRole("textbox", { name: "Change stock by" }), "5");
+  await user.click(within(dialog).getByRole("button", { name: "Apply" }));
+  expect(stored(store, "item-tt-field-watch-38-mm")!.stockNum).toBe(19);
+  expect(stored(store, "item-tt-leather-watch-strap-20-mm")!.stockNum).toBe(40);
+});
+
+it("a product whose variants cost different amounts shows \"from\"", async () => {
+  await renderProducts("", sellerState("acc-karim", Date.now()));
+  expect(within(rowOf("Canvas tote")).getByText("from $29")).toBeInTheDocument();
+});

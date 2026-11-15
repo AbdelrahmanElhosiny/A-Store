@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from "vitest";
-import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { Route, Routes } from "react-router-dom";
 import StorePage from "../StorePage";
 import { ROUTES, ROUTE_PATTERNS } from "../../../constant/routes";
@@ -58,4 +58,11 @@ it("shows the banner picture, and the band if it fails to load", () => {
   fireEvent.error(banner!);
   expect(container.querySelector("img.banner")).toBeNull();
   expect(container.querySelector(".band .letter")).toHaveTextContent("T");
+});
+
+it("a product with variants at different prices reads \"from\"", () => {
+  setViewportWidth(1280);
+  renderAt(ROUTES.store("carry-co"));
+  const tote = screen.getByRole("heading", { name: "Canvas tote" }).closest("article")!;
+  expect(within(tote).getByText("from $29")).toBeInTheDocument();
 });

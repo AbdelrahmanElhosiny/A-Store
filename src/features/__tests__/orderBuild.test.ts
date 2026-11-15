@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildOrder, nextOrderNumber } from "../orderBuild";
+import keyBy from "lodash/keyBy";
+import { buildSeed } from "../../seed/buildSeed";
 import { Address, Item, Order, Store } from "../types";
 
 const now = 1_000_000;
@@ -177,4 +179,40 @@ describe("nextOrderNumber", () => {
     expect(
       nextOrderNumber([{ number: "A-10004" }, { number: "A-10012" }] as Order[]),
     ).toBe("A-10013"));
+});
+
+describe("buildOrder with the seed's variants", () => {
+  const seed = buildSeed(0);
+  const TOTE = "item-cc-canvas-tote";
+  const order = (cart: Parameters<typeof buildOrder>[0]["cart"]) =>
+    buildOrder({
+      id: "o2",
+      number: "A-10014",
+      buyerId: "acc-ahmed",
+      now,
+      cart,
+      itemsById: keyBy(seed.items, "id"),
+      storesById: keyBy(seed.stores, "id"),
+      shipTo,
+      payment,
+    });
+
+  it("variant line takes the variant price and label", () => {
+    const [line] = order([{ itemId: TOTE, variantId: `${TOTE}-v4`, quantity: 1 }]).shipments[0].lines;
+    expect(line).toMatchObject({ variantId: `${TOTE}-v4`, variantLabel: "Large / Black", price: 35 });
+  });
+
+  it("caps at the variant's stock", () => {
+    const [line] = order([{ itemId: TOTE, variantId: `${TOTE}-v4`, quantity: 5 }]).shipments[0].lines;
+    expect(line.quantity).toBe(3);
+  });
+
+  it("skips a line whose variant is gone", () => {
+    const built = order([
+      { itemId: TOTE, variantId: `${TOTE}-v9`, quantity: 1 },
+      { itemId: TOTE, quantity: 1 },
+    ]);
+    expect(built.shipments.find(({ storeId }) => storeId === "store-carry-co")).toBeUndefined();
+    expect(built.shipments).toEqual([]);
+  });
 });

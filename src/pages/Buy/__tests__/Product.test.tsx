@@ -9,6 +9,7 @@ import { buildSeed } from "../../../seed/buildSeed";
 import { selectCartCount } from "../../../features/selectors";
 import { ItemStatus } from "../../../features/types";
 import { renderWithStore } from "../../../test/renderWithStore";
+import { LocationProbe } from "../../../test/LocationProbe";
 
 afterEach(() => {
   cleanup();
@@ -61,8 +62,9 @@ it("more from the store: 4 best-selling cards, not this one", () => {
   const cards = within(more).getAllByRole("article");
   expect(cards).toHaveLength(4);
   expect(within(more).queryByRole("heading", { name: "Smart watch" })).toBeNull();
+  // the name's link (a card with variants also links to "Choose options")
   cards.forEach((card) =>
-    expect(within(card).getByRole("link").getAttribute("href")).toMatch(/^\/p\/item-tt-/),
+    expect(within(card).getAllByRole("link")[0].getAttribute("href")).toMatch(/^\/p\/item-tt-/),
   );
 });
 
@@ -96,4 +98,82 @@ it("the stock chip follows the store's low-stock threshold", () => {
   );
   renderAt(ROUTES.product("item-tt-diver-watch-steel"), { ...seed, stores });
   expect(within(main("Diver watch, steel")).getByText("Only 5 left", { selector: ".stock" })).toBeInTheDocument();
+});
+
+// -------- variants --------
+const TOTE = "item-cc-canvas-tote";
+const CASE = "item-ps-clear-phone-case";
+const renderWithProbe = (route: string) =>
+  renderWithStore(
+    <>
+      <Routes>
+        <Route path={`/${ROUTE_PATTERNS.product}`} element={<Product />} />
+      </Routes>
+      <LocationProbe />
+    </>,
+    { route },
+  );
+const location = () => screen.getByTestId("location").textContent;
+const group = (name: string) => within(main("Canvas tote")).getByRole("radiogroup", { name });
+
+it("variant picker", () => {
+  renderWithProbe(ROUTES.product(TOTE));
+  expect(within(group("Size")).getByRole("radio", { name: "Standard" })).toBeChecked();
+  expect(within(group("Colour")).getByRole("radio", { name: "Natural" })).toBeChecked();
+  expect(within(main("Canvas tote")).getByText("$29", { selector: ".price" })).toBeInTheDocument();
+  expect(within(main("Canvas tote")).getByText("10 in stock", { selector: ".stock" })).toBeInTheDocument();
+});
+
+it("picking a value picks the variant", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  const { store } = renderWithProbe(ROUTES.product(TOTE));
+  await user.click(within(group("Size")).getByRole("radio", { name: "Large" }));
+  const tote = main("Canvas tote");
+  expect(within(tote).getByText("$35", { selector: ".price" })).toBeInTheDocument();
+  expect(within(tote).getByText("5 in stock", { selector: ".stock" })).toBeInTheDocument();
+  expect(location()).toMatch(/\?variant=item-cc-canvas-tote-v3$/);
+  await user.click(within(group("Colour")).getByRole("radio", { name: "Black" }));
+  expect(within(tote).getByText("Only 3 left", { selector: ".stock" })).toBeInTheDocument();
+  expect(location()).toMatch(/\?variant=item-cc-canvas-tote-v4$/);
+  await user.click(within(tote).getByRole("button", { name: "Add to cart" }));
+  expect(store.getState().session.guestCart).toEqual([
+    { itemId: TOTE, variantId: `${TOTE}-v4`, quantity: 1 },
+  ]);
+});
+
+it("a sold-out variant", async () => {
+  const user = userEvent.setup();
+  renderWithProbe(ROUTES.product(CASE));
+  const product = main("Clear phone case");
+  const size = within(product).getByRole("radiogroup", { name: "Size" });
+  expect(within(size).getByRole("radio", { name: "6.1 inch" })).toBeChecked();
+  // still selectable, so the buyer sees why
+  await user.click(within(size).getByRole("radio", { name: "5.8 inch" }));
+  expect(within(size).getByRole("radio", { name: "5.8 inch" })).toBeChecked();
+  expect(within(product).getByRole("button", { name: "Sold out" })).toBeDisabled();
+  expect(within(product).getByText("Sold out", { selector: ".stock" })).toBeInTheDocument();
+});
+
+it("unknown variant param falls back", () => {
+  renderWithProbe(`${ROUTES.product(CASE)}?variant=zzz`);
+  const size = within(main("Clear phone case")).getByRole("radiogroup", { name: "Size" });
+  expect(within(size).getByRole("radio", { name: "6.1 inch" })).toBeChecked();
+});
+
+it("a variant param picks that variant", () => {
+  renderWithProbe(`${ROUTES.product(TOTE)}?variant=${TOTE}-v4`);
+  expect(within(group("Size")).getByRole("radio", { name: "Large" })).toBeChecked();
+  expect(within(group("Colour")).getByRole("radio", { name: "Black" })).toBeChecked();
+});
+
+it("a card with variants links to its options instead of adding", () => {
+  renderAt(ROUTES.product("item-tt-smart-watch"));
+  const more = screen.getByRole("region", { name: "More from Tick & Tock" });
+  const strap = within(more).getByRole("heading", { name: "Leather watch strap, 20 mm" }).closest("article")!;
+  expect(within(strap).getByRole("link", { name: "Choose options for Leather watch strap, 20 mm" })).toHaveAttribute(
+    "href",
+    ROUTES.product("item-tt-leather-watch-strap-20-mm"),
+  );
+  expect(within(strap).queryByRole("button", { name: "Add to cart" })).toBeNull();
 });

@@ -5,12 +5,13 @@ import { Button, FormControlLabel, Radio, RadioGroup } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import AppDialog from "../../components/AppDialog";
 import DialogLoading from "../../components/DialogLoading";
+import LineName from "../../components/LineName";
 import ProductThumb from "../../components/ProductThumb";
 import RequireBuyer from "../../components/RequireBuyer";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { ROUTES } from "../../constant/routes";
 import { AddressFields, addAddress, updateAddress } from "../../features/accountsSlice";
-import type { CartRow } from "../../features/cart";
+import { CartRow, lineKey, rowPrice } from "../../features/cart";
 import { formatExpiry, isExpired, paymentLabel } from "../../features/cardUtils";
 import {
   addressProblem,
@@ -22,6 +23,7 @@ import {
 import { placeOrder } from "../../features/orderActions";
 import { selectActiveBuyer, selectStoresById } from "../../features/selectors";
 import { Address, BuyerAccount, PaymentMethod } from "../../features/types";
+import { variantLabel } from "../../features/variants";
 import useAuth from "../../hooks/useAuth";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
 import useNotification from "../../hooks/useNotification";
@@ -268,21 +270,28 @@ const CheckoutSteps: React.FC<StepsProps> = ({ buyer, rows, isPlacing, onPlace }
           <div className="group" key={store.id}>
             <h4>Ships from {store.name}</h4>
             <ul className="lines">
-              {storeRows.map(({ item, orderableNum, problem }) => (
-                <li className="line" key={item.id}>
-                  <ProductThumb className="thumb" name={item.name} image={item.image} />
-                  <span className="name">
-                    {item.name}
-                    {problem === "short" && (
-                      <span className="warning">Only {orderableNum} in stock</span>
-                    )}
-                  </span>
-                  <span className="qty">
-                    {orderableNum} × {formatPrice(item.price)}
-                  </span>
-                  <span className="line-total">{formatPrice(item.price * orderableNum)}</span>
-                </li>
-              ))}
+              {storeRows.map((row) => {
+                const { item, variant, variantId, orderableNum, problem } = row;
+                const price = rowPrice(row);
+                return (
+                  <li className="line" key={lineKey({ itemId: item.id, variantId })}>
+                    <ProductThumb className="thumb" name={item.name} image={item.image} />
+                    <LineName
+                      className="name"
+                      name={item.name}
+                      variantLabel={variant && variantLabel(variant.values)}
+                    >
+                      {problem === "short" && (
+                        <span className="warning">Only {orderableNum} in stock</span>
+                      )}
+                    </LineName>
+                    <span className="qty">
+                      {orderableNum} × {formatPrice(price)}
+                    </span>
+                    <span className="line-total">{formatPrice(price * orderableNum)}</span>
+                  </li>
+                );
+              })}
             </ul>
             <p className="fee">Delivery: {priceOrFree(deliveryFee)}</p>
           </div>
@@ -292,9 +301,12 @@ const CheckoutSteps: React.FC<StepsProps> = ({ buyer, rows, isPlacing, onPlace }
           <div className="skipped">
             <h4 id={ids.skipped}>Won't be ordered</h4>
             <ul aria-labelledby={ids.skipped}>
-              {skipped.map(({ item, problem }) => (
-                <li key={item.id}>
-                  {`${item.name}: ${problem === "inactive" ? SKIPPED_REASON.inactive : SKIPPED_REASON["sold-out"]}`}
+              {skipped.map(({ item, variant, variantId, problem }) => (
+                <li key={lineKey({ itemId: item.id, variantId })}>
+                  <LineName
+                    name={`${item.name}: ${problem === "inactive" ? SKIPPED_REASON.inactive : SKIPPED_REASON["sold-out"]}`}
+                    variantLabel={variant && variantLabel(variant.values)}
+                  />
                 </li>
               ))}
             </ul>

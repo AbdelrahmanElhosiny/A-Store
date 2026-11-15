@@ -7,6 +7,7 @@ import {
   markDelivered,
   markPacked,
   markShipped,
+  RestockLine,
 } from "./ordersSlice";
 import { selectActiveStore, selectShipmentsForStore } from "./selectors";
 import { effectiveStatus } from "./shipmentStatus";
@@ -68,9 +69,12 @@ export const cancelShipmentAndRestock =
     const at = Date.now();
     const shipment = canMove(getState(), ref, ["placed", "packed"], at);
     if (!shipment) return false;
-    const lines = shipment.lines.map(({ itemId, variantId, quantity }) =>
-      variantId ? { itemId, variantId, quantity } : { itemId, quantity },
-    );
+    const lines: RestockLine[] = shipment.lines.map(({ itemId, variantId, variantLabel, quantity }) => {
+      if (!variantId) return { itemId, quantity };
+      return variantLabel === undefined
+        ? { itemId, variantId, quantity }
+        : { itemId, variantId, variantLabel, quantity };
+    });
     dispatch(cancelShipment({ ...ref, at, lines }));
     return true;
   };

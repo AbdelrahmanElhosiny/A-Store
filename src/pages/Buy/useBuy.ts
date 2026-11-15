@@ -12,8 +12,9 @@ const useBuy = () => {
   // cart lines joined with their items (skips items the seller removed)
   const cartRows: CartRow[] = joinCart(cart, itemsById);
 
-  const setCartQuantity = (itemId: string, quantity: number) => {
-    dispatch(setCartQuantityAction(itemId, quantity));
+  // one line: the item, and its variant when it has one
+  const setCartQuantity = (itemId: string, quantity: number, variantId?: string) => {
+    dispatch(setCartQuantityAction(itemId, quantity, variantId));
   };
 
   return { cartRows, setCartQuantity };

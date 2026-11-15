@@ -1,4 +1,5 @@
 import { CategoryId } from "../constant/categories";
+import { ProductOption, Variant } from "../features/types";
 import { color } from "../styles/tokens";
 import { SeedImageName } from "./images";
 
@@ -94,6 +95,11 @@ export interface SeedItem {
   sku: string;
   // how many days before "now" it was added
   daysAgo: number;
+  // Variants: their stock adds up to stockNum, and the cheapest is price
+  // (buildSeed checks through withVariantTotals), so the figures later
+  // phases pin on the seed hold.
+  options?: ProductOption[];
+  variants?: Variant[];
 }
 
 export const SEED_ITEMS: SeedItem[] = [
@@ -233,6 +239,12 @@ export const SEED_ITEMS: SeedItem[] = [
     image: "leather-watch-strap-20-mm",
     sku: "T-007",
     daysAgo: 33,
+    options: [{ name: "Colour", values: ["Black", "Brown", "Tan"] }],
+    variants: [
+      { id: "item-tt-leather-watch-strap-20-mm-v1", values: ["Black"], price: 19, stockNum: 18, sku: "T-007-1" },
+      { id: "item-tt-leather-watch-strap-20-mm-v2", values: ["Brown"], price: 19, stockNum: 14, sku: "T-007-2" },
+      { id: "item-tt-leather-watch-strap-20-mm-v3", values: ["Tan"], price: 19, stockNum: 8, sku: "T-007-3" },
+    ],
   },
   {
     id: "item-tt-watch-winder-box",
@@ -259,6 +271,16 @@ export const SEED_ITEMS: SeedItem[] = [
     image: "canvas-tote",
     sku: "C-002",
     daysAgo: 17,
+    options: [
+      { name: "Size", values: ["Standard", "Large"] },
+      { name: "Colour", values: ["Natural", "Black"] },
+    ],
+    variants: [
+      { id: "item-cc-canvas-tote-v1", values: ["Standard", "Natural"], price: 29, stockNum: 10, sku: "C-002-1" },
+      { id: "item-cc-canvas-tote-v2", values: ["Standard", "Black"], price: 29, stockNum: 7, sku: "C-002-2" },
+      { id: "item-cc-canvas-tote-v3", values: ["Large", "Natural"], price: 35, stockNum: 5, sku: "C-002-3" },
+      { id: "item-cc-canvas-tote-v4", values: ["Large", "Black"], price: 35, stockNum: 3, sku: "C-002-4" },
+    ],
   },
   {
     id: "item-cc-leather-wallet",
@@ -385,6 +407,12 @@ export const SEED_ITEMS: SeedItem[] = [
     image: "clear-phone-case",
     sku: "P-005",
     daysAgo: 29,
+    options: [{ name: "Size", values: ["5.8 inch", "6.1 inch", "6.7 inch"] }],
+    variants: [
+      { id: "item-ps-clear-phone-case-v1", values: ["5.8 inch"], price: 12, stockNum: 0, sku: "P-005-1" },
+      { id: "item-ps-clear-phone-case-v2", values: ["6.1 inch"], price: 12, stockNum: 35, sku: "P-005-2" },
+      { id: "item-ps-clear-phone-case-v3", values: ["6.7 inch"], price: 14, stockNum: 25, sku: "P-005-3" },
+    ],
   },
   {
     id: "item-ps-65-w-usb-c-charger",

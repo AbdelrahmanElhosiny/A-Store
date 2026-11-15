@@ -1,5 +1,6 @@
 import { afterEach, expect, it } from "vitest";
 import { cleanup, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import Cart from "../Cart";
 import { ROUTES } from "../../../constant/routes";
 import { buildSeed } from "../../../seed/buildSeed";
@@ -77,4 +78,62 @@ it("a line no longer for sale can only go down", () => {
   expect(line.getByRole("button", { name: "One more" })).toBeDisabled();
   expect(line.getByRole("button", { name: "One less" })).toBeEnabled();
   expect(store.getState().session.guestCart).toEqual([{ itemId: BACKPACK, quantity: 2 }]);
+});
+
+// -------- variants --------
+const TOTE = "item-cc-canvas-tote";
+const renderAhmedCart = (cart: CartLine[]) => {
+  const seed = buildSeed(Date.now());
+  return renderWithStore(<Cart />, {
+    route: ROUTES.cart,
+    preloadedState: {
+      ...seed,
+      accounts: seed.accounts.map((account) =>
+        account.id === "acc-ahmed" && account.role === "buyer" ? { ...account, cart } : account,
+      ),
+      session: { ...seed.session, buyerId: "acc-ahmed" },
+    },
+  });
+};
+const lineOf = (label: string) =>
+  screen.getByRole("group", { name: `Canvas tote, ${label} in cart` }).closest("li")!;
+
+it("variant lines show their label and price", () => {
+  renderAhmedCart([
+    { itemId: TOTE, variantId: `${TOTE}-v4`, quantity: 1 },
+    { itemId: TOTE, variantId: `${TOTE}-v1`, quantity: 1 },
+  ]);
+  expect(screen.getAllByRole("link", { name: "Canvas tote" })).toHaveLength(2);
+  const large = within(lineOf("Large / Black"));
+  expect(large.getByText("Large / Black")).toBeInTheDocument();
+  expect(large.getByText("$35 each")).toBeInTheDocument();
+  const standard = within(lineOf("Standard / Natural"));
+  expect(standard.getByText("Standard / Natural")).toBeInTheDocument();
+  expect(standard.getByText("$29 each")).toBeInTheDocument();
+  // the subtotal uses each variant's own price
+  expect(screen.getByText("$64")).toBeInTheDocument();
+});
+
+it("one variant's stepper doesn't touch the other", async () => {
+  const user = userEvent.setup();
+  const { store } = renderAhmedCart([
+    { itemId: TOTE, variantId: `${TOTE}-v4`, quantity: 1 },
+    { itemId: TOTE, variantId: `${TOTE}-v1`, quantity: 1 },
+  ]);
+  await user.click(within(lineOf("Standard / Natural")).getByRole("button", { name: "One more" }));
+  const ahmed = store.getState().accounts.find(({ id }) => id === "acc-ahmed");
+  expect(ahmed?.role === "buyer" && ahmed.cart).toEqual([
+    { itemId: TOTE, variantId: `${TOTE}-v4`, quantity: 1 },
+    { itemId: TOTE, variantId: `${TOTE}-v1`, quantity: 2 },
+  ]);
+});
+
+it("a line whose variant is gone shows as no longer available, and can be removed", async () => {
+  const user = userEvent.setup();
+  const { store } = renderAhmedCart([{ itemId: TOTE, variantId: `${TOTE}-v9`, quantity: 1 }]);
+  expect(screen.getByText("No longer available: won't be ordered")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Checkout" })).toHaveAttribute("aria-disabled", "true");
+  await user.click(screen.getByRole("button", { name: "Remove Canvas tote from cart" }));
+  const ahmed = store.getState().accounts.find(({ id }) => id === "acc-ahmed");
+  expect(ahmed?.role === "buyer" && ahmed.cart).toEqual([]);
 });

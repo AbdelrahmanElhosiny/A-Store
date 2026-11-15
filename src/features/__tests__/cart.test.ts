@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { addToCart, lineKey, mergeCarts, removeItemsFromCart, setLineQuantity } from "../cart";
+import keyBy from "lodash/keyBy";
+import {
+  addToCart,
+  dropStaleVariantLines,
+  joinCart,
+  lineKey,
+  mergeCarts,
+  removeItemsFromCart,
+  rowPrice,
+  setLineQuantity,
+} from "../cart";
+import { buildSeed } from "../../seed/buildSeed";
 import { Item } from "../types";
 
 const item = { id: "i1", stockNum: 3 } as Item;
@@ -116,5 +127,71 @@ describe("removeItemsFromCart", () => {
     expect(removeItemsFromCart(cart, ["b", "c"])).toEqual([{ itemId: "a", quantity: 1 }]);
     // nothing to remove: the same array back
     expect(removeItemsFromCart(cart, ["z"])).toBe(cart);
+  });
+});
+
+describe("variant lines (seed)", () => {
+  const seed = buildSeed(0);
+  const itemsById = keyBy(seed.items, "id");
+  const TOTE = "item-cc-canvas-tote";
+  const STRAP = "item-tt-leather-watch-strap-20-mm";
+  const tote = itemsById[TOTE];
+  const strap = itemsById[STRAP];
+
+  it("addToCart ignores a variant item without a variant", () => {
+    const cart: never[] = [];
+    expect(addToCart(cart, tote)).toBe(cart);
+    expect(addToCart(cart, tote, "nope")).toBe(cart);
+  });
+
+  it("variant lines cap at the variant's stock", () => {
+    let cart = addToCart([], tote, `${TOTE}-v4`);
+    for (let i = 0; i < 3; i += 1) cart = addToCart(cart, tote, `${TOTE}-v4`);
+    expect(cart).toEqual([{ itemId: TOTE, variantId: `${TOTE}-v4`, quantity: 3 }]);
+  });
+
+  it("joinCart: a missing variant is inactive, not dropped", () => {
+    const [row] = joinCart([{ itemId: TOTE, variantId: `${TOTE}-v9`, quantity: 1 }], itemsById);
+    expect(row).toMatchObject({ variant: null, orderableNum: 0, problem: "inactive" });
+    expect(row.item.id).toBe(TOTE);
+    const [plain] = joinCart([{ itemId: TOTE, quantity: 1 }], itemsById);
+    expect(plain).toMatchObject({ variant: null, orderableNum: 0, problem: "inactive" });
+  });
+
+  it("joinCart: a variant line reads its variant", () => {
+    const [row] = joinCart([{ itemId: TOTE, variantId: `${TOTE}-v4`, quantity: 5 }], itemsById);
+    expect(row).toMatchObject({ orderableNum: 3, problem: "short", variantId: `${TOTE}-v4` });
+    expect(row.variant?.values).toEqual(["Large", "Black"]);
+  });
+
+  it("rowPrice", () => {
+    const [large, watch] = joinCart(
+      [
+        { itemId: TOTE, variantId: `${TOTE}-v3`, quantity: 1 },
+        { itemId: "item-tt-smart-watch", quantity: 1 },
+      ],
+      itemsById,
+    );
+    expect(rowPrice(large)).toBe(35);
+    expect(rowPrice(watch)).toBe(129);
+  });
+
+  it("dropStaleVariantLines", () => {
+    const cart = [
+      { itemId: STRAP, variantId: `${STRAP}-v3`, quantity: 1 },
+      { itemId: STRAP, variantId: `${STRAP}-v1`, quantity: 2 },
+      { itemId: TOTE, variantId: `${TOTE}-v1`, quantity: 1 },
+      { itemId: "item-tt-smart-watch", quantity: 1 },
+    ];
+    const noTan: Item = {
+      ...strap,
+      options: [{ name: "Colour", values: ["Black", "Brown"] }],
+      variants: strap.variants!.slice(0, 2),
+    };
+    expect(dropStaleVariantLines(cart, noTan)).toEqual([cart[1], cart[2], cart[3]]);
+    // nothing stale: the same array back
+    expect(dropStaleVariantLines(cart, strap)).toBe(cart);
+    // a line with no variant on an item that has them
+    expect(dropStaleVariantLines([{ itemId: STRAP, quantity: 1 }], strap)).toEqual([]);
   });
 });

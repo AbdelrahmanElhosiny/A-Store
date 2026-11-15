@@ -3,9 +3,12 @@ import styled from "@emotion/styled";
 import { Button } from "@mui/material";
 import ShoppingCartOutlinedIcon from "@mui/icons-material/ShoppingCartOutlined";
 import CartStepper from "../../components/CartStepper";
+import LineName from "../../components/LineName";
 import ProductThumb from "../../components/ProductThumb";
 import EmptyState from "../../components/EmptyState";
 import { ROUTES } from "../../constant/routes";
+import { lineKey, rowPrice } from "../../features/cart";
+import { variantLabel } from "../../features/variants";
 import { color } from "../../styles/tokens";
 import font from "../../styles/font";
 import formatPrice from "../../utils/formatPrice";
@@ -15,9 +18,9 @@ import { listItem } from "../../styles/motion";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
 
 // why a line orders less than asked, or nothing
-const problemText = ({ item, orderableNum, problem }: CartRow) => {
+const problemText = ({ orderableNum, problem }: CartRow) => {
   if (problem === "short")
-    return `Only ${item.stockNum} in stock: ${orderableNum} will be ordered`;
+    return `Only ${orderableNum} in stock: ${orderableNum} will be ordered`;
   if (problem === "sold-out") return "Sold out: won't be ordered";
   if (problem === "inactive") return "No longer available: won't be ordered";
   return null;
@@ -31,10 +34,8 @@ const Cart = () => {
   useDocumentTitle("Cart");
 
   const units = cartRows.reduce((sum, row) => sum + row.orderableNum, 0);
-  const subtotal = cartRows.reduce(
-    (sum, { item, orderableNum }) => sum + item.price * orderableNum,
-    0,
-  );
+  // each variant at its own price
+  const subtotal = cartRows.reduce((sum, row) => sum + rowPrice(row) * row.orderableNum, 0);
 
   if (cartRows.length === 0) {
     return (
@@ -61,13 +62,20 @@ const Cart = () => {
           {/* a removed line shrinks away and the ones below move up */}
           <AnimatePresence initial={false} mode="popLayout">
             {cartRows.map((row) => {
-              const { item, quantity, orderableNum } = row;
+              const { item, variant, variantId, quantity, orderableNum } = row;
+              const label = variant && variantLabel(variant.values);
+              const stockNum = variant ? variant.stockNum : item.stockNum;
               // no longer for sale: it can go down or out, never up
               const max =
-                row.problem === "inactive" ? quantity : Math.max(item.stockNum, quantity);
+                row.problem === "inactive" ? quantity : Math.max(stockNum, quantity);
               const problem = problemText(row);
+              const price = rowPrice(row);
               return (
-                <m.li className="line" key={item.id} {...listItem()}>
+                <m.li
+                  className="line"
+                  key={lineKey({ itemId: item.id, variantId })}
+                  {...listItem()}
+                >
                   <ProductThumb
                     className="thumb"
                     name={item.name}
@@ -75,25 +83,31 @@ const Cart = () => {
                   />
                   <div className="info">
                     {/* an item no longer for sale has no product page to open */}
-                    <h3 className="name">
-                      {row.problem === "inactive" ? (
-                        item.name
-                      ) : (
-                        <Link to={ROUTES.product(item.id)}>{item.name}</Link>
-                      )}
-                    </h3>
-                    <span className="each">{formatPrice(item.price)} each</span>
+                    <LineName
+                      className="name"
+                      isHeading
+                      name={item.name}
+                      variantLabel={label}
+                      href={
+                        row.problem === "inactive"
+                          ? undefined
+                          : variant
+                            ? `${ROUTES.product(item.id)}?variant=${encodeURIComponent(variant.id)}`
+                            : ROUTES.product(item.id)
+                      }
+                    />
+                    <span className="each">{formatPrice(price)} each</span>
                     {problem && <span className="warning">{problem}</span>}
                   </div>
                   <CartStepper
                     className="stepper"
-                    itemName={item.name}
+                    itemName={label ? `${item.name}, ${label}` : item.name}
                     value={quantity}
                     max={max}
-                    onChange={(next) => setCartQuantity(item.id, next)}
+                    onChange={(next) => setCartQuantity(item.id, next, variantId)}
                   />
                   <span className="line-total">
-                    {formatPrice(item.price * orderableNum)}
+                    {formatPrice(price * orderableNum)}
                   </span>
                 </m.li>
               );

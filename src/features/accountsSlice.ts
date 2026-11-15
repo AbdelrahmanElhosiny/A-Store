@@ -2,9 +2,10 @@ import { PayloadAction, createSlice } from "@reduxjs/toolkit";
 import { v4 as uuid } from "uuid";
 import resetDemoData from "../app/resetDemoData";
 import { buildSeed, initialSeed } from "../seed/buildSeed";
-import { mergeCarts, removeItemsFromCart } from "./cart";
+import { dropStaleVariantLines, mergeCarts, removeItemsFromCart } from "./cart";
 import { removeItem, setItemsStatus, updateItem } from "./itemSlice";
 import { logIn } from "./sessionSlice";
+import { withVariantTotals } from "./variants";
 import { NICKNAME_MAX, NewCard, hasCardNumber } from "./cardUtils";
 import {
   Account,
@@ -233,8 +234,14 @@ const accountsSlice = createSlice({
     builder.addCase(setItemsStatus, (state, { payload }) => {
       if (payload.status !== "active") leaveCarts(state, payload.ids);
     });
+    // An edited item's lines whose variant is gone leave every cart too
+    // (the item as itemSlice stores it, re-totalled).
     builder.addCase(updateItem, (state, { payload }) => {
       if (payload.status !== "active") leaveCarts(state, [payload.id]);
+      const item = withVariantTotals(payload);
+      state.forEach((account) => {
+        if (account.role === "buyer") account.cart = dropStaleVariantLines(account.cart, item);
+      });
     });
   },
 });

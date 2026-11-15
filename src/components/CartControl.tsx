@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import styled from "@emotion/styled";
 import { keyframes } from "@emotion/react";
 import { Button } from "@mui/material";
 import AddShoppingCartIcon from "@mui/icons-material/AddShoppingCart";
 import CheckIcon from "@mui/icons-material/Check";
 import { useAppDispatch, useAppSelector } from "../app/hooks";
+import { ROUTES } from "../constant/routes";
+import { lineKey } from "../features/cart";
 import { addItemToCart, setCartQuantity } from "../features/cartActions";
 import { selectCart } from "../features/selectors";
 import { Item } from "../features/types";
+import { findVariant, hasVariants, variantLabel } from "../features/variants";
 import CartStepper from "./CartStepper";
 import { color } from "../styles/tokens";
 
@@ -16,6 +20,8 @@ export const ADDED_MS = 1200;
 
 interface Props {
   item: Item;
+  // the variant the product page picked; an item with variants needs one
+  variantId?: string;
 }
 
 // -----------------
@@ -23,15 +29,20 @@ interface Props {
 // -----------------
 // A card's cart button. Not in the cart: "Add to cart". After a click:
 // "Added", which fades into − n + and a clear button. Back at 0: "Add to
-// cart". Sold out with none in the cart: a disabled "Sold out".
-const CartControl: React.FC<Props> = ({ item }) => {
+// cart". Sold out with none in the cart: a disabled "Sold out". An item
+// with variants and none picked (a listing card): "Choose options", a link
+// to its product page.
+const CartControl: React.FC<Props> = ({ item, variantId }) => {
   const dispatch = useAppDispatch();
+  const key = lineKey({ itemId: item.id, variantId });
   const quantity = useAppSelector(
-    (state) =>
-      selectCart(state).find(
-        ({ itemId, variantId }) => itemId === item.id && !variantId,
-      )?.quantity ?? 0,
+    (state) => selectCart(state).find((line) => lineKey(line) === key)?.quantity ?? 0,
   );
+  const variant = findVariant(item, variantId);
+  const stockNum = variant ? variant.stockNum : item.stockNum;
+  const needsOptions = hasVariants(item) && !variant;
+  // what the stepper and screen readers call it: "Canvas tote, Large / Black"
+  const lineName = variant ? `${item.name}, ${variantLabel(variant.values)}` : item.name;
   const [isJustAdded, setIsJustAdded] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const addRef = useRef<HTMLButtonElement>(null);
@@ -39,7 +50,7 @@ const CartControl: React.FC<Props> = ({ item }) => {
   // where keyboard focus goes after the button and the stepper swap
   const focusNext = useRef<"plus" | "add" | null>(null);
   const showStepper = quantity > 0 && !isJustAdded;
-  const isSoldOut = item.stockNum <= 0 && quantity === 0;
+  const isSoldOut = stockNum <= 0 && quantity === 0;
 
   useEffect(() => {
     if (!isJustAdded) return;
@@ -58,21 +69,37 @@ const CartControl: React.FC<Props> = ({ item }) => {
 
   const handleAdd = () => {
     if (isJustAdded) return;
-    dispatch(addItemToCart(item));
+    dispatch(addItemToCart(item, variant?.id));
     setIsJustAdded(true);
     // screen readers hear what the button shows
-    setAnnouncement(`${item.name} added to cart`);
+    setAnnouncement(`${lineName} added to cart`);
   };
 
   const handleChangeNum = (next: number) => {
     if (next <= 0) focusNext.current = "add";
-    dispatch(setCartQuantity(item.id, next));
+    dispatch(setCartQuantity(item.id, next, variant?.id));
     setAnnouncement(
       next > 0
-        ? `${next} ${item.name} in cart`
-        : `${item.name} removed from cart`,
+        ? `${next} ${lineName} in cart`
+        : `${lineName} removed from cart`,
     );
   };
+
+  if (needsOptions) {
+    return (
+      <Holder>
+        <Button
+          variant="outlined"
+          className="add-button"
+          component={Link}
+          to={ROUTES.product(item.id)}
+          aria-label={`Choose options for ${item.name}`}
+        >
+          Choose options
+        </Button>
+      </Holder>
+    );
+  }
 
   return (
     <Holder>
@@ -83,9 +110,9 @@ const CartControl: React.FC<Props> = ({ item }) => {
         <CartStepper
           ref={plusRef}
           className="stepper-in"
-          itemName={item.name}
+          itemName={lineName}
           value={quantity}
-          max={item.stockNum}
+          max={stockNum}
           onChange={handleChangeNum}
         />
       ) : isSoldOut ? (

@@ -9,6 +9,7 @@ import {
   SessionState,
   Store,
 } from "../features/types";
+import { withVariantTotals } from "../features/variants";
 import { SEED_BUYERS, SEED_ITEMS, SEED_STORES } from "./catalogue";
 import { SEED_IMAGES } from "./images";
 import { buildSeedOrders } from "./seedOrders";
@@ -98,12 +99,21 @@ export const buildSeed = (now: number): SeedData => {
     freeDeliveryOver: null,
   }));
 
-  const items: Item[] = SEED_ITEMS.map(({ daysAgo, ...item }) => ({
-    ...item,
-    image: SEED_IMAGES[item.image],
-    status: "active",
-    createdAt: now - daysAgo * DAY_MS,
-  }));
+  // Options and variants are copied: the store freezes what it holds, and
+  // the next call must not share it. Each item goes through
+  // withVariantTotals, as itemSlice stores it.
+  const items: Item[] = SEED_ITEMS.map(({ daysAgo, options, variants, ...rest }) => {
+    const item: Item = {
+      ...rest,
+      image: SEED_IMAGES[rest.image],
+      status: "active",
+      createdAt: now - daysAgo * DAY_MS,
+    };
+    if (options) item.options = options.map((option) => ({ ...option, values: [...option.values] }));
+    if (variants)
+      item.variants = variants.map((variant) => ({ ...variant, values: [...variant.values] }));
+    return withVariantTotals(item);
+  });
 
   return {
     accounts: [...sellers, ...buyers],

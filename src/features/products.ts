@@ -2,6 +2,7 @@ import { ROUTES } from "../constant/routes";
 import { countUnitsSold } from "./selectors";
 import type { StoreShipment } from "./sellerOrders";
 import { Item, ItemStatus, Order } from "./types";
+import { variantId } from "./variants";
 
 // The seller's products table: its filters and its link, units sold, what a
 // bulk delete may remove, the next SKU and a copy of a product. The orders
@@ -131,11 +132,19 @@ export const duplicateItem = (
     createdAt: now,
   };
   if (item.options) copy.options = item.options.map((option) => ({ ...option, values: [...option.values] }));
+  // the copy's own variant ids and SKUs, numbered from 1 in variant order
   if (item.variants)
     copy.variants = item.variants.map((variant, index) => ({
       ...variant,
-      id: `${id}-v${index}`,
+      id: variantId(id, index + 1),
       values: [...variant.values],
+      sku: `${sku}-${index + 1}`,
     }));
   return copy;
+};
+
+// the products table's stock for an item with variants: "40 across 3 variants"
+export const hasVariantsLabel = (item: Item): string => {
+  const count = item.variants?.length ?? 0;
+  return `${item.stockNum} across ${count} ${count === 1 ? "variant" : "variants"}`;
 };

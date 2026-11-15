@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import styled from "@emotion/styled";
 import { useAppSelector } from "../../app/hooks";
 import { ROUTES } from "../../constant/routes";
@@ -11,11 +11,14 @@ import {
 } from "../../features/selectors";
 import { applyListing } from "../../features/listing/applyListing";
 import { EMPTY_QUERY } from "../../features/listing/listingQuery";
-import { Item } from "../../features/types";
+import { itemPriceProps } from "../../features/pricing";
+import { Item, Variant } from "../../features/types";
+import { defaultVariant, findVariant } from "../../features/variants";
 import BuyCard from "../../components/BuyCard";
 import CartControl from "../../components/CartControl";
+import PriceTag from "../../components/PriceTag";
+import VariantPicker from "../../components/VariantPicker";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
-import formatPrice from "../../utils/formatPrice";
 import stockInfo from "../../utils/stockInfo";
 import { media } from "../../styles/breakpoints";
 import font from "../../styles/font";
@@ -30,7 +33,7 @@ const MORE_FROM_STORE = 4;
 // -----------------
 // an active item; its own component so the 404 keeps its title
 const ProductView: React.FC<{ item: Item }> = ({ item }) => {
-  const { name, description, price, stockNum, image } = item;
+  const { name, description, stockNum, image } = item;
   useDocumentTitle(name);
   const storesById = useAppSelector(selectStoresById);
   const unitsSold = useAppSelector(selectUnitsSoldByItem);
@@ -41,7 +44,21 @@ const ProductView: React.FC<{ item: Item }> = ({ item }) => {
   const nameId = useId();
   const moreId = useId();
   const store = storesById[item.storeId];
-  const stock = stockInfo(stockNum, store?.lowStockAt);
+
+  // The picked variant is in the address (?variant=), so a refresh or a
+  // shared link keeps it. Unknown or missing: the first in stock.
+  const [params, setParams] = useSearchParams();
+  const selected = findVariant(item, params.get("variant")) ?? defaultVariant(item);
+  const select = (variant: Variant) =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.set("variant", variant.id);
+        return next;
+      },
+      { replace: true },
+    );
+  const stock = stockInfo(selected ? selected.stockNum : stockNum, store?.lowStockAt);
 
   // the store's other products, best-selling first
   const moreItems = useMemo(
@@ -80,7 +97,7 @@ const ProductView: React.FC<{ item: Item }> = ({ item }) => {
 
         <div className="info">
           <h2 id={nameId}>{name}</h2>
-          <p className="price">{formatPrice(price)}</p>
+          <PriceTag className="price" size="page" {...itemPriceProps(item, selected)} />
           <p>
             <span className={`stock ${stock.level}`}>{stock.label}</span>
           </p>
@@ -90,8 +107,10 @@ const ProductView: React.FC<{ item: Item }> = ({ item }) => {
               Sold by <Link to={ROUTES.store(store.slug)}>{store.name}</Link>
             </p>
           )}
+          {selected && <VariantPicker item={item} selected={selected} onSelect={select} />}
           <div className="cart">
-            <CartControl item={item} />
+            {/* keyed: another variant starts its button afresh */}
+            <CartControl key={selected?.id} item={item} variantId={selected?.id} />
           </div>
         </div>
       </section>
@@ -185,11 +204,6 @@ const Holder = styled.div`
     p {
       margin: 0;
     }
-  }
-
-  .price {
-    ${font.Bold}
-    font-size: 1.75rem;
   }
 
   .stock {
