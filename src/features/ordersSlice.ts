@@ -3,7 +3,7 @@ import resetDemoData from "../app/resetDemoData";
 import { buildSeed, initialSeed } from "../seed/buildSeed";
 import type { AutoShipChange, CarrierName } from "./fulfilment";
 import { DELIVER_AFTER_MS } from "./shipmentStatus";
-import { Order, Shipment, ShipmentStatus } from "./types";
+import { Order, ReturnReasonId, Shipment, ShipmentStatus } from "./types";
 
 // one store's part of one order
 export type ShipmentRef = { orderId: string; shipmentId: string };
@@ -77,15 +77,64 @@ const ordersSlice = createSlice({
       });
     },
 
-    // placed or packed -> cancelled; itemSlice puts `lines` back in stock
+    // placed or packed -> cancelled, by the seller or (before it ships) the
+    // buyer; itemSlice puts `lines` back in stock
     cancelShipment: (
       state,
-      { payload }: PayloadAction<ShipmentRef & { at: number; lines: RestockLine[] }>,
+      {
+        payload,
+      }: PayloadAction<ShipmentRef & { at: number; lines: RestockLine[]; by?: "buyer" | "seller" }>,
     ) => {
       const shipment = findShipment(state, payload, ["placed", "packed"]);
       if (!shipment) return;
       shipment.status = "cancelled";
-      shipment.history.push({ status: "cancelled", at: payload.at });
+      shipment.history.push(
+        payload.by ? { status: "cancelled", at: payload.at, by: payload.by } : { status: "cancelled", at: payload.at },
+      );
+    },
+
+    // delivered -> return-requested: the buyer's one request. A parcel the
+    // clock delivered (still stored as shipped) first gets its delivery
+    // event, at deliverAt. The return window is the thunk's check
+    // (buyerOrderActions.ts).
+    markReturnRequested: (
+      state,
+      { payload }: PayloadAction<ShipmentRef & { at: number; reason: ReturnReasonId; note?: string }>,
+    ) => {
+      const shipment = findShipment(state, payload, ["delivered", "shipped"]);
+      if (!shipment || shipment.returnRequest) return;
+      if (shipment.status === "shipped") {
+        if (shipment.deliverAt === undefined || shipment.deliverAt > payload.at) return;
+        shipment.history.push({ status: "delivered", at: shipment.deliverAt });
+      }
+      shipment.status = "return-requested";
+      shipment.history.push({ status: "return-requested", at: payload.at, by: "buyer" });
+      shipment.returnRequest =
+        payload.note === undefined
+          ? { reason: payload.reason, at: payload.at }
+          : { reason: payload.reason, note: payload.note, at: payload.at };
+    },
+
+    // return-requested -> returned; itemSlice puts `lines` back in stock
+    approveReturn: (
+      state,
+      { payload }: PayloadAction<ShipmentRef & { at: number; lines: RestockLine[] }>,
+    ) => {
+      const shipment = findShipment(state, payload, ["return-requested"]);
+      if (!shipment) return;
+      shipment.status = "returned";
+      shipment.history.push({ status: "returned", at: payload.at, by: "seller" });
+    },
+
+    // return-requested -> delivered again, with the seller's note. The
+    // request stays, so the buyer can't ask twice.
+    declineReturn: (state, { payload }: PayloadAction<ShipmentRef & { at: number; note: string }>) => {
+      const shipment = findShipment(state, payload, ["return-requested"]);
+      if (!shipment?.returnRequest) return;
+      shipment.status = "delivered";
+      shipment.history.push({ status: "delivered", at: payload.at, by: "seller" });
+      shipment.returnRequest.declinedAt = payload.at;
+      shipment.returnRequest.declineNote = payload.note;
     },
 
     // Auto-ship's moves; each applies only while the shipment is still at `from`
@@ -112,6 +161,9 @@ export const {
   markShipped,
   markDelivered,
   cancelShipment,
+  markReturnRequested,
+  approveReturn,
+  declineReturn,
   autoShipApply,
 } = ordersSlice.actions;
 export default ordersSlice.reducer;

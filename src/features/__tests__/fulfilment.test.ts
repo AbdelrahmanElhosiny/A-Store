@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { autoShipStep, effectiveHistory, generateTrackingNo } from "../fulfilment";
 import { buildSeed } from "../../seed/buildSeed";
+import ordersReducer, { autoShipApply } from "../ordersSlice";
+import { effectiveStatus } from "../shipmentStatus";
 import { liveOrder } from "../../test/sellerState";
 import { Shipment, Store } from "../types";
 
@@ -127,5 +129,44 @@ describe("autoShipStep", () => {
       { status: "packed", at: 20_000 },
       { status: "shipped", at: 40_000 },
     ]);
+  });
+});
+
+describe("returns", () => {
+  it("nothing moves a return on its own", () => {
+    const history = [
+      { status: "placed" as const, at: NOW - 100_000 },
+      { status: "shipped" as const, at: NOW - 90_000 },
+      { status: "delivered" as const, at: NOW - 60_000 },
+      { status: "return-requested" as const, at: NOW - 50_000, by: "buyer" as const },
+    ];
+    const requested = liveOrder(NOW - 100_000, [
+      { status: "return-requested", history, deliverAt: NOW - 60_000, returnRequest: { reason: "damaged", at: NOW - 50_000 } },
+    ], { id: "order-requested" });
+    const returned = liveOrder(NOW - 100_000, [
+      {
+        status: "returned",
+        history: [...history, { status: "returned", at: NOW - 40_000, by: "seller" }],
+        deliverAt: NOW - 60_000,
+        returnRequest: { reason: "damaged", at: NOW - 50_000 },
+      },
+    ], { id: "order-returned" });
+    const orders = [requested, returned];
+
+    expect(autoShipStep(orders, stores, null, NOW + 3_600_000)).toEqual([]);
+    expect(effectiveStatus(requested.shipments[0], NOW + 3_600_000)).toBe("return-requested");
+    expect(effectiveStatus(returned.shipments[0], NOW + 3_600_000)).toBe("returned");
+    const after = ordersReducer(
+      orders,
+      autoShipApply(
+        orders.map((order) => ({
+          orderId: order.id,
+          shipmentId: order.shipments[0].id,
+          from: "placed" as const,
+          events: [{ status: "packed" as const, at: NOW }],
+        })),
+      ),
+    );
+    expect(after).toBe(orders);
   });
 });

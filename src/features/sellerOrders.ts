@@ -6,14 +6,22 @@ import { Order, Shipment, ShipmentStatus } from "./types";
 // the page passes `now` and a shipped parcel reads as delivered once due.
 // A row reads only the order's id, number, buyer, date and ship-to name.
 
-export type OrdersTab = "to-pack" | "to-ship" | "shipped" | "delivered" | "cancelled" | "all";
+export type OrdersTab =
+  | "to-pack"
+  | "to-ship"
+  | "shipped"
+  | "delivered"
+  | "returns"
+  | "cancelled"
+  | "all";
 
 export const ORDER_TABS: { id: OrdersTab; label: string; statuses: ShipmentStatus[] | null }[] = [
   { id: "to-pack", label: "To pack", statuses: ["placed"] },
   { id: "to-ship", label: "To ship", statuses: ["packed"] },
   { id: "shipped", label: "Shipped", statuses: ["shipped"] },
-  // a return comes after delivery
-  { id: "delivered", label: "Delivered", statuses: ["delivered", "return-requested", "returned"] },
+  // a shipment counts in one tab only: a return moves it out of Delivered
+  { id: "delivered", label: "Delivered", statuses: ["delivered"] },
+  { id: "returns", label: "Returns", statuses: ["return-requested", "returned"] },
   { id: "cancelled", label: "Cancelled", statuses: ["cancelled"] },
   { id: "all", label: "All", statuses: null },
 ];

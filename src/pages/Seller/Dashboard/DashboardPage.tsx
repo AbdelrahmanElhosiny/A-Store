@@ -75,6 +75,7 @@ const DashboardPage = () => {
     { label: "To pack", count: todo.toPack, to: sellerOrdersLink({ tab: "to-pack" }) },
     { label: "To ship", count: todo.toShip, to: sellerOrdersLink({ tab: "to-ship" }) },
     { label: "Late", count: todo.late, to: sellerOrdersLink({ tab: "all", late: true }), alert: true },
+    { label: "Return requests", count: todo.returns, to: sellerOrdersLink({ tab: "returns" }) },
     { label: "Low on stock", count: todo.lowStock, to: sellerProductsLink({ status: "active", stock: "low" }) },
     { label: "Sold out", count: todo.soldOut, to: sellerProductsLink({ status: "active", stock: "out" }) },
   ];

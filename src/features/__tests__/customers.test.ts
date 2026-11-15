@@ -95,6 +95,16 @@ describe("customersForStore", () => {
     expect(profile.orderHistory.map(({ status }) => status)).toEqual(["cancelled"]);
   });
 
+  it("a returned order counts for nothing, like a cancelled one", () => {
+    const placedAt = NOW - 1000;
+    const order = liveOrder(placedAt, [{ status: "returned", deliveryFee: 5 }], { buyerId: "acc-zed" });
+    const entries = [{ order, shipment: order.shipments[0] }];
+    expect(customersForStore(entries)[0]).toMatchObject({ orders: 0, units: 0, totalSpent: 0 });
+    const profile = customerProfile(entries, "acc-zed", NOW)!;
+    expect(profile.topItems).toEqual([]);
+    expect(profile.orderHistory.map(({ status }) => status)).toEqual(["returned"]);
+  });
+
   it("counts the delivery fee in what was spent", () => {
     const order = liveOrder(NOW, [{ deliveryFee: 5 }]);
     const ahmed = customersForStore([...tt, { order, shipment: order.shipments[0] }]).find(

@@ -149,6 +149,20 @@ export type ShipmentStatus =
 export interface StatusEvent {
   status: ShipmentStatus;
   at: number;
+  // who made the move; absent on older events and on the clock's
+  by?: "buyer" | "seller";
+}
+
+export type ReturnReasonId = "changed-mind" | "damaged" | "not-as-described" | "wrong-item";
+
+// The buyer's one return request for a shipment. A decline keeps it, with
+// the seller's note, so the buyer can't ask again.
+export interface ReturnRequest {
+  reason: ReturnReasonId;
+  note?: string;
+  at: number;
+  declinedAt?: number;
+  declineNote?: string;
 }
 
 // the item as it was when ordered: the seller can change or remove it later
@@ -174,6 +188,7 @@ export interface Shipment {
   trackingNo?: string;
   deliverAt?: number; // set when shipped; it arrives then
   deliveryFee: number;
+  returnRequest?: ReturnRequest;
 }
 
 export interface Order {

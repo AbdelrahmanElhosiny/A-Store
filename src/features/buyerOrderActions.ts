@@ -1,10 +1,13 @@
-import type { AppThunk } from "../app/store";
+import type { AppThunk, RootState } from "../app/store";
 import { lineKey } from "./cart";
 import { addItemToCart, setCartQuantity } from "./cartActions";
 import { BuyAgainPlan, planBuyAgain } from "./buyAgain";
+import { restockLinesOf } from "./fulfilmentActions";
+import { ShipmentRef, cancelShipment, markReturnRequested } from "./ordersSlice";
+import { canBuyerCancel, canRequestReturn } from "./returns";
 import { selectActiveBuyer, selectAllOrders, selectCart, selectItemsById } from "./selectors";
 import { effectiveStatus, orderSummaryStatus } from "./shipmentStatus";
-import { Order, Shipment } from "./types";
+import { Order, ReturnReasonId, Shipment } from "./types";
 
 // Buy again is offered once an order is over, or a shipment is no longer on its way
 export const canBuyAgain = (o: Order, now: number): boolean => {
@@ -46,4 +49,41 @@ export const buyAgain =
       if (target > quantityInCart()) dispatch(setCartQuantity(item.id, target, variantId));
     });
     return plan;
+  };
+
+// The signed-in buyer's own shipment, or null
+const ownShipment = (state: RootState, { orderId, shipmentId }: ShipmentRef): Shipment | null => {
+  const buyer = selectActiveBuyer(state);
+  if (!buyer) return null;
+  return (
+    selectAllOrders(state)
+      .find((o) => o.id === orderId && o.buyerId === buyer.id)
+      ?.shipments.find((s) => s.id === shipmentId) ?? null
+  );
+};
+
+// Before it ships, the buyer cancels on their own: the seller's cancel, so
+// the stock goes back the same way. false, with nothing dispatched: not
+// theirs, or it has shipped since the page drew.
+export const buyerCancelShipment =
+  (ref: ShipmentRef): AppThunk<boolean> =>
+  (dispatch, getState) => {
+    const at = Date.now();
+    const shipment = ownShipment(getState(), ref);
+    if (!shipment || !canBuyerCancel(shipment, at)) return false;
+    dispatch(cancelShipment({ ...ref, at, lines: restockLinesOf(shipment), by: "buyer" }));
+    return true;
+  };
+
+// The one return request for a delivered shipment, within its window. The
+// note is trimmed, and an empty one left out.
+export const requestShipmentReturn =
+  (ref: ShipmentRef, request: { reason: ReturnReasonId; note: string }): AppThunk<boolean> =>
+  (dispatch, getState) => {
+    const at = Date.now();
+    const shipment = ownShipment(getState(), ref);
+    if (!shipment || !canRequestReturn(shipment, at)) return false;
+    const note = request.note.trim();
+    dispatch(markReturnRequested({ ...ref, at, reason: request.reason, ...(note ? { note } : {}) }));
+    return true;
   };

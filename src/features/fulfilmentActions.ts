@@ -2,8 +2,10 @@ import type { AppThunk, RootState } from "../app/store";
 import { CarrierName, autoShipStep } from "./fulfilment";
 import {
   ShipmentRef,
+  approveReturn,
   autoShipApply,
   cancelShipment,
+  declineReturn,
   markDelivered,
   markPacked,
   markShipped,
@@ -79,7 +81,34 @@ export const cancelShipmentAndRestock =
     const at = Date.now();
     const shipment = canMove(getState(), ref, ["placed", "packed"], at);
     if (!shipment) return false;
-    dispatch(cancelShipment({ ...ref, at, lines: restockLinesOf(shipment) }));
+    dispatch(cancelShipment({ ...ref, at, lines: restockLinesOf(shipment), by: "seller" }));
+    return true;
+  };
+
+// The buyer asked to return it: the stock goes back (itemSlice), once.
+export const approveShipmentReturn =
+  (ref: ShipmentRef): AppThunk<boolean> =>
+  (dispatch, getState) => {
+    const at = Date.now();
+    const shipment = canMove(getState(), ref, ["return-requested"], at);
+    if (!shipment) return false;
+    dispatch(approveReturn({ ...ref, at, lines: restockLinesOf(shipment) }));
+    return true;
+  };
+
+// the seller's reason, as the decline dialog checks it
+export const DECLINE_NOTE_MIN = 5;
+export const DECLINE_NOTE_MAX = 200;
+
+// No: it stays delivered, and the buyer reads the (trimmed) note
+export const declineShipmentReturn =
+  (ref: ShipmentRef, note: string): AppThunk<boolean> =>
+  (dispatch, getState) => {
+    const at = Date.now();
+    const trimmed = note.trim();
+    if (trimmed.length < DECLINE_NOTE_MIN || trimmed.length > DECLINE_NOTE_MAX) return false;
+    if (!canMove(getState(), ref, ["return-requested"], at)) return false;
+    dispatch(declineReturn({ ...ref, at, note: trimmed }));
     return true;
   };
 

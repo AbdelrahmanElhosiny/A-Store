@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setupStore } from "../../app/store";
+import { buyerCancelShipment, requestShipmentReturn } from "../buyerOrderActions";
 import {
+  approveShipmentReturn,
   cancelShipmentAndRestock,
+  declineShipmentReturn,
   deliverShipment,
   restockLinesOf,
   packShipment,
@@ -162,5 +165,149 @@ describe("restockLinesOf", () => {
     expect(lines[0]).not.toHaveProperty("variantId");
     expect(lines[0]).not.toHaveProperty("variantLabel");
     expect(lines[2]).not.toHaveProperty("variantLabel");
+  });
+});
+
+describe("buyer cancels and returns", () => {
+  const DAY = 86_400_000;
+  // Karim (Carry Co.) in the seller centre, Ahmed shopping
+  const bothState = (sellerId = "acc-karim", buyerId = "acc-ahmed") => {
+    const state = sellerState(sellerId, NOW);
+    return { ...state, session: { ...state.session!, buyerId } };
+  };
+  const makeBoth = (sellerId?: string, buyerId?: string) => setupStore(bothState(sellerId, buyerId));
+  const stockOf = (store: TestStore, itemId: string) =>
+    store.getState().items.find(({ id }) => id === itemId)!;
+  const BACKPACK = "item-cc-city-backpack";
+  const SKILLET = "item-hl-cast-iron-skillet-26-cm";
+
+  it("buyer cancels a placed shipment", () => {
+    const store = makeBoth();
+    const A13 = refOf(store, "A-10013");
+    expect(store.dispatch(buyerCancelShipment(A13))).toBe(true);
+    expect(shipmentOf(store, A13).status).toBe("cancelled");
+    expect(shipmentOf(store, A13).history.slice(-1)[0]).toEqual({ status: "cancelled", at: NOW, by: "buyer" });
+    expect(kids(store)!.stockNum).toBe(32);
+  });
+
+  it("buyer cancels a packed shipment", () => {
+    const store = makeBoth();
+    const A10 = refOf(store, "A-10010", "store-hearth-lane");
+    expect(stockOf(store, SKILLET).stockNum).toBe(11);
+    expect(store.dispatch(buyerCancelShipment(A10))).toBe(true);
+    expect(stockOf(store, SKILLET).stockNum).toBe(12);
+  });
+
+  it("a buyer can't cancel another's or a shipped one", () => {
+    const store = makeBoth();
+    const before = store.getState();
+    expect(store.dispatch(buyerCancelShipment(refOf(store, "A-10012")))).toBe(false);
+    expect(store.getState()).toBe(before);
+
+    const nour = makeBoth("acc-karim", "acc-nour");
+    const nourBefore = nour.getState();
+    expect(nour.dispatch(buyerCancelShipment(refOf(nour, "A-10009")))).toBe(false);
+    expect(nour.getState()).toBe(nourBefore);
+  });
+
+  it("return, then approve", () => {
+    const store = makeBoth();
+    const A7 = refOf(store, "A-10007", "store-carry-co");
+    expect(store.dispatch(requestShipmentReturn(A7, { reason: "damaged", note: " Strap torn " }))).toBe(true);
+    expect(shipmentOf(store, A7)).toMatchObject({
+      status: "return-requested",
+      returnRequest: { reason: "damaged", note: "Strap torn", at: NOW },
+    });
+    expect(stockOf(store, BACKPACK).stockNum).toBe(8);
+    expect(store.dispatch(approveShipmentReturn(A7))).toBe(true);
+    expect(shipmentOf(store, A7).status).toBe("returned");
+    expect(stockOf(store, BACKPACK).stockNum).toBe(9);
+  });
+
+  it("an empty note is left out", () => {
+    const store = makeBoth();
+    const A7 = refOf(store, "A-10007", "store-carry-co");
+    expect(store.dispatch(requestShipmentReturn(A7, { reason: "changed-mind", note: "   " }))).toBe(true);
+    expect(shipmentOf(store, A7).returnRequest).toEqual({ reason: "changed-mind", at: NOW });
+  });
+
+  it("approving twice restocks once", () => {
+    const store = makeBoth();
+    const A7 = refOf(store, "A-10007", "store-carry-co");
+    store.dispatch(requestShipmentReturn(A7, { reason: "damaged", note: "" }));
+    expect(store.dispatch(approveShipmentReturn(A7))).toBe(true);
+    expect(store.dispatch(approveShipmentReturn(A7))).toBe(false);
+    expect(stockOf(store, BACKPACK).stockNum).toBe(9);
+  });
+
+  it("a closed window or another buyer's order can't be returned", () => {
+    const store = makeBoth();
+    const before = store.getState();
+    expect(store.dispatch(requestShipmentReturn(refOf(store, "A-10001"), { reason: "damaged", note: "" }))).toBe(false);
+    expect(
+      // Omar's, delivered 4 days ago
+      store.dispatch(requestShipmentReturn(refOf(store, "A-10008"), { reason: "damaged", note: "" })),
+    ).toBe(false);
+    expect(store.getState()).toBe(before);
+  });
+
+  it("a returned variant goes back to its variant", () => {
+    const order = liveOrder(NOW - 2 * DAY, [
+      {
+        storeId: "store-carry-co",
+        status: "delivered",
+        lines: [
+          {
+            itemId: "item-cc-canvas-tote",
+            variantId: "item-cc-canvas-tote-v4",
+            variantLabel: "Large / Black",
+            name: "Canvas tote",
+            price: 35,
+            quantity: 2,
+          },
+        ],
+        history: [
+          { status: "placed", at: NOW - 2 * DAY },
+          { status: "shipped", at: NOW - 2 * DAY + 1000 },
+          { status: "delivered", at: NOW - DAY },
+        ],
+      },
+    ]);
+    const state = bothState();
+    const store = setupStore({ ...state, orders: [...state.orders!, order] });
+    const ref = { orderId: order.id, shipmentId: order.shipments[0].id };
+    const tote = () => stockOf(store, "item-cc-canvas-tote");
+    expect(tote().variants!.find(({ id }) => id === "item-cc-canvas-tote-v4")!.stockNum).toBe(3);
+    expect(tote().stockNum).toBe(25);
+    expect(store.dispatch(requestShipmentReturn(ref, { reason: "wrong-item", note: "" }))).toBe(true);
+    expect(store.dispatch(approveShipmentReturn(ref))).toBe(true);
+    expect(tote().variants!.find(({ id }) => id === "item-cc-canvas-tote-v4")!.stockNum).toBe(5);
+    expect(tote().stockNum).toBe(27);
+  });
+
+  it("only the store approves", () => {
+    const store = makeBoth("acc-mona");
+    const A7 = refOf(store, "A-10007", "store-carry-co");
+    store.dispatch(requestShipmentReturn(A7, { reason: "damaged", note: "" }));
+    expect(store.dispatch(approveShipmentReturn(A7))).toBe(false);
+    expect(store.dispatch(declineShipmentReturn(A7, "Worn, tags removed"))).toBe(false);
+    expect(shipmentOf(store, A7).status).toBe("return-requested");
+    expect(stockOf(store, BACKPACK).stockNum).toBe(8);
+  });
+
+  it("decline needs a note", () => {
+    const store = makeBoth();
+    const A7 = refOf(store, "A-10007", "store-carry-co");
+    store.dispatch(requestShipmentReturn(A7, { reason: "damaged", note: "" }));
+    expect(store.dispatch(declineShipmentReturn(A7, "no"))).toBe(false);
+    expect(store.dispatch(declineShipmentReturn(A7, "  no   "))).toBe(false);
+    expect(store.dispatch(declineShipmentReturn(A7, "x".repeat(201)))).toBe(false);
+    expect(store.dispatch(declineShipmentReturn(A7, " Worn, tags removed "))).toBe(true);
+    expect(shipmentOf(store, A7)).toMatchObject({
+      status: "delivered",
+      returnRequest: { declinedAt: NOW, declineNote: "Worn, tags removed" },
+    });
+    expect(store.dispatch(requestShipmentReturn(A7, { reason: "damaged", note: "" }))).toBe(false);
+    expect(stockOf(store, BACKPACK).stockNum).toBe(8);
   });
 });

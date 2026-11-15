@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { act, cleanup, screen, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
 import OrderPage from "../OrderPage";
@@ -7,7 +7,10 @@ import { ROUTES, ROUTE_PATTERNS } from "../../../constant/routes";
 import { buildSeed } from "../../../seed/buildSeed";
 import { renderWithStore } from "../../../test/renderWithStore";
 import { renameBuyer } from "../../../features/accountsSlice";
+import { markPacked, markShipped } from "../../../features/ordersSlice";
+import { returnClosesAt } from "../../../features/returns";
 import { Order } from "../../../features/types";
+import { formatDay } from "../../../utils/formatWhen";
 
 afterEach(() => {
   cleanup();
@@ -88,6 +91,8 @@ it("ticks only while a delivery is pending", () => {
   act(() => { vi.advanceTimersByTime(2000); });
   expect(card("Tick & Tock").getByText(/^Delivered /)).toBeInTheDocument();
   expect(currentStep("Tick & Tock")).toHaveTextContent("Delivered");
+  // its return window is open, and still no clock runs
+  expect(card("Tick & Tock").getByRole("button", { name: "Request a return" })).toBeInTheDocument();
   expect(vi.getTimerCount()).toBe(0);
 });
 
@@ -165,4 +170,90 @@ it("each shipment of A-10004 buys again on its own", async () => {
 it("a placed order has no Buy again", () => {
   renderOrder("acc-ahmed", byNumber("A-10013"));
   expect(screen.queryByRole("button", { name: /Buy again/ })).not.toBeInTheDocument();
+});
+
+// -----------------
+// Cancels and returns
+// -----------------
+const notification = (store: { getState: () => { notification: { message: string } } }) =>
+  store.getState().notification.message;
+// the page is hidden from screen readers until the dialog has gone
+const dialogGone = () => waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+const kidsStock = (store: { getState: () => { items: { id: string; stockNum: number }[] } }) =>
+  store.getState().items.find(({ id }) => id === "item-tt-kids-digital-watch")!.stockNum;
+
+it("cancel before shipping", async () => {
+  const { store } = renderOrder("acc-ahmed", byNumber("A-10013"));
+  expect(kidsStock(store)).toBe(30);
+  await userEvent.click(card("Tick & Tock").getByRole("button", { name: "Cancel these items" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Cancel these items?" }));
+  expect(
+    dialog.getByText("Tick & Tock hasn't shipped them yet, so they're cancelled right away."),
+  ).toBeInTheDocument();
+  expect(dialog.getByRole("button", { name: "Keep them" })).toBeInTheDocument();
+  await userEvent.click(dialog.getByRole("button", { name: "Cancel items" }));
+  await dialogGone();
+  expect(card("Tick & Tock").getByText("Cancelled")).toBeInTheDocument();
+  expect(card("Tick & Tock").getByText("You cancelled these items")).toBeInTheDocument();
+  expect(card("Tick & Tock").queryByRole("button", { name: "Cancel these items" })).toBeNull();
+  expect(notification(store)).toBe("Items from Tick & Tock cancelled.");
+  expect(kidsStock(store)).toBe(32);
+});
+
+it("a stale cancel is refused", async () => {
+  const { store, order } = renderOrder("acc-ahmed", byNumber("A-10013"));
+  await userEvent.click(card("Tick & Tock").getByRole("button", { name: "Cancel these items" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Cancel these items?" }));
+  const ref = { orderId: order!.id, shipmentId: order!.shipments[0].id };
+  act(() => {
+    store.dispatch(markPacked({ ...ref, at: Date.now() }));
+    store.dispatch(markShipped({ ...ref, at: Date.now(), carrier: "Nile Express", trackingNo: "NE123456789" }));
+  });
+  await userEvent.click(dialog.getByRole("button", { name: "Cancel items" }));
+  expect(notification(store)).toBe("Tick & Tock has already shipped these items.");
+  expect(store.getState().notification.type).toBe("warning");
+  expect(kidsStock(store)).toBe(30);
+  await dialogGone();
+  expect(card("Tick & Tock").getByText("On its way")).toBeInTheDocument();
+});
+
+it("return request", async () => {
+  const { store, order } = renderOrder("acc-ahmed", byNumber("A-10007"));
+  const closesAt = returnClosesAt(order!.shipments[0], Date.now())!;
+  expect(card("Carry Co.").getByText(`Return by ${formatDay(closesAt)}`)).toBeInTheDocument();
+  await userEvent.click(card("Carry Co.").getByRole("button", { name: "Request a return" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Request a return" }));
+  expect(dialog.getAllByRole("radio").map((radio) => radio.closest("label")?.textContent)).toEqual([
+    "Changed my mind",
+    "Arrived damaged",
+    "Not as described",
+    "Wrong item sent",
+  ]);
+  expect(dialog.getByRole("textbox", { name: "Anything to add? (optional)" })).toHaveAttribute("maxlength", "200");
+
+  await userEvent.click(dialog.getByRole("button", { name: "Send request" }));
+  expect(await dialog.findByText("Pick a reason")).toBeInTheDocument();
+  // focus lands on the reasons, the first field in error
+  await waitFor(() => expect(dialog.getAllByRole("radio")[0]).toHaveFocus());
+  expect(store.getState().orders.find(({ id }) => id === order!.id)!.shipments[0].status).toBe("delivered");
+
+  await userEvent.click(dialog.getByRole("radio", { name: "Arrived damaged" }));
+  await userEvent.type(dialog.getByRole("textbox", { name: "Anything to add? (optional)" }), "Strap torn");
+  await userEvent.click(dialog.getByRole("button", { name: "Send request" }));
+  await dialogGone();
+  expect(card("Carry Co.").getByText("Return requested")).toBeInTheDocument();
+  expect(card("Carry Co.").getByText("Waiting for Carry Co. to approve it")).toBeInTheDocument();
+  expect(card("Carry Co.").queryByRole("button", { name: "Request a return" })).toBeNull();
+  expect(notification(store)).toBe("Return requested. Carry Co. will answer on this page.");
+  expect(store.getState().orders.find(({ id }) => id === order!.id)!.shipments[0].returnRequest).toMatchObject({
+    reason: "damaged",
+    note: "Strap torn",
+  });
+});
+
+it("window closed", () => {
+  const { order } = renderOrder("acc-ahmed", byNumber("A-10001"));
+  const closesAt = returnClosesAt(order!.shipments[0], Date.now())!;
+  expect(card("Tick & Tock").queryByRole("button", { name: "Request a return" })).toBeNull();
+  expect(card("Tick & Tock").getByText(`Returns closed ${formatDay(closesAt)}`)).toBeInTheDocument();
 });

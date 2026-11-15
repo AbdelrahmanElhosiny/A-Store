@@ -50,7 +50,7 @@ it("opens on To pack, with the late orders and a count per tab", async () => {
   bodyRows().forEach((row) => expect(within(row).getByText("Late")).toBeInTheDocument());
 
   const tabs = screen.getAllByRole("tab").map((tab) => tab.textContent);
-  [/To pack\s*2/, /To ship\s*0/, /Shipped\s*1/, /Delivered\s*3/, /Cancelled\s*0/, /All\s*6/].forEach(
+  [/To pack\s*2/, /To ship\s*0/, /Shipped\s*1/, /Delivered\s*3/, /Returns\s*0/, /Cancelled\s*0/, /All\s*6/].forEach(
     (pattern, index) => expect(tabs[index]).toMatch(pattern),
   );
   // the columns
@@ -134,4 +134,22 @@ it("late only, with a chip to take it off", async () => {
 it("each seller sees only their store's orders", async () => {
   await renderOrders("?tab=all", "acc-laila");
   expect(rowNumbers()).toEqual(["A-10011", "A-10010", "A-10006", "A-10002"]);
+});
+
+it("?tab=returns lists the return requests", async () => {
+  const state = sellerState("acc-karim", Date.now());
+  const orders = state.orders!.map((order) =>
+    order.number !== "A-10007"
+      ? order
+      : { ...order, shipments: order.shipments.map((s) => ({ ...s, status: "return-requested" as const })) },
+  );
+  renderWithStore(app, {
+    preloadedState: { ...state, orders },
+    route: `${ROUTES.sellerOrders}?tab=returns`,
+  });
+  await screen.findByRole("heading", { name: "Orders", level: 2 });
+  expect(screen.getByRole("tab", { name: /Returns/ })).toHaveAttribute("aria-selected", "true");
+  expect(screen.getByRole("tab", { name: /Returns/ }).textContent).toMatch(/Returns\s*1/);
+  expect(rowNumbers()).toEqual(["A-10007"]);
+  expect(within(bodyRows()[0]).getByText("Return requested")).toBeInTheDocument();
 });

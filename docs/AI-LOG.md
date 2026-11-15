@@ -1012,3 +1012,52 @@ Browser checks not run, at 360 px as Ahmed:
 3. As Mona, archive the wallet. Buy again as Ahmed: the toast names it.
 
 **Changed by hand:** —
+
+## 33. Buyer cancels and return requests with seller approval (Claude Code)
+
+**Prompt:** Implement Phase F part 2, Task 23 (spec task 23): the buyer cancels a shipment before it ships, and asks to return a delivered one within 14 days. The seller approves the return (the stock goes back) or declines it with a note.
+
+**Changes**
+- Types: `StatusEvent.by` ("buyer" or "seller") and `Shipment.returnRequest` (reason, optional note, time, and the decline's time and note). Both are optional, so older saves load unchanged. No `VERSION` bump.
+- `ordersSlice`: `cancelShipment` takes `by`. New guarded reducers, each a no-op from the wrong status:
+  - `markReturnRequested` works from delivered, or from a shipped parcel whose `deliverAt` has passed. That case first logs the delivery.
+  - `approveReturn` moves return-requested to returned.
+  - `declineReturn` moves it back to delivered and keeps the request with the seller's note, so the buyer can't ask twice.
+- `itemSlice`: `approveReturn` restocks through the same `restock` helper as `cancelShipment`, so part 1's variant-label check applies.
+- `returns.ts` (pure):
+  - `RETURN_WINDOW_MS` (14 days, real time) and `RETURN_REASONS`.
+  - `firstDeliveredAt`: a decline neither moves "Delivered <time>" nor reopens the window.
+  - `returnClosesAt`, `canRequestReturn` and `canBuyerCancel`.
+- Thunks:
+  - `buyerCancelShipment` and `requestShipmentReturn` (the buyer's own order only; the note is trimmed, and an empty one is left out).
+  - `approveShipmentReturn` and `declineShipmentReturn` (the active store only; the note must be 5 to 200 characters after trimming).
+  - The cancel and approve lines come from `restockLinesOf`. The seller's cancel now logs `by: "seller"`.
+- `countsAsSale` (false for cancelled and returned) replaces the "not cancelled" checks in `countUnitsSold` (so `selectUnitsSoldByItem` and `unitsSoldByItem`) and in `storeStats`' `sold()` (so `storeFigures`, `topProducts` and the customers' totals and top items). The buyer's `orderTotals` still drops only cancelled shipments.
+- `shipmentText`: Return requested (waiting for the store), Returned (when it was approved), the decline's note under "Delivered <first delivery>", and "You cancelled these items".
+- Seller centre:
+  - A Returns tab (return-requested, returned) between Delivered and Cancelled. Delivered now holds only delivered.
+  - `storeTodo.returns`, shown on the dashboard as "Return requests" (muted at 0).
+  - `SellerOrderPage` has a Return section (reason, quoted note, time, the answer), "Approve return" (a confirm dialog) and "Decline return" (`DeclineReturnDialog`). A delivery after a request reads "Return declined" in the history.
+- Buyer `OrderPage`: after each card's Delivery line, next to Buy again:
+  - "Cancel these items" opens a confirm dialog.
+  - "Request a return" and "Return by <day>" open `ReturnDialog` (a reason radio group and an optional note of up to 200 characters).
+  - Otherwise, "Returns closed <day>" once the window is past.
+  - The dialogs stay open if the shipment moves on, and the refused thunk's toast says why. There is no new clock.
+- `FocusFirstError` focuses the first radio when a radio group is the first field in error.
+
+**Check:**
+- RED for the pure tests: 20 tests failed, and `returns.test.ts` failed to import. RED for the thunk and page tests: 20 failed.
+- These passed before the code, because they assert what earlier phases already did:
+  - the persist tests (old saves and the new fields);
+  - "nothing moves a return on its own";
+  - "return-requested still counts";
+  - `orderTotals` keeping a returned shipment.
+- The Returns-tab page tests passed once the Step 3 tab change landed, before the page work.
+- `npm test` (811 tests), `npm run lint` (max-warnings 0) and `npm run build` pass. The only stderr is the known Emotion "already loaded" warning.
+
+Browser checks not run, at 360 px and 1280 px:
+1. As Ahmed, cancel A-10013. As Mona, it sits under Cancelled, with the stock back.
+2. As Ahmed, ask to return A-10007. As Karim, it shows in Returns and under "Return requests 1" on the dashboard. Decline it with a note. As Ahmed, the note shows and the button is gone.
+3. Buy a Carry Co. item, ship it as Karim, wait 30 s and ask to return it. Approve it as Karim: the dashboard revenue drops by its total.
+
+**Changed by hand:** —

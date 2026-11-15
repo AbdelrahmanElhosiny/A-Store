@@ -86,6 +86,9 @@ describe("products", () => {
       },
     };
     expect(unitsSoldByItem([...entries, cancelled])).toEqual(sold);
+    // nor does a returned one
+    const returned = { ...cancelled, shipment: { ...cancelled.shipment, status: "returned" as const } };
+    expect(unitsSoldByItem([...entries, returned])).toEqual(sold);
   });
 
   it("itemIdsWithOrders", () => {

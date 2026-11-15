@@ -3,7 +3,7 @@ import findIndex from "lodash/findIndex";
 import remove from "lodash/remove";
 import resetDemoData from "../app/resetDemoData";
 import { buildSeed, initialSeed } from "../seed/buildSeed";
-import { cancelShipment } from "./ordersSlice";
+import { RestockLine, approveReturn, cancelShipment } from "./ordersSlice";
 import { Item, ItemStatus } from "./types";
 import { findVariant, hasVariants, variantLabel, withVariantTotals } from "./variants";
 
@@ -40,6 +40,14 @@ const changeStock = (
   variant.stockNum = change(variant.stockNum);
   state[index] = withVariantTotals(item);
 };
+
+// Lines back on the shelf (a cancel, an approved return), the opposite of
+// decreaseStock: the variant goes up (to 9999 at most), and the item's
+// total with it.
+const restock = (state: Item[], lines: RestockLine[]) =>
+  lines.forEach((line) =>
+    changeStock(state, line, (stockNum) => Math.min(stockNum + line.quantity, MAX_STOCK)),
+  );
 
 const itemSlice = createSlice({
   name: "items",
@@ -96,18 +104,14 @@ const itemSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder.addCase(resetDemoData, (_, { payload }) => buildSeed(payload.now).items);
-    // A cancelled shipment puts its lines back, the opposite of
-    // decreaseStock: the variant goes up (to 9999 at most), and the item's
-    // total with it. An archived item is restocked too; a deleted item or
-    // variant is skipped, and so is a variant whose label changed since the
-    // order (cancelShipmentAndRestock passes each line's label). Only the
-    // cancel thunk dispatches this, after checking the shipment can be
-    // cancelled.
-    builder.addCase(cancelShipment, (state, { payload }) => {
-      payload.lines.forEach((line) =>
-        changeStock(state, line, (stockNum) => Math.min(stockNum + line.quantity, MAX_STOCK)),
-      );
-    });
+    // A cancelled shipment, or an approved return, puts its lines back. An
+    // archived item is restocked too; a deleted item or variant is skipped,
+    // and so is a variant whose label changed since the order (the thunks
+    // pass each line's label, from restockLinesOf). Only the cancel and
+    // approve thunks dispatch these, after checking the shipment can move:
+    // that check is what keeps a restock to once.
+    builder.addCase(cancelShipment, (state, { payload }) => restock(state, payload.lines));
+    builder.addCase(approveReturn, (state, { payload }) => restock(state, payload.lines));
   },
 });
 

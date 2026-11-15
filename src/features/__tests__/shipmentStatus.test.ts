@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { effectiveStatus, orderSummaryStatus } from "../shipmentStatus";
+import { countsAsSale, effectiveStatus, orderSummaryStatus } from "../shipmentStatus";
 import { Order, Shipment, ShipmentStatus } from "../types";
 
 const shipment = (status: ShipmentStatus, deliverAt?: number) =>
@@ -44,5 +44,12 @@ describe("orderSummaryStatus", () => {
     const o = { shipments: [shipment("shipped", 100), shipment("delivered")] } as Order;
     expect(orderSummaryStatus(o, 50)).toBe("shipped");
     expect(orderSummaryStatus(o, 100)).toBe("delivered");
+  });
+});
+
+describe("countsAsSale", () => {
+  it("is false only for cancelled and returned", () => {
+    const statuses: ShipmentStatus[] = ["placed", "packed", "shipped", "delivered", "cancelled", "return-requested", "returned"];
+    expect(statuses.filter(countsAsSale)).toEqual(["placed", "packed", "shipped", "delivered", "return-requested"]);
   });
 });

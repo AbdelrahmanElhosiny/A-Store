@@ -66,6 +66,27 @@ describe("storeFigures", () => {
     });
   });
 
+  it("returned is excluded", () => {
+    const entries = tt.map((entry) =>
+      entry.order.number === "A-10009"
+        ? { ...entry, shipment: { ...entry.shipment, status: "returned" as const } }
+        : entry,
+    );
+    expect(storeFigures(entries, 0, NOW)).toEqual({
+      revenue: 369, orders: 5, units: 7, averageOrderValue: 73.8,
+    });
+    expect(topProducts(entries, 0, NOW).map(({ name }) => name)).not.toContain("Diver watch, steel");
+  });
+
+  it("return-requested still counts", () => {
+    const entries = tt.map((entry) =>
+      entry.order.number === "A-10009"
+        ? { ...entry, shipment: { ...entry.shipment, status: "return-requested" as const } }
+        : entry,
+    );
+    expect(storeFigures(entries, 0, NOW)).toMatchObject({ revenue: 558, orders: 6, units: 8 });
+  });
+
   it("empty", () => {
     expect(storeFigures([], 0, NOW)).toEqual({ revenue: 0, orders: 0, units: 0, averageOrderValue: 0 });
   });
@@ -151,7 +172,7 @@ describe("topProducts", () => {
 describe("storeTodo", () => {
   it("counts what's waiting and the stock to watch", () => {
     expect(storeTodo(tt, ttItems, 3, NOW)).toEqual({
-      toPack: 2, toShip: 0, late: 2, lowStock: 2, soldOut: 1,
+      toPack: 2, toShip: 0, late: 2, lowStock: 2, soldOut: 1, returns: 0,
     });
   });
 
@@ -159,8 +180,17 @@ describe("storeTodo", () => {
     const order = liveOrder(NOW - 30_000);
     const entries = [{ order, shipment: order.shipments[0] }, ...tt];
     expect(storeTodo(entries, ttItems, 3, NOW)).toEqual({
-      toPack: 3, toShip: 0, late: 2, lowStock: 2, soldOut: 1,
+      toPack: 3, toShip: 0, late: 2, lowStock: 2, soldOut: 1, returns: 0,
     });
+  });
+
+  it("counts the return requests", () => {
+    const entries = tt.map((entry) =>
+      entry.order.number === "A-10008"
+        ? { ...entry, shipment: { ...entry.shipment, status: "return-requested" as const } }
+        : entry,
+    );
+    expect(storeTodo(entries, ttItems, 3, NOW).returns).toBe(1);
   });
 
   it("an archived sold-out item doesn't count", () => {

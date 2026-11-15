@@ -9,7 +9,8 @@ import { Address, OrderLine, ShipmentStatus } from "./types";
 // methods) or their orders with other stores. Input is this store's
 // entries (useStoreShipments); each value is copied field by field, so no
 // order, account or payment object travels on. The money and unit rules
-// are storeStats' (lines plus delivery fee; cancelled counts for neither).
+// are storeStats' (lines plus delivery fee; a cancelled or returned
+// shipment counts for neither, by countsAsSale).
 
 export type ShipToSnapshot = Pick<Address, "name" | "line1" | "line2" | "city" | "zipCode" | "phoneNum">;
 
@@ -39,7 +40,7 @@ export interface CustomerOrder {
 export interface CustomerProfile extends CustomerRow {
   contact: ShipToSnapshot;
   orderHistory: CustomerOrder[]; // newest first
-  topItems: { itemId: string; name: string; image?: string; units: number }[]; // top 3, cancelled excluded
+  topItems: { itemId: string; name: string; image?: string; units: number }[]; // top 3, cancelled and returned excluded
 }
 
 export type CustomerSort = "spent" | "recent";

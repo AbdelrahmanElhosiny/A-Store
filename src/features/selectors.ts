@@ -5,6 +5,7 @@ import type { RootState } from "../app/store";
 import { CATEGORIES, CategoryId } from "../constant/categories";
 import { lineKey } from "./cart";
 import { isOnSale, percentOff, priceRange } from "./pricing";
+import { countsAsSale } from "./shipmentStatus";
 import {
   Address,
   BuyerAccount,
@@ -181,13 +182,13 @@ export const selectAllOrders = createSelector([selectOrders], (orders) =>
   [...orders].sort((a, b) => b.placedAt - a.placedAt),
 );
 
-// Units on the lines of shipments that weren't cancelled: the one counting
-// rule for units sold, here for every store ("Best-selling") and in
-// features/products.ts for one store's table.
+// Units on the lines of shipments that still count as sales (not cancelled
+// or returned): the one counting rule for units sold, here for every store
+// ("Best-selling") and in features/products.ts for one store's table.
 export const countUnitsSold = (shipments: Shipment[]): Record<string, number> => {
   const units: Record<string, number> = {};
   shipments.forEach(({ status, lines }) => {
-    if (status === "cancelled") return;
+    if (!countsAsSale(status)) return;
     lines.forEach(({ itemId, quantity }) => {
       units[itemId] = (units[itemId] ?? 0) + quantity;
     });

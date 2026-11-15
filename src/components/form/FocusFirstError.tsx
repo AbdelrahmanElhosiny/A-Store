@@ -22,7 +22,9 @@ const FocusFirstError: React.FC<Props> = ({ formRef, names }) => {
     if (isSubmitting || isValidating || submitCount === handled.current) return;
     handled.current = submitCount;
     const name = names.find((key) => typeof getIn(errors, key) === "string");
-    const field = name ? formRef.current?.elements.namedItem(name) : null;
+    const item = name ? formRef.current?.elements.namedItem(name) : null;
+    // a radio group's name finds every radio: the first one takes focus
+    const field = item instanceof RadioNodeList ? item[0] : item;
     if (field instanceof HTMLElement) field.focus();
   }, [submitCount, isSubmitting, isValidating, errors, names, formRef]);
 

@@ -72,6 +72,7 @@ export const sellerProductsLink = (filters: Partial<ProductFilters> = {}): strin
 };
 
 // one store's units sold, by the same rule as selectUnitsSoldByItem
+// (cancelled and returned shipments sell nothing)
 export const unitsSoldByItem = (entries: StoreShipment[]): Record<string, number> =>
   countUnitsSold(entries.map(({ shipment }) => shipment));
 

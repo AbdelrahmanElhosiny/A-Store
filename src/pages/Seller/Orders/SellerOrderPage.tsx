@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import styled from "@emotion/styled";
 import { Button } from "@mui/material";
@@ -10,7 +10,9 @@ import { ROUTES } from "../../../constant/routes";
 import { lineKey } from "../../../features/cart";
 import { CarrierName, effectiveHistory } from "../../../features/fulfilment";
 import {
+  approveShipmentReturn,
   cancelShipmentAndRestock,
+  declineShipmentReturn,
   deliverShipment,
   packShipment,
   shipShipment,
@@ -23,7 +25,9 @@ import {
   shipmentTotal,
   shipmentUnits,
 } from "../../../features/sellerOrders";
+import { returnReasonLabel } from "../../../features/returns";
 import { effectiveStatus } from "../../../features/shipmentStatus";
+import { StatusEvent } from "../../../features/types";
 import useDocumentTitle from "../../../hooks/useDocumentTitle";
 import useNotification from "../../../hooks/useNotification";
 import useNow from "../../../hooks/useNow";
@@ -35,9 +39,16 @@ import { formatDateTime } from "../../../utils/formatWhen";
 import formatPrice from "../../../utils/formatPrice";
 import Error404 from "../../Error404";
 import ShipmentStatusChip from "../components/ShipmentStatusChip";
+import DeclineReturnDialog from "./DeclineReturnDialog";
 import ShipDialog from "./ShipDialog";
 
 const MOVED_ON = "This order has moved on since you opened it.";
+
+// A delivery right after a return request is the seller's decline
+const eventLabel = (events: StatusEvent[], index: number) =>
+  events[index].status === "delivered" && events[index - 1]?.status === "return-requested"
+    ? "Return declined"
+    : SELLER_EVENT_LABEL[events[index].status];
 
 // One order, as this store sees it: its own shipment only, who it goes to,
 // how it's paid, the status history and the next step.
@@ -48,7 +59,8 @@ const OrderDetails: React.FC<{ entry: StoreShipment }> = ({ entry }) => {
   const { showNotification } = useNotification();
   // ticks: a parcel arrives, and an order turns late, while the page is open
   const now = useNow(true);
-  const [dialog, setDialog] = useState<"ship" | "cancel" | null>(null);
+  const [dialog, setDialog] = useState<"ship" | "cancel" | "approve" | "decline" | null>(null);
+  const returnHeadingId = useId();
 
   const status = effectiveStatus(shipment, now);
   const ref = { orderId: order.id, shipmentId: shipment.id };
@@ -87,7 +99,19 @@ const OrderDetails: React.FC<{ entry: StoreShipment }> = ({ entry }) => {
       `Order ${order.number} cancelled. The stock is back.`,
     );
 
+  const approve = () =>
+    report(
+      dispatch(approveShipmentReturn(ref)),
+      `Return for ${order.number} approved. The stock is back.`,
+    );
+  const decline = (note: string) => {
+    setDialog(null);
+    report(dispatch(declineShipmentReturn(ref, note)), `Return for ${order.number} declined.`);
+  };
+
   const canCancel = status === "placed" || status === "packed";
+  const history = effectiveHistory(shipment, now);
+  const { returnRequest } = shipment;
 
   return (
     <Holder ref={holderRef}>
@@ -97,7 +121,10 @@ const OrderDetails: React.FC<{ entry: StoreShipment }> = ({ entry }) => {
         <span className="when">Placed {formatDateTime(order.placedAt)}</span>
       </header>
 
-      {(status === "placed" || status === "packed" || status === "shipped") && (
+      {(status === "placed" ||
+        status === "packed" ||
+        status === "shipped" ||
+        status === "return-requested") && (
         <div className="actions">
           {status === "placed" && (
             <Button variant="contained" onClick={pack}>
@@ -119,7 +146,56 @@ const OrderDetails: React.FC<{ entry: StoreShipment }> = ({ entry }) => {
               Cancel order
             </Button>
           )}
+          {status === "return-requested" && (
+            <>
+              <Button variant="contained" onClick={() => setDialog("approve")}>
+                Approve return
+              </Button>
+              <Button variant="outlined" color="error" onClick={() => setDialog("decline")}>
+                Decline return
+              </Button>
+            </>
+          )}
         </div>
+      )}
+
+      {returnRequest && (
+        <section className="box return" aria-labelledby={returnHeadingId}>
+          <h3 id={returnHeadingId}>Return</h3>
+          <p className="return-state">
+            {status === "returned"
+              ? "Return approved"
+              : returnRequest.declinedAt !== undefined
+                ? "Return declined"
+                : "Return requested"}
+          </p>
+          <dl>
+            <div>
+              <dt>Asked</dt>
+              <dd>
+                <time dateTime={new Date(returnRequest.at).toISOString()}>
+                  {formatDateTime(returnRequest.at)}
+                </time>
+              </dd>
+            </div>
+            <div>
+              <dt>Reason</dt>
+              <dd>{returnReasonLabel(returnRequest.reason)}</dd>
+            </div>
+            {returnRequest.note && (
+              <div>
+                <dt>Buyer's note</dt>
+                <dd>“{returnRequest.note}”</dd>
+              </div>
+            )}
+            {returnRequest.declinedAt !== undefined && (
+              <div>
+                <dt>Your answer</dt>
+                <dd>“{returnRequest.declineNote}”</dd>
+              </div>
+            )}
+          </dl>
+        </section>
       )}
 
       <div className="facts">
@@ -176,9 +252,9 @@ const OrderDetails: React.FC<{ entry: StoreShipment }> = ({ entry }) => {
       <section className="box">
         <h3>Status</h3>
         <ol className="history" aria-label="Status history">
-          {effectiveHistory(shipment, now).map(({ status: step, at }, index) => (
+          {history.map(({ status: step, at }, index) => (
             <li key={`${step}-${index}`}>
-              <span className="step">{SELLER_EVENT_LABEL[step]}</span>
+              <span className="step">{eventLabel(history, index)}</span>
               <time dateTime={new Date(at).toISOString()}>{formatDateTime(at)}</time>
             </li>
           ))}
@@ -222,6 +298,21 @@ const OrderDetails: React.FC<{ entry: StoreShipment }> = ({ entry }) => {
         cancelLabel="Keep order"
         tone="error"
         onConfirm={cancel}
+      />
+      <ConfirmDialog
+        isOpen={dialog === "approve"}
+        onClose={() => setDialog(null)}
+        title="Approve this return?"
+        subtitle={`Order ${order.number}`}
+        text="The order is marked Returned and the stock goes back."
+        confirmLabel="Approve return"
+        onConfirm={approve}
+      />
+      <DeclineReturnDialog
+        isOpen={dialog === "decline"}
+        onClose={() => setDialog(null)}
+        orderNumber={order.number}
+        onDecline={decline}
       />
     </Holder>
   );
@@ -403,6 +494,16 @@ const Holder = styled.section`
   .arrives {
     margin: 0;
     color: ${color.primary};
+  }
+
+  /* -------- return -------- */
+  .return {
+    border-color: ${color.orange};
+  }
+  .return-state {
+    ${font.Bold}
+    margin: 0;
+    color: ${color.orange};
   }
 
   ${media.phone} {

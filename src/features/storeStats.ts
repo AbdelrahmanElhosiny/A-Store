@@ -1,12 +1,14 @@
 import { stockLevel } from "./products";
 import { countUnitsSold } from "./selectors";
 import { StoreShipment, shipmentTotal, toSellerOrderRows } from "./sellerOrders";
+import { countsAsSale } from "./shipmentStatus";
 import { Item } from "./types";
 
 // The seller dashboard's numbers: what needs doing, and the store's sales
 // over a period. Pure, so the page passes `now`. The money rule is
 // shipmentTotal's (lines plus this store's delivery fee); units sold use
-// countUnitsSold's rule; a cancelled shipment counts for neither.
+// countUnitsSold's rule; a cancelled or returned shipment counts for
+// neither (countsAsSale).
 
 export const DAY_MS = 86_400_000;
 
@@ -44,11 +46,11 @@ export const periodRange = (period: Period, now: number): { from: number; to: nu
   }
 };
 
-// placed in the range (both ends count) and not cancelled
+// placed in the range (both ends count), and still a sale
 const sold = (entries: StoreShipment[], from: number, to: number) =>
   entries.filter(
     ({ order, shipment }) =>
-      shipment.status !== "cancelled" && order.placedAt >= from && order.placedAt <= to,
+      countsAsSale(shipment.status) && order.placedAt >= from && order.placedAt <= to,
   );
 
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
@@ -114,10 +116,12 @@ export interface StoreTodo {
   late: number;
   lowStock: number;
   soldOut: number;
+  returns: number; // return requests waiting for an answer
 }
 
 // The same counts the lists show: the orders page's To pack, To ship and
-// Late, and the active products low on stock or sold out.
+// Late, the return requests, and the active products low on stock or sold
+// out.
 export const storeTodo = (
   entries: StoreShipment[],
   items: Item[],
@@ -134,5 +138,6 @@ export const storeTodo = (
     late: rows.filter(({ isLate }) => isLate).length,
     lowStock: stock.filter((level) => level === "low").length,
     soldOut: stock.filter((level) => level === "out").length,
+    returns: rows.filter(({ status }) => status === "return-requested").length,
   };
 };

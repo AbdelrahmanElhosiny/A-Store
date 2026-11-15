@@ -15,6 +15,11 @@ export const effectiveStatus = (s: Shipment, now: number): ShipmentStatus =>
     ? "delivered"
     : s.status;
 
+// The seller's money rule: a cancelled or returned shipment is no sale. A
+// return that's only requested still counts until the seller approves it.
+export const countsAsSale = (status: ShipmentStatus): boolean =>
+  status !== "cancelled" && status !== "returned";
+
 export type OrderStatus =
   | "placed"
   | "in-progress"

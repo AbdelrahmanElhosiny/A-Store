@@ -62,6 +62,31 @@ describe("saved data", () => {
     expect(loadState()).toEqual({ state: undefined, droppedOld: true });
   });
 
+  it("a save made before task 23 loads unchanged", () => {
+    const seed = buildSeed(Date.UTC(2026, 10, 13, 12));
+    const events = seed.orders.flatMap(({ shipments }) => shipments.flatMap(({ history }) => history));
+    expect(events.some((event) => "by" in event)).toBe(false);
+    expect(seed.orders.some(({ shipments }) => shipments.some((s) => "returnRequest" in s))).toBe(false);
+    saveState(seed);
+    const loaded = loadState();
+    expect(loaded.droppedOld).toBe(false);
+    expect(loaded.state?.orders).toEqual(seed.orders);
+  });
+
+  it("keeps a return request and who made each move", () => {
+    const seed = buildSeed(0);
+    const [first, ...rest] = seed.orders;
+    const shipment = {
+      ...first.shipments[0],
+      status: "return-requested" as const,
+      history: [...first.shipments[0].history, { status: "return-requested" as const, at: 5, by: "buyer" as const }],
+      returnRequest: { reason: "damaged" as const, note: "Strap torn", at: 5 },
+    };
+    const orders = [{ ...first, shipments: [shipment, ...first.shipments.slice(1)] }, ...rest];
+    saveState({ ...seed, orders });
+    expect(loadState()).toEqual({ state: { ...seed, orders }, droppedOld: false });
+  });
+
   it("starts fresh with nothing saved", () =>
     expect(loadState()).toEqual({ state: undefined, droppedOld: false }));
 });

@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import ordersReducer, {
+  approveReturn,
   autoShipApply,
   cancelShipment,
+  declineReturn,
   markDelivered,
   markPacked,
+  markReturnRequested,
   markShipped,
 } from "../ordersSlice";
 import itemsReducer from "../itemSlice";
@@ -108,6 +111,62 @@ describe("guarded shipment status", () => {
   });
 });
 
+describe("cancels and returns", () => {
+  // o1's shipment delivered at 3, as the seed stores a delivery
+  const delivered = liveOrder(0, [
+    {
+      id: "s1",
+      status: "delivered",
+      history: [
+        { status: "placed", at: 0 },
+        { status: "packed", at: 1 },
+        { status: "shipped", at: 2 },
+        { status: "delivered", at: 3 },
+      ],
+    },
+  ], { id: "o1" });
+
+  it("cancelShipment with by: buyer records it on the event", () => {
+    const after = ordersReducer([o1], cancelShipment({ ...ref, at: 9, lines: LINES, by: "buyer" }));
+    expect(shipment(after).history.slice(-1)[0]).toEqual({ status: "cancelled", at: 9, by: "buyer" });
+  });
+
+  it("approveReturn from delivered changes nothing", () => {
+    const state = [delivered];
+    expect(ordersReducer(state, approveReturn({ ...ref, at: 10, lines: LINES }))).toBe(state);
+  });
+
+  it("a second request is a no-op", () => {
+    const requested = ordersReducer([delivered], markReturnRequested({ ...ref, at: 10, reason: "damaged" }));
+    expect(ordersReducer(requested, markReturnRequested({ ...ref, at: 11, reason: "wrong-item" }))).toBe(requested);
+  });
+
+  it("approveReturn marks it returned, by the seller", () => {
+    const requested = ordersReducer([delivered], markReturnRequested({ ...ref, at: 10, reason: "damaged" }));
+    const after = ordersReducer(requested, approveReturn({ ...ref, at: 20, lines: LINES }));
+    expect(shipment(after).status).toBe("returned");
+    expect(shipment(after).history.slice(-1)[0]).toEqual({ status: "returned", at: 20, by: "seller" });
+  });
+
+  it("declineReturn goes back to delivered with the seller's note", () => {
+    const requested = ordersReducer(
+      [delivered],
+      markReturnRequested({ ...ref, at: 10, reason: "damaged", note: "Strap torn" }),
+    );
+    expect(shipment(requested).returnRequest).toEqual({ reason: "damaged", note: "Strap torn", at: 10 });
+    const after = ordersReducer(requested, declineReturn({ ...ref, at: 20, note: "Worn, tags removed" }));
+    expect(shipment(after).status).toBe("delivered");
+    expect(shipment(after).returnRequest).toEqual({
+      reason: "damaged",
+      note: "Strap torn",
+      at: 10,
+      declinedAt: 20,
+      declineNote: "Worn, tags removed",
+    });
+    expect(shipment(after).history.slice(-1)[0]).toEqual({ status: "delivered", at: 20, by: "seller" });
+  });
+});
+
 describe("restock on cancel (itemSlice)", () => {
   const item: Item = {
     id: "tee",
@@ -144,5 +203,22 @@ describe("restock on cancel (itemSlice)", () => {
     expect(after[0].variants!.map(({ stockNum }) => stockNum)).toEqual([2, 5]);
     expect(after[1].stockNum).toBe(9999);
     expect(after).toHaveLength(2);
+  });
+
+  it("an approved return restocks the same way", () => {
+    const after = itemsReducer(
+      [item],
+      approveReturn({
+        ...ref,
+        at: 1,
+        lines: [
+          { itemId: "tee", variantId: "tee-s", variantLabel: "S", quantity: 1 },
+          // the variant's values changed since: its id means another size now
+          { itemId: "tee", variantId: "tee-m", variantLabel: "L", quantity: 4 },
+        ],
+      }),
+    );
+    expect(after[0].variants!.map(({ stockNum }) => stockNum)).toEqual([3, 3]);
+    expect(after[0].stockNum).toBe(6);
   });
 });

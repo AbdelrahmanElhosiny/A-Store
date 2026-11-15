@@ -1,13 +1,20 @@
+import { useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import styled from "@emotion/styled";
 import CheckIcon from "@mui/icons-material/Check";
+import ConfirmDialog from "../../components/ConfirmDialog";
 import LineName from "../../components/LineName";
 import ProductThumb from "../../components/ProductThumb";
 import { Button } from "@mui/material";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { ROUTES } from "../../constant/routes";
 import { buyAgainMessage } from "../../features/buyAgain";
-import { buyAgain, canBuyAgainShipment } from "../../features/buyerOrderActions";
+import {
+  buyAgain,
+  buyerCancelShipment,
+  canBuyAgainShipment,
+  requestShipmentReturn,
+} from "../../features/buyerOrderActions";
 import { lineKey } from "../../features/cart";
 import {
   ORDER_STATUS_LABEL,
@@ -17,22 +24,24 @@ import {
   shipmentText,
   trackStepIndex,
 } from "../../features/orderView";
+import { canBuyerCancel, canRequestReturn, returnClosesAt } from "../../features/returns";
 import {
   selectActiveBuyer,
   selectOrdersForBuyer,
   selectStoresById,
 } from "../../features/selectors";
 import { effectiveStatus, orderSummaryStatus } from "../../features/shipmentStatus";
-import { Order } from "../../features/types";
+import { Order, ReturnReasonId } from "../../features/types";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
 import useNotification from "../../hooks/useNotification";
 import useNow from "../../hooks/useNow";
 import { media } from "../../styles/breakpoints";
 import font from "../../styles/font";
 import { color } from "../../styles/tokens";
-import { formatDateTime } from "../../utils/formatWhen";
+import { formatDateTime, formatDay } from "../../utils/formatWhen";
 import formatPrice from "../../utils/formatPrice";
 import Error404 from "../Error404";
+import ReturnDialog from "./components/ReturnDialog";
 
 const priceOrFree = (amount: number) => (amount === 0 ? "Free" : formatPrice(amount));
 
@@ -52,6 +61,40 @@ const OrderDetails: React.FC<{ order: Order }> = ({ order }) => {
   const onBuyAgain = (shipmentId: string) => {
     const plan = dispatch(buyAgain(order.id, shipmentId));
     if (plan) showNotification(buyAgainMessage(order.number, plan));
+  };
+
+  // One dialog at a time, for one shipment. It stays open if the shipment
+  // moves on meanwhile; the thunk then refuses and the toast says why. A
+  // closed dialog keeps its shipment, so its text holds while it fades out.
+  const [dialog, setDialog] = useState<{
+    kind: "cancel" | "return";
+    shipmentId: string;
+    isOpen: boolean;
+  } | null>(null);
+  const openDialog = (kind: "cancel" | "return", shipmentId: string) =>
+    setDialog({ kind, shipmentId, isOpen: true });
+  const closeDialog = () => setDialog((current) => current && { ...current, isOpen: false });
+  const dialogStoreName =
+    storesById[order.shipments.find(({ id }) => id === dialog?.shipmentId)?.storeId ?? ""]?.name ??
+    "The store";
+  const onCancel = () => {
+    if (!dialog) return;
+    const cancelled = dispatch(buyerCancelShipment({ orderId: order.id, shipmentId: dialog.shipmentId }));
+    showNotification(
+      cancelled
+        ? { type: "success", message: `Items from ${dialogStoreName} cancelled.` }
+        : { type: "warning", message: `${dialogStoreName} has already shipped these items.` },
+    );
+  };
+  const onReturn = (request: { reason: ReturnReasonId; note: string }) => {
+    if (!dialog) return;
+    const sent = dispatch(requestShipmentReturn({ orderId: order.id, shipmentId: dialog.shipmentId }, request));
+    closeDialog();
+    showNotification(
+      sent
+        ? { type: "success", message: `Return requested. ${dialogStoreName} will answer on this page.` }
+        : { type: "warning", message: "This order can no longer be returned." },
+    );
   };
   // set by checkout, for the order it just placed
   const placedNumber = (state as { placedNumber?: string } | null)?.placedNumber;
@@ -117,10 +160,12 @@ const OrderDetails: React.FC<{ order: Order }> = ({ order }) => {
           const current = effectiveStatus(shipment, now);
           const step = trackStepIndex(current);
           const { headline, detail } = shipmentText(shipment, storeName, now);
+          const closesAt = returnClosesAt(shipment, now);
+          const headingId = `${shipment.id}-from`;
           return (
             <li key={shipment.id}>
               <article className={`shipment ${current}`}>
-                <h3>
+                <h3 id={headingId}>
                   From{" "}
                   {store ? <Link to={ROUTES.store(store.slug)}>{store.name}</Link> : storeName}
                 </h3>
@@ -172,22 +217,73 @@ const OrderDetails: React.FC<{ order: Order }> = ({ order }) => {
                   ))}
                 </ul>
                 <p className="fee">Delivery: {priceOrFree(shipment.deliveryFee)}</p>
-                {canBuyAgainShipment(shipment, now) && (
-                  <Button
-                    className="again"
-                    variant="outlined"
-                    size="small"
-                    aria-label={`Buy again from ${storeName}`}
-                    onClick={() => onBuyAgain(shipment.id)}
-                  >
-                    Buy again
-                  </Button>
-                )}
+                <div className="card-actions">
+                  {canBuyAgainShipment(shipment, now) && (
+                    <Button
+                      variant="outlined"
+                      size="small"
+                      aria-label={`Buy again from ${storeName}`}
+                      onClick={() => onBuyAgain(shipment.id)}
+                    >
+                      Buy again
+                    </Button>
+                  )}
+                  {canBuyerCancel(shipment, now) && (
+                    <Button
+                      variant="outlined"
+                      color="error"
+                      size="small"
+                      aria-describedby={headingId}
+                      onClick={() => openDialog("cancel", shipment.id)}
+                    >
+                      Cancel these items
+                    </Button>
+                  )}
+                  {canRequestReturn(shipment, now) && closesAt !== null && (
+                    <>
+                      <Button
+                        variant="outlined"
+                        size="small"
+                        aria-describedby={headingId}
+                        onClick={() => openDialog("return", shipment.id)}
+                      >
+                        Request a return
+                      </Button>
+                      <span className="window">Return by {formatDay(closesAt)}</span>
+                    </>
+                  )}
+                  {!canRequestReturn(shipment, now) &&
+                    current === "delivered" &&
+                    !shipment.returnRequest &&
+                    closesAt !== null && (
+                      <span className="window">Returns closed {formatDay(closesAt)}</span>
+                    )}
+                </div>
               </article>
             </li>
           );
         })}
       </ol>
+
+      {/* outside the cards' checks: a dialog stays open if the shipment
+          moves on, and confirming then says so */}
+      <ConfirmDialog
+        isOpen={dialog?.kind === "cancel" && dialog.isOpen}
+        onClose={closeDialog}
+        title="Cancel these items?"
+        subtitle={`Order ${order.number}`}
+        text={`${dialogStoreName} hasn't shipped them yet, so they're cancelled right away.`}
+        confirmLabel="Cancel items"
+        cancelLabel="Keep them"
+        tone="error"
+        onConfirm={onCancel}
+      />
+      <ReturnDialog
+        isOpen={dialog?.kind === "return" && dialog.isOpen}
+        onClose={closeDialog}
+        storeName={dialogStoreName}
+        onSend={onReturn}
+      />
     </Holder>
   );
 };
@@ -362,6 +458,10 @@ const Holder = styled.section`
   .shipment.cancelled .headline {
     color: ${color.red};
   }
+  .shipment.return-requested .headline,
+  .shipment.returned .headline {
+    color: ${color.orange};
+  }
 
   .detail {
     margin-top: var(--space-xs);
@@ -453,8 +553,20 @@ const Holder = styled.section`
     color: ${color.fgMuted};
   }
 
-  .again {
-    align-self: flex-start;
+  .card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-s) var(--space-m);
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  .window {
+    font-size: 0.9rem;
+    color: ${color.fgMuted};
   }
 
   /* -------- items in the shipment -------- */

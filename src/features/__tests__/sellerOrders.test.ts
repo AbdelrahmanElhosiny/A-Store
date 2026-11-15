@@ -37,9 +37,21 @@ describe("seller order rows", () => {
       "to-ship": 0,
       shipped: 1,
       delivered: 3,
+      returns: 0,
       cancelled: 0,
       all: 6,
     });
+  });
+
+  it("a return request moves from Delivered to Returns", () => {
+    const fixture = entries.map((entry) =>
+      entry.order.number === "A-10008"
+        ? { ...entry, shipment: { ...entry.shipment, status: "return-requested" as const } }
+        : entry,
+    );
+    const fixtureRows = toSellerOrderRows(fixture, NOW);
+    expect(countByTab(fixtureRows, "", false)).toMatchObject({ delivered: 2, returns: 1, all: 6 });
+    expect(numbers(filterOrderRows(fixtureRows, query({ tab: "returns" })))).toEqual(["A-10008"]);
   });
 
   it("a shipped shipment past deliverAt is Delivered", () => {

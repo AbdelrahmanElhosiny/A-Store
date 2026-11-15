@@ -64,6 +64,8 @@ it("the to-do links each count to its filtered list", async () => {
   expect(link("Late 2")).toHaveAttribute("href", sellerOrdersLink({ tab: "all", late: true }));
   expect(link("Low on stock 2")).toHaveAttribute("href", sellerProductsLink({ status: "active", stock: "low" }));
   expect(link("Sold out 1")).toHaveAttribute("href", sellerProductsLink({ status: "active", stock: "out" }));
+  expect(link("Return requests 0")).toHaveAttribute("href", sellerOrdersLink({ tab: "returns" }));
+  expect(link("Return requests 0")).toHaveClass("zero");
   // zero is muted, and Late is red while anything is late
   expect(link("To ship 0")).toHaveClass("zero");
   expect(link("To pack 2")).not.toHaveClass("zero");

@@ -50,7 +50,7 @@ describe("shipmentText", () => {
     expect(shipmentText(shipment(status, extra), STORE, NOW)).toEqual({ headline, detail });
   });
 
-  it("delivered: the time of the last delivered event, and the tracking", () => {
+  it("delivered: the time of the first delivered event, and the tracking", () => {
     const delivered = shipment("delivered", {
       ...sent,
       history: [
@@ -72,6 +72,62 @@ describe("shipmentText", () => {
       headline: `Delivered ${formatDateTime(1000)}`,
       detail: "Nile Express · NE482915063",
     });
+  });
+});
+
+describe("shipmentText: cancels and returns", () => {
+  const history = [
+    { status: "placed" as const, at: PLACED_AT },
+    { status: "shipped" as const, at: PLACED_AT + 1000 },
+    { status: "delivered" as const, at: DELIVERED_AT },
+  ];
+  const REQUESTED_AT = DELIVERED_AT + 60_000;
+  const request = { reason: "damaged" as const, at: REQUESTED_AT };
+  const requestedHistory = [...history, { status: "return-requested" as const, at: REQUESTED_AT, by: "buyer" as const }];
+
+  it("return requested: waiting for the store", () => {
+    const s = shipment("return-requested", { ...sent, history: requestedHistory, returnRequest: request });
+    expect(shipmentText(s, STORE, NOW)).toEqual({
+      headline: "Return requested",
+      detail: "Waiting for Tick & Tock to approve it",
+    });
+  });
+
+  it("returned: when it was approved", () => {
+    const APPROVED_AT = REQUESTED_AT + 60_000;
+    const s = shipment("returned", {
+      ...sent,
+      history: [...requestedHistory, { status: "returned", at: APPROVED_AT, by: "seller" }],
+      returnRequest: request,
+    });
+    expect(shipmentText(s, STORE, NOW)).toEqual({
+      headline: "Returned",
+      detail: `Return approved ${formatDateTime(APPROVED_AT)}`,
+    });
+  });
+
+  it("declined: the first delivery's time, and the seller's note", () => {
+    const DECLINED_AT = REQUESTED_AT + 60_000;
+    const s = shipment("delivered", {
+      ...sent,
+      history: [...requestedHistory, { status: "delivered", at: DECLINED_AT, by: "seller" }],
+      returnRequest: { ...request, declinedAt: DECLINED_AT, declineNote: "Worn, tags removed" },
+    });
+    expect(shipmentText(s, STORE, NOW)).toEqual({
+      headline: `Delivered ${formatDateTime(DELIVERED_AT)}`,
+      detail: "Return declined: Worn, tags removed",
+    });
+  });
+
+  it("cancelled by the buyer says so; by the seller, nothing more", () => {
+    const byBuyer = shipment("cancelled", {
+      history: [{ status: "placed", at: PLACED_AT }, { status: "cancelled", at: PLACED_AT + 1000, by: "buyer" }],
+    });
+    expect(shipmentText(byBuyer, STORE, NOW)).toEqual({ headline: "Cancelled", detail: "You cancelled these items" });
+    const bySeller = shipment("cancelled", {
+      history: [{ status: "placed", at: PLACED_AT }, { status: "cancelled", at: PLACED_AT + 1000, by: "seller" }],
+    });
+    expect(shipmentText(bySeller, STORE, NOW)).toEqual({ headline: "Cancelled", detail: null });
   });
 });
 
@@ -148,4 +204,11 @@ describe("orderTotals", () => {
     );
     expect(totals).toEqual({ units: 3, itemsTotal: 25, delivery: 3, total: 28 });
   });
+});
+
+it("orderTotals keeps a returned shipment: the buyer paid for it", () => {
+  const seed = buildSeed(NOW);
+  const a10007 = seed.orders.find(({ number }) => number === "A-10007")!;
+  const returned = { ...a10007, shipments: a10007.shipments.map((s) => ({ ...s, status: "returned" as const })) };
+  expect(orderTotals(returned).total).toBe(65);
 });

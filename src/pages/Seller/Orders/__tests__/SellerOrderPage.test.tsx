@@ -3,7 +3,7 @@ import { act, cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import RouterIndex from "../../../../routes/Index";
 import { ROUTES } from "../../../../constant/routes";
-import { markPacked, markShipped } from "../../../../features/ordersSlice";
+import { declineReturn, markPacked, markShipped } from "../../../../features/ordersSlice";
 import { buildSeed } from "../../../../seed/buildSeed";
 import { renderWithStore } from "../../../../test/renderWithStore";
 import { liveOrder, sellerState } from "../../../../test/sellerState";
@@ -202,4 +202,98 @@ it("delivery row", async () => {
   const totals = within(screen.getByText("Delivery").closest("dl")!);
   expect(totals.getByText("Delivery").nextElementSibling).toHaveTextContent("$5");
   expect(totals.getByText("Total").nextElementSibling).toHaveTextContent("$34");
+});
+
+// -----------------
+// Returns
+// -----------------
+// Karim's A-10007, with Ahmed's return request waiting
+const renderReturn = async () => {
+  const now = Date.now();
+  const state = sellerState("acc-karim", now);
+  const orders = state.orders!.map((order) =>
+    order.number !== "A-10007"
+      ? order
+      : {
+          ...order,
+          shipments: order.shipments.map((shipment) => ({
+            ...shipment,
+            status: "return-requested" as const,
+            history: [...shipment.history, { status: "return-requested" as const, at: now - 60_000, by: "buyer" as const }],
+            returnRequest: { reason: "damaged" as const, note: "Strap torn", at: now - 60_000 },
+          })),
+        },
+  );
+  const rendered = renderWithStore(<RouterIndex />, {
+    preloadedState: { ...state, orders },
+    route: ROUTES.sellerOrder(orderOf("A-10007").id),
+  });
+  await screen.findByRole("heading", { name: "Order A-10007", level: 2 });
+  const backpackStock = () =>
+    rendered.store.getState().items.find(({ id }) => id === "item-cc-city-backpack")!.stockNum;
+  return { ...rendered, backpackStock, user: setupUser() };
+};
+const returnBox = () => within(screen.getByRole("region", { name: "Return" }));
+const historySteps = () =>
+  within(screen.getByRole("list", { name: "Status history" }))
+    .getAllByRole("listitem")
+    .map((item) => item.firstChild?.textContent);
+
+it("the return section", async () => {
+  await renderReturn();
+  expect(head().getByText("Return requested")).toBeInTheDocument();
+  expect(returnBox().getByText("Return requested")).toBeInTheDocument();
+  expect(returnBox().getByText("Arrived damaged")).toBeInTheDocument();
+  expect(returnBox().getByText("“Strap torn”")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Approve return" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Decline return" })).toBeInTheDocument();
+});
+
+it("approve a return", async () => {
+  const { user, backpackStock } = await renderReturn();
+  expect(backpackStock()).toBe(8);
+  await user.click(screen.getByRole("button", { name: "Approve return" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Approve this return?" }));
+  expect(dialog.getByText("The order is marked Returned and the stock goes back.")).toBeInTheDocument();
+  await user.click(dialog.getByRole("button", { name: "Approve return" }));
+  expect(await screen.findByText("Return for A-10007 approved. The stock is back.")).toBeInTheDocument();
+  finishTransitions();
+  expect(head().getByText("Returned")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Approve return" })).toBeNull();
+  expect(backpackStock()).toBe(9);
+});
+
+it("decline a return", async () => {
+  const { user, store, backpackStock } = await renderReturn();
+  await user.click(screen.getByRole("button", { name: "Decline return" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  const field = dialog.getByRole("textbox", { name: "Tell the buyer why" });
+  await user.click(dialog.getByRole("button", { name: "Decline return" }));
+  expect(await dialog.findByText("Enter a short reason")).toBeInTheDocument();
+  await user.type(field, "no");
+  await user.click(dialog.getByRole("button", { name: "Decline return" }));
+  expect(await dialog.findByText("At least 5 characters")).toBeInTheDocument();
+  await user.clear(field);
+  await user.type(field, "Worn, tags removed");
+  await user.click(dialog.getByRole("button", { name: "Decline return" }));
+  expect(await screen.findByText("Return for A-10007 declined.")).toBeInTheDocument();
+  finishTransitions();
+  expect(head().getByText("Delivered")).toBeInTheDocument();
+  expect(historySteps().slice(-2)).toEqual(["Return requested", "Return declined"]);
+  expect(returnBox().getByText("“Worn, tags removed”")).toBeInTheDocument();
+  const shipment = store.getState().orders.find(({ number }) => number === "A-10007")!.shipments[0];
+  expect(shipment.returnRequest).toMatchObject({ declineNote: "Worn, tags removed" });
+  expect(backpackStock()).toBe(8);
+});
+
+it("a stale approve warns", async () => {
+  const { user, store, backpackStock } = await renderReturn();
+  await user.click(screen.getByRole("button", { name: "Approve return" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Approve this return?" }));
+  act(() => {
+    store.dispatch(declineReturn({ ...refOf("A-10007", "store-carry-co"), at: Date.now(), note: "Worn, tags removed" }));
+  });
+  await user.click(dialog.getByRole("button", { name: "Approve return" }));
+  expect(await screen.findByText("This order has moved on since you opened it.")).toBeInTheDocument();
+  expect(backpackStock()).toBe(8);
 });

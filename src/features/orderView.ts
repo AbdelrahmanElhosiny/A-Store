@@ -1,4 +1,5 @@
 import { formatDateTime } from "../utils/formatWhen";
+import { firstDeliveredAt } from "./returns";
 import { OrderStatus, effectiveStatus } from "./shipmentStatus";
 import { Order, Shipment, ShipmentStatus } from "./types";
 
@@ -37,13 +38,7 @@ export const trackStepIndex = (status: ShipmentStatus): number => {
 const tracking = (s: Shipment) =>
   s.carrier && s.trackingNo ? `${s.carrier} · ${s.trackingNo}` : null;
 
-// When it arrived: deliverAt if the clock delivered it, else the last
-// "delivered" event (seed and seller-marked deliveries).
-const deliveredAt = (s: Shipment): number | null => {
-  if (s.status === "shipped" && s.deliverAt !== undefined) return s.deliverAt;
-  const events = s.history.filter(({ status }) => status === "delivered");
-  return events.length > 0 ? events[events.length - 1].at : null;
-};
+const lastEvent = (s: Shipment) => s.history[s.history.length - 1];
 
 export const shipmentText = (
   s: Shipment,
@@ -58,18 +53,25 @@ export const shipmentText = (
     case "shipped":
       return { headline: "On its way", detail: tracking(s) };
     case "delivered": {
-      const at = deliveredAt(s);
+      // the first delivery: a declined return doesn't move it
+      const at = firstDeliveredAt(s, now);
+      const declined = s.returnRequest?.declinedAt !== undefined;
       return {
         headline: at === null ? "Delivered" : `Delivered ${formatDateTime(at)}`,
-        detail: tracking(s),
+        detail: declined ? `Return declined: ${s.returnRequest?.declineNote ?? ""}` : tracking(s),
       };
     }
     case "cancelled":
-      return { headline: "Cancelled", detail: null };
+      return {
+        headline: "Cancelled",
+        detail: lastEvent(s)?.by === "buyer" ? "You cancelled these items" : null,
+      };
     case "return-requested":
-      return { headline: "Return requested", detail: null };
-    case "returned":
-      return { headline: "Returned", detail: null };
+      return { headline: "Return requested", detail: `Waiting for ${storeName} to approve it` };
+    case "returned": {
+      const at = lastEvent(s)?.at;
+      return { headline: "Returned", detail: at === undefined ? null : `Return approved ${formatDateTime(at)}` };
+    }
   }
 };
 
@@ -81,7 +83,8 @@ export const hasPendingDelivery = (orders: Order[], now: number): boolean =>
     ),
   );
 
-// What the buyer pays: cancelled shipments are left out.
+// What the buyer pays: cancelled shipments are left out. A returned one
+// stays (unlike the seller's countsAsSale): the order shows what was paid.
 export const orderTotals = (o: Order) => {
   const live = o.shipments.filter(({ status }) => status !== "cancelled");
   const lines = live.flatMap(({ lines }) => lines);

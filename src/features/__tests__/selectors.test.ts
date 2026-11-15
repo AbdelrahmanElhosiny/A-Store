@@ -161,6 +161,10 @@ describe("shop selectors", () => {
     const cancelled = orderAt(base, "c", 100, [{ itemId: "item-ps-headphones", quantity: 3 }]);
     cancelled.shipments.forEach((shipment) => { shipment.status = "cancelled"; });
     expect(selectUnitsSoldByItem(stateWith({ orders: [cancelled] }))).toEqual({});
+
+    const returned = orderAt(base, "r", 100, [{ itemId: "item-ps-headphones", quantity: 3 }]);
+    returned.shipments.forEach((shipment) => { shipment.status = "returned"; });
+    expect(selectUnitsSoldByItem(stateWith({ orders: [returned] }))).toEqual({});
   });
 
   it("selectCategoryCounts counts active items, sold out included", () => {
