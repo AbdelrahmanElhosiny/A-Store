@@ -533,6 +533,8 @@ export interface SeedCard {
   monthsAhead: number;
   holder?: string;
   nickname?: string;
+  // Stripe's always-declined test card (id pm-<name>-declines)
+  declines?: true;
 }
 
 export interface SeedBuyer {
@@ -604,6 +606,14 @@ export const SEED_BUYERS: SeedBuyer[] = [
         last4: "4444",
         monthsAhead: 9,
         holder: "Omar Khaled",
+      },
+      {
+        brand: "visa",
+        last4: "0002",
+        monthsAhead: 14,
+        holder: "Omar Khaled",
+        nickname: "Declines (test)",
+        declines: true,
       },
     ],
     codIsDefault: true,

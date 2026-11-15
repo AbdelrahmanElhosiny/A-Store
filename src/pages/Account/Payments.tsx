@@ -87,10 +87,11 @@ const Payments = () => {
   const makeDefault = (id: string) => dispatch(setDefaultPaymentMethod({ buyerId, id }));
 
   const chips = (method: PaymentMethod, expired = false) =>
-    (method.isDefault || expired) && (
+    (method.isDefault || expired || method.declines) && (
       <div className="chips">
         {method.isDefault && <span className="chip default">Default</span>}
         {expired && <span className="chip expired">Expired</span>}
+        {method.declines && <span className="chip declines">Always declined (test card)</span>}
       </div>
     );
   const rowClass = (method: PaymentMethod) =>
@@ -286,6 +287,11 @@ const Holder = styled.section`
   .expired {
     border: 1px solid ${color.red};
     color: ${color.red};
+  }
+
+  .declines {
+    border: 1px solid ${color.orange};
+    color: ${color.orange};
   }
 
   .buttons {

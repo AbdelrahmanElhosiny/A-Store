@@ -46,7 +46,7 @@ export const buildSeed = (now: number): SeedData => {
       const months =
         start.getFullYear() * 12 + start.getMonth() + card.monthsAhead;
       const method: PaymentMethod = {
-        id: `pm-${firstName}-${card.last4}`,
+        id: `pm-${firstName}-${card.declines ? "declines" : card.last4}`,
         kind: "card",
         brand: card.brand,
         last4: card.last4,
@@ -56,6 +56,7 @@ export const buildSeed = (now: number): SeedData => {
       };
       if (card.holder) method.holder = card.holder;
       if (card.nickname) method.nickname = card.nickname;
+      if (card.declines) method.declines = true;
       return method;
     });
     return {

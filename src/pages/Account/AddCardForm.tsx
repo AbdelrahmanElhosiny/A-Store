@@ -44,6 +44,7 @@ const FIELD_ORDER: (keyof CardFormValues)[] = ["number", "holder", "expiry", "cv
 const HOLDER_MAX = 40;
 const NOT_THE_NUMBER = "Don't put the card number here";
 const MAX_YEARS_AHEAD = 20;
+const [VISA, MASTERCARD, DECLINING] = TEST_CARDS;
 
 // "1239" shows as "12/39": the slash goes in by itself
 const formatExpiryInput = (text: string) => {
@@ -87,7 +88,8 @@ const validate = (values: CardFormValues): FormikErrors<CardFormValues> => {
 
 // Add a card: in the account area and at checkout. The full number and the
 // CVV live only in this form's state: Save stores the card through
-// toSavedCard (brand, last 4, expiry, holder, nickname) and clears the form.
+// toSavedCard (brand, last 4, expiry, holder, nickname, and the decline flag
+// for Stripe's decline test number) and clears the form.
 const AddCardForm: React.FC<Props> = ({ onDone, onCancel }) => {
   const dispatch = useAppDispatch();
   const buyer = useAppSelector(selectActiveBuyer);
@@ -139,19 +141,21 @@ const AddCardForm: React.FC<Props> = ({ onDone, onCancel }) => {
             />
             <div className="help">
               <p id={helpId}>
-                Demo store: use a test card such as {TEST_CARDS[0].number} (Visa) or{" "}
-                {TEST_CARDS[1].number} (Mastercard). Never a real card.
+                Demo store: use a test card such as {VISA.number} (Visa) or{" "}
+                {MASTERCARD.number} (Mastercard). Never a real card.{" "}
+                <span>{DECLINING.number} saves, but is always declined at checkout.</span>
               </p>
+              {/* by hand: two test cards are Visas */}
               <div className="fill">
-                {TEST_CARDS.map((card) => (
-                  <Button
-                    key={card.brand}
-                    size="small"
-                    onClick={() => setFieldValue("number", card.number)}
-                  >
-                    Use test {CARD_BRAND_LABEL[card.brand]}
-                  </Button>
-                ))}
+                <Button size="small" onClick={() => setFieldValue("number", VISA.number)}>
+                  Use test Visa
+                </Button>
+                <Button size="small" onClick={() => setFieldValue("number", MASTERCARD.number)}>
+                  Use test Mastercard
+                </Button>
+                <Button size="small" onClick={() => setFieldValue("number", DECLINING.number)}>
+                  Use declining test card
+                </Button>
               </div>
             </div>
             <TextFiled

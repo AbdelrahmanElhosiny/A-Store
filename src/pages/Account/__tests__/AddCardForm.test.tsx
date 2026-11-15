@@ -184,3 +184,29 @@ it("the demo help text describes the number field, next to its error", async () 
     expect.stringMatching(/^Enter the card number Demo store: use a test card/),
   );
 });
+
+it("the declining test card saves without its number", async () => {
+  const user = userEvent.setup();
+  const rendered = renderForm();
+  await user.click(screen.getByRole("button", { name: "Use declining test card" }));
+  expect(field("Card number")).toHaveValue("4000 0000 0000 0002");
+  await user.type(field("Name on card"), "Omar Khaled");
+  await user.type(field("Expiry (MM/YY)"), "12/39");
+  await user.type(field("Security code"), "123");
+  await user.click(save());
+  await waitFor(() => expect(rendered.onDone).toHaveBeenCalledTimes(1));
+  const added = nour(rendered).paymentMethods.find(({ id }) => id === rendered.onDone.mock.calls[0][0])!;
+  expect(added).toMatchObject({ last4: "0002", declines: true });
+  expect(Object.keys(added).sort()).toEqual(
+    ["brand", "declines", "expMonth", "expYear", "holder", "id", "isDefault", "kind", "last4"],
+  );
+  const json = JSON.stringify(rendered.store.getState());
+  expect(json).not.toContain("4000000000000002");
+  expect(json).not.toContain("4000 0000 0000 0002");
+});
+
+it("help text", () => {
+  renderForm();
+  expect(screen.getByText("4000 0000 0000 0002 saves, but is always declined at checkout.")).toBeInTheDocument();
+  expect(screen.getAllByRole("button", { name: "Use test Visa" })).toHaveLength(1);
+});

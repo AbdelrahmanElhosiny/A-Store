@@ -312,4 +312,24 @@ describe("buildSeed", () => {
       shipments.forEach(({ deliveryFee }) => expect(deliveryFee).toBe(0)),
     );
   });
+
+  it("Omar has the declining test card, and only it declines", () => {
+    const now = Date.UTC(2026, 10, 14);
+    const dated = buildSeed(now).accounts.filter(
+      (account): account is BuyerAccount => account.role === "buyer",
+    );
+    const omar = dated.find(({ id }) => id === "acc-omar")!;
+    expect(omar.paymentMethods.map(({ id }) => id)).toEqual(["pm-omar-4444", "pm-omar-declines", "cod"]);
+    const today = new Date(now);
+    const months = today.getFullYear() * 12 + today.getMonth() + 14;
+    expect(omar.paymentMethods[1]).toEqual({
+      id: "pm-omar-declines", kind: "card", brand: "visa", last4: "0002",
+      expMonth: (months % 12) + 1, expYear: Math.floor(months / 12),
+      holder: "Omar Khaled", nickname: "Declines (test)", isDefault: false, declines: true,
+    });
+    expect(omar.paymentMethods.find(({ isDefault }) => isDefault)?.id).toBe("cod");
+    dated.flatMap(({ paymentMethods }) => paymentMethods)
+      .filter(({ id }) => id !== "pm-omar-declines")
+      .forEach((method) => expect("declines" in method).toBe(false));
+  });
 });

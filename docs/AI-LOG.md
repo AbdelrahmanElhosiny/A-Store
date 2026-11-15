@@ -913,3 +913,31 @@ Browser checks not run, at 360 px:
 4. As Laila, set the fee to 0: Hearth Lane's product page reads "Free delivery".
 
 **Changed by hand:** —
+
+## 29. Declined test card: Stripe's 4000 0000 0000 0002 fails at checkout (Claude Code)
+
+**Prompt:** Implement Phase F part 1, Task 4 (spec task 19): a test card that saves like any other but is always declined at Place order, with the error on the payment step.
+
+**Changes**
+- `cardUtils.ts`: `DECLINE_TEST_NUMBER` and `isDeclineTestNumber`. `toSavedCard` adds `declines: true` only when the typed number is Stripe's decline number; on every other card the key is absent. `TEST_CARDS` gains the declining Visa.
+- `PaymentMethod.declines?: true` (types). `accountsSlice` copies it only when it is exactly `true`, in prepare and again in the reducer. The full number and CVV are still never stored: the flag holds no digits. No `VERSION` bump, and older saves load as "not declining".
+- New `checkoutActions.ts`: `submitOrder` checks the active buyer's method first. A missing or expired method gives "unusable-payment" and a declining card gives "declined", and neither dispatches anything, so there is no order, no stock or cart change and no used-up order number. Otherwise it calls Phase A's `placeOrder` unchanged ("nothing-to-order" when that returns null). Cash on delivery still pays for an older account whose list lacks it, as `pickPayment` already offers it.
+- Checkout: Place order goes through `submitOrder`. A decline releases the double-click guard, opens the payment list and shows a focused "Card declined" alert (tokens, radius 0) at the top of "2. Pay with" while the declined card is picked. A repeat decline moves focus to it again. An unusable method shows a toast.
+- Add-card form: a third button, "Use declining test card" (the three buttons are now written out by hand), and the help line "4000 0000 0000 0002 saves, but is always declined at checkout."
+- Payments: an "Always declined (test card)" chip in orange.
+- Seed: Omar gains `pm-omar-declines` ("Declines (test)", Visa 0002, expires 14 months from now). His default stays cash on delivery.
+- Tests: new `checkoutActions.test`. Added to `cardUtils`, `payments`, `buildSeed`, Checkout, AddCardForm and Payments. `cardUtils` "the tables" test now expects three test cards.
+
+**Check:**
+- The new tests failed first: 8 pure, reducer and seed tests, plus `checkoutActions.test`, which failed because its module was missing. Then 5 page tests failed (decline flow, declining-card save, help text, Payments chip, and the existing test-Visa button tests, which found two "Use test Visa" buttons).
+- No RED step: the `declines: false` half of the payments test (already passed before the change). Two added tests had no RED either: `checkoutActions` › "cash on delivery works for an older account that lacks it" and "nothing in the cart can be ordered".
+- Checkout › "a second decline moves focus to the alert again" was written after the code. I checked it by keying the focus effect on the declined id instead of the counter: the test then failed, and passed again once restored.
+- `npm test` passes (714 tests, 80 files), with no raised timeouts. The only stderr is the known Emotion "already loaded" warning.
+- `npm run lint` passes with max-warnings 0, and `npm run build` passes.
+
+Browser checks not run, at 360 px, as Omar:
+1. Check out with "Declines (test)": the error shows on the payment step and the cart badge is unchanged.
+2. Switch to Mastercard and place the order: it gets the next number.
+3. Add 4000 0000 0000 0002 as a new card: Local Storage holds no `4000000000000002`.
+
+**Changed by hand:** —

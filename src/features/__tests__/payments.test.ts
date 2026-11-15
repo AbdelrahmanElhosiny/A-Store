@@ -75,6 +75,23 @@ describe("payment methods", () => {
     expect(JSON.stringify(store.getState())).not.toContain('"cvv"');
   });
 
+  it("addPaymentMethod keeps the decline flag and nothing else", () => {
+    const store = makeStore();
+    const declining = { ...card, declines: true, number: "4000000000000002", cvv: "123" } as unknown as NewCard;
+    store.dispatch(addPaymentMethod(NOUR, declining));
+    const added = byLast4(store, "1111");
+    expect(Object.keys(added).sort()).toEqual(
+      ["brand", "declines", "expMonth", "expYear", "holder", "id", "isDefault", "kind", "last4"],
+    );
+    expect(added.declines).toBe(true);
+    expect(JSON.stringify(store.getState())).not.toContain("4000000000000002");
+    expect(JSON.stringify(store.getState())).not.toContain('"cvv"');
+
+    const other = makeStore();
+    other.dispatch(addPaymentMethod(NOUR, { ...card, declines: false } as unknown as NewCard));
+    expect("declines" in byLast4(other, "1111")).toBe(false);
+  });
+
   it("refuses a card number typed into the name or nickname", () => {
     const store = makeStore();
     const before = nour(store).paymentMethods;

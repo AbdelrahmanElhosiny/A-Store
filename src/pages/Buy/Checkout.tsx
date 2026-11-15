@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useId, useRef, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import styled from "@emotion/styled";
-import { Button, FormControlLabel, Radio, RadioGroup } from "@mui/material";
+import { Alert, AlertTitle, Button, FormControlLabel, Radio, RadioGroup } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import AppDialog from "../../components/AppDialog";
 import DialogLoading from "../../components/DialogLoading";
@@ -20,8 +20,13 @@ import {
   pickAddress,
   pickPayment,
 } from "../../features/checkout";
+import {
+  CheckoutResult,
+  DECLINED_TITLE,
+  declinedText,
+  submitOrder,
+} from "../../features/checkoutActions";
 import { freeDeliveryHint } from "../../features/delivery";
-import { placeOrder } from "../../features/orderActions";
 import { selectActiveBuyer, selectStoresById } from "../../features/selectors";
 import { Address, BuyerAccount, PaymentMethod } from "../../features/types";
 import { variantLabel } from "../../features/variants";
@@ -59,7 +64,8 @@ interface StepsProps {
   buyer: BuyerAccount;
   rows: CartRow[];
   isPlacing: boolean;
-  onPlace: (shipTo: Address, method: PaymentMethod) => void;
+  // null: ignored, a placing is already under way
+  onPlace: (shipTo: Address, method: PaymentMethod) => CheckoutResult | null;
 }
 
 // The three steps for a signed-in buyer. The pick is only a wish: each
@@ -75,12 +81,20 @@ const CheckoutSteps: React.FC<StepsProps> = ({ buyer, rows, isPlacing, onPlace }
   const [isChoosing, setIsChoosing] = useState({ address: false, payment: false });
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [isOpen, setIsOpen] = useState(false);
+  // the card the bank last declined, and a count of declines so a repeat
+  // one moves focus to the alert again
+  const [declinedId, setDeclinedId] = useState<string | null>(null);
+  const [declineCount, setDeclineCount] = useState(0);
+  const declinedRef = useRef<HTMLDivElement>(null);
   const ids = { ship: useId(), pay: useId(), review: useId(), skipped: useId() };
   useEffect(() => {
     whenIdle()
       .then(() => Promise.all([loadAddressForm(), loadCardForm(), loadOrderPage()]))
       .catch(() => undefined);
   }, []);
+  useEffect(() => {
+    if (declineCount > 0) declinedRef.current?.focus();
+  }, [declineCount]);
 
   const now = Date.now();
   const address = pickAddress(buyer.addresses, addressId);
@@ -94,6 +108,13 @@ const CheckoutSteps: React.FC<StepsProps> = ({ buyer, rows, isPlacing, onPlace }
     setIsOpen(true);
   };
   const close = () => setIsOpen(false);
+  const handlePlace = (shipTo: Address) => {
+    const result = onPlace(shipTo, method);
+    if (!result || result.ok || result.reason !== "declined") return;
+    setDeclinedId(method.id);
+    setIsChoosing((was) => ({ ...was, payment: true }));
+    setDeclineCount((count) => count + 1);
+  };
   const toggle = (key: "address" | "payment") =>
     setIsChoosing((was) => ({ ...was, [key]: !was[key] }));
 
@@ -212,6 +233,18 @@ const CheckoutSteps: React.FC<StepsProps> = ({ buyer, rows, isPlacing, onPlace }
             {isChoosing.payment ? "Done" : "Change"}
           </Button>
         </div>
+        {method.id === declinedId && (
+          <Alert
+            ref={declinedRef}
+            className="declined"
+            severity="error"
+            variant="outlined"
+            tabIndex={-1}
+          >
+            <AlertTitle>{DECLINED_TITLE}</AlertTitle>
+            {declinedText(paymentLabel(method))}
+          </Alert>
+        )}
         <div className="current" role="status">
           <strong>{paymentLabel(method)}</strong>
           {method.kind === "cod" ? (
@@ -337,7 +370,7 @@ const CheckoutSteps: React.FC<StepsProps> = ({ buyer, rows, isPlacing, onPlace }
           size="large"
           className="place"
           disabled={!address || totals.units === 0 || isPlacing}
-          onClick={() => address && onPlace(address, method)}
+          onClick={() => address && handlePlace(address)}
         >
           Place order
         </Button>
@@ -399,27 +432,33 @@ const Checkout = () => {
   const placing = useRef(false);
   const [isPlacing, setIsPlacing] = useState(false);
 
-  const handlePlace = (shipTo: Address, method: PaymentMethod) => {
-    if (placing.current) return;
+  // The payment is checked first (submitOrder): a declined card leaves the
+  // cart, the stock and the next order number as they were, and the steps
+  // show the error on "2. Pay with". Any failure releases the guard.
+  const handlePlace = (shipTo: Address, method: PaymentMethod): CheckoutResult | null => {
+    if (placing.current) return null;
     placing.current = true;
     setIsPlacing(true);
-    const order = dispatch(
-      placeOrder({
-        shipTo: { ...shipTo },
-        payment: { kind: method.kind, label: paymentLabel(method) },
-      }),
-    );
-    if (!order) {
+    const result = dispatch(submitOrder({ shipTo, paymentMethodId: method.id }));
+    if (!result.ok) {
       placing.current = false;
       setIsPlacing(false);
-      showNotification({ message: "Nothing in your cart could be ordered.", type: "error" });
-      return;
+      if (result.reason === "unusable-payment")
+        showNotification({
+          message: "That payment method can't be used. Pick another one.",
+          type: "error",
+        });
+      if (result.reason === "nothing-to-order")
+        showNotification({ message: "Nothing in your cart could be ordered.", type: "error" });
+      return result;
     }
+    const { order } = result;
     // replace: Back from the order goes to the cart, not to this page
     navigate(ROUTES.accountOrder(order.id), {
       replace: true,
       state: { placedNumber: order.number },
     });
+    return result;
   };
 
   // The order empties the cart just before the page changes: no redirect then.
@@ -480,6 +519,24 @@ const Holder = styled.div`
     align-items: center;
     justify-content: space-between;
     gap: var(--space-s);
+  }
+
+  /* the bank's no, in the theme's colours rather than MUI's tints */
+  .declined {
+    align-self: stretch;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: ${color.fg};
+    background-color: ${color.bg};
+    border: 1px solid ${color.red};
+
+    .MuiAlert-icon {
+      color: ${color.red};
+    }
+    .MuiAlertTitle-root {
+      ${font.Bold}
+      color: ${color.red};
+    }
   }
 
   .current {

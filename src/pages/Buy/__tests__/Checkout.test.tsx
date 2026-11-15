@@ -9,7 +9,7 @@ import { buildSeed } from "../../../seed/buildSeed";
 import { LocationProbe } from "../../../test/LocationProbe";
 import { renderWithStore } from "../../../test/renderWithStore";
 import { fill } from "../../../test/fill";
-import { selectShipmentsForStore } from "../../../features/selectors";
+import { selectCartCount, selectShipmentsForStore } from "../../../features/selectors";
 import { storeFigures } from "../../../features/storeStats";
 import { Address, BuyerAccount, CartLine, Item, PaymentMethod } from "../../../features/types";
 
@@ -372,6 +372,54 @@ describe("empty cart redirects", () => {
     renderCheckout({ cart: [{ itemId: CHRONOGRAPH, quantity: 1 }] });
     await waitFor(() => expect(location()).toBe(ROUTES.cart));
   });
+});
+
+// Review focus 4: the double-click guard is released and the order number
+// isn't used up, so the next method places A-10014.
+it("declined, then cash on delivery places A-10014", async () => {
+  const user = setupUser();
+  const rendered = renderCheckout({ buyerId: "acc-omar", cart: [{ itemId: WATCH, quantity: 1 }] });
+  await openCheckout();
+  await act(() => vi.dynamicImportSettled());
+  await user.click(step("2. Pay with").getByRole("button", { name: "Change" }));
+  await user.click(step("2. Pay with").getByRole("radio", { name: /Visa ending 0002/ }));
+  await user.click(main().getByRole("button", { name: "Place order" }));
+
+  const alert = await step("2. Pay with").findByRole("alert");
+  expect(alert).toHaveTextContent("Card declined");
+  expect(alert).toHaveTextContent(
+    "The bank declined Visa ending 0002. Pick another payment method, then place the order again.",
+  );
+  await waitFor(() => expect(document.activeElement).toBe(alert));
+  expect(location()).toBe(ROUTES.checkout);
+  expect(rendered.store.getState().orders).toHaveLength(13);
+  expect(selectCartCount(rendered.store.getState())).toBe(1);
+
+  await user.click(step("2. Pay with").getByRole("radio", { name: /Cash on delivery/ }));
+  expect(step("2. Pay with").queryByRole("alert")).toBeNull();
+
+  await user.click(main().getByRole("button", { name: "Place order" }));
+  const orders = rendered.store.getState().orders;
+  const newest = orders[orders.length - 1];
+  expect(newest.number).toBe("A-10014");
+  await waitFor(() => expect(location()).toBe(ROUTES.accountOrder(newest.id)));
+  expect(await main().findByText("Order A-10014 placed")).toBeInTheDocument();
+});
+
+it("a second decline moves focus to the alert again", async () => {
+  const user = setupUser();
+  const rendered = renderCheckout({ buyerId: "acc-omar", cart: [{ itemId: WATCH, quantity: 1 }] });
+  await openCheckout();
+  await user.click(step("2. Pay with").getByRole("button", { name: "Change" }));
+  await user.click(step("2. Pay with").getByRole("radio", { name: /Visa ending 0002/ }));
+  const place = main().getByRole("button", { name: "Place order" });
+  await user.click(place);
+  const alert = await step("2. Pay with").findByRole("alert");
+  await waitFor(() => expect(alert).toHaveFocus());
+  await user.click(place);
+  await waitFor(() => expect(step("2. Pay with").getByRole("alert")).toHaveFocus());
+  expect(place).toBeEnabled();
+  expect(rendered.store.getState().orders).toHaveLength(13);
 });
 
 describe("delivery fee per shipment", () => {

@@ -34,6 +34,9 @@ export interface PaymentMethod {
   holder?: string;
   nickname?: string;
   isDefault: boolean;
+  // Stripe's always-declined test card (saved from 4000 0000 0000 0002).
+  // Absent on every other card; it holds no digits of the number.
+  declines?: true;
 }
 
 // one cart line; a variant of an item is a line of its own

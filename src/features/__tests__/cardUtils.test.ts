@@ -7,6 +7,7 @@ import {
   detectBrand,
   formatCardNumber,
   formatExpiry,
+  isDeclineTestNumber,
   isExpired,
   luhnValid,
   parseExpiry,
@@ -58,11 +59,20 @@ describe("cardUtils", () => {
     expect(toSavedCard({ number: "5555 5555 5555 4444", holder: " Nour Adel ", expiry: "07/29", cvv: "321", nickname: " Work ", makeDefault: true }))
       .toEqual({ brand: "mastercard", last4: "4444", expMonth: 7, expYear: 2029, holder: "Nour Adel", nickname: "Work" }));
 
+  it.each([["4000 0000 0000 0002", true], ["4000000000000002", true], ["4242424242424242", false], ["", false]])(
+    "isDeclineTestNumber(%s) is %s", (n, ok) => expect(isDeclineTestNumber(n)).toBe(ok));
+
+  it("toSavedCard flags the declining test card", () => {
+    const saved = toSavedCard({ number: "4000 0000 0000 0002", holder: "Omar Khaled", expiry: "12/39", cvv: "123", nickname: "", makeDefault: false });
+    expect(Object.keys(saved).sort()).toEqual(["brand", "declines", "expMonth", "expYear", "holder", "last4"]);
+    expect(saved).toMatchObject({ declines: true, last4: "0002" });
+  });
+
   it("the tables cover every brand, and the test cards pass", () => {
     expect(CARD_BRAND_LABEL).toEqual({ visa: "Visa", mastercard: "Mastercard", amex: "American Express" });
     expect(CARD_LENGTHS).toEqual({ visa: [13, 16, 19], mastercard: [16], amex: [15] });
     expect(CVV_LENGTH).toEqual({ visa: 3, mastercard: 3, amex: 4 });
-    expect(TEST_CARDS.map(({ number }) => number)).toEqual(["4242 4242 4242 4242", "5555 5555 5555 4444"]);
+    expect(TEST_CARDS.map(({ number }) => number)).toEqual(["4242 4242 4242 4242", "5555 5555 5555 4444", "4000 0000 0000 0002"]);
     TEST_CARDS.forEach(({ brand, number }) => {
       expect(detectBrand(number)).toBe(brand);
       expect(luhnValid(number)).toBe(true);

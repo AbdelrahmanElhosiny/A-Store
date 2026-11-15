@@ -50,6 +50,8 @@ const toMethod = (card: NewCard, id: string): PaymentMethod => {
   };
   const nickname = card.nickname?.trim().slice(0, NICKNAME_MAX);
   if (nickname) method.nickname = nickname;
+  // exactly true, or no key at all
+  if (card.declines === true) method.declines = true;
   return method;
 };
 

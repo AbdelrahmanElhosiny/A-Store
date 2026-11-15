@@ -146,3 +146,15 @@ it("adds a card from the dialog", async () => {
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.getAllByText(/^Visa ending 4242, expires/)).toHaveLength(2);
 });
+
+it("marks Omar's declining test card", () => {
+  const seed = buildSeed(Date.now());
+  renderWithStore(<Payments />, {
+    route: ROUTES.accountPayments,
+    preloadedState: { ...seed, session: { ...seed.session, buyerId: "acc-omar" } },
+  });
+  const declining = row("Declines (test)");
+  expect(declining.getByText(/^Visa ending 0002, expires/)).toBeInTheDocument();
+  expect(declining.getByText("Always declined (test card)")).toBeInTheDocument();
+  expect(row(/^Mastercard ending 4444/).queryByText("Always declined (test card)")).toBeNull();
+});

@@ -2,7 +2,8 @@ import { CardBrand, PaymentMethod } from "./types";
 
 // Cards, without anything to steal: these helpers read what the form holds,
 // but a saved card keeps only its brand, last 4 digits, expiry, holder and
-// nickname (toSavedCard). The full number and the CVV stay in the form.
+// nickname (toSavedCard), plus `declines` for Stripe's decline test card.
+// The full number and the CVV stay in the form.
 
 export const CARD_BRAND_LABEL: Record<CardBrand, string> = {
   visa: "Visa",
@@ -24,11 +25,16 @@ export const CVV_LENGTH: Record<CardBrand, number> = {
 };
 
 // the payment networks' published test numbers: they pass every check here
-// and charge nobody
-export const TEST_CARDS: { brand: CardBrand; number: string }[] = [
+// and charge nobody. Stripe's 4000 0000 0000 0002 saves too, but is always
+// declined at checkout.
+export const TEST_CARDS: { brand: CardBrand; number: string; declines?: true }[] = [
   { brand: "visa", number: "4242 4242 4242 4242" },
   { brand: "mastercard", number: "5555 5555 5555 4444" },
+  { brand: "visa", number: "4000 0000 0000 0002", declines: true },
 ];
+
+// Stripe's public always-decline test number
+export const DECLINE_TEST_NUMBER = "4000000000000002";
 
 const MAX_DIGITS = 19;
 
@@ -42,6 +48,9 @@ const CARD_NUMBER_RUN = /\d(?:[ -]?\d){12,}/;
 export const hasCardNumber = (text: string): boolean => CARD_NUMBER_RUN.test(text);
 
 const digitsOf = (number: string) => number.replace(/\D/g, "");
+
+export const isDeclineTestNumber = (number: string): boolean =>
+  digitsOf(number) === DECLINE_TEST_NUMBER;
 
 // by the leading digits: Visa 4; Mastercard 51–55 and 2221–2720; Amex 34, 37
 export const detectBrand = (number: string): CardBrand | null => {
@@ -120,6 +129,8 @@ export interface NewCard {
   expYear: number;
   holder: string;
   nickname?: string;
+  // only for the decline test number; absent on every other card
+  declines?: true;
 }
 
 // Field by field, never a spread, so nothing else in the form can slip in.
@@ -138,5 +149,7 @@ export const toSavedCard = (values: CardFormValues): NewCard => {
   };
   const nickname = values.nickname.trim().slice(0, NICKNAME_MAX);
   if (nickname) card.nickname = nickname;
+  // a flag, never the number: it can't be turned back into digits
+  if (isDeclineTestNumber(digits)) card.declines = true;
   return card;
 };
