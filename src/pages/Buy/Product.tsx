@@ -19,6 +19,7 @@ import { defaultVariant, findVariant } from "../../features/variants";
 import BuyCard from "../../components/BuyCard";
 import CartControl from "../../components/CartControl";
 import PriceTag from "../../components/PriceTag";
+import SaveButton from "../../components/SaveButton";
 import VariantPicker from "../../components/VariantPicker";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
 import stockInfo from "../../utils/stockInfo";
@@ -119,6 +120,7 @@ const ProductView: React.FC<{ item: Item }> = ({ item }) => {
           <div className="cart">
             {/* keyed: another variant starts its button afresh */}
             <CartControl key={selected?.id} item={item} variantId={selected?.id} />
+            <SaveButton item={item} labelled />
           </div>
         </div>
       </section>
@@ -261,6 +263,8 @@ const Holder = styled.div`
 
   .cart {
     display: flex;
+    align-items: stretch;
+    gap: var(--space-s);
     align-self: stretch;
     max-width: 360px;
     margin-top: var(--space-s);

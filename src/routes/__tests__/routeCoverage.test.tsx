@@ -20,15 +20,6 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe("route coverage", () => {
   it.each([
-    [ROUTES.accountSaved, "Saved items", "Phase F"],
-  ])("renders the placeholder at %s", async (route, title, phase) => {
-    const seed = buildSeed(Date.now());
-    renderWithStore(app, { route, preloadedState: { ...seed, session: { ...seed.session, buyerId: "acc-ahmed", sellerId: "acc-mona" } } });
-    expect(await screen.findByRole("heading", { name: title, level: 2 })).toBeInTheDocument();
-    expect(screen.getByText(`Arrives in ${phase}.`)).toBeInTheDocument();
-  });
-
-  it.each([
     [ROUTES.sellerOrders, "Orders"],
     [ROUTES.sellerOrder(orderIdOf("A-10013")), "Order A-10013"],
     [ROUTES.sellerOrder("order-1"), "Page not found"],
@@ -51,6 +42,7 @@ describe("route coverage", () => {
     [ROUTES.accountAddresses, "Your addresses", "Your addresses"],
     [ROUTES.accountPayments, "Payment methods", "Payment methods"],
     [ROUTES.accountProfile, "Your profile", "Profile"],
+    [ROUTES.accountSaved, "Saved", "Saved"],
   ])("renders the account page at %s inside the account nav", async (route, title, current) => {
     const seed = buildSeed(Date.now());
     renderWithStore(app, { route, preloadedState: { ...seed, session: { ...seed.session, buyerId: "acc-ahmed" } } });
@@ -60,7 +52,7 @@ describe("route coverage", () => {
     expect(screen.queryByText(/^Arrives in Phase/)).toBeNull();
     const nav = within(screen.getByRole("navigation", { name: "Your account" }));
     expect(nav.getAllByRole("link").map((link) => link.textContent)).toEqual(
-      ["Overview", "Orders", "Your addresses", "Payment methods", "Profile"],
+      ["Overview", "Orders", "Saved", "Your addresses", "Payment methods", "Profile"],
     );
     expect(nav.getByRole("link", { name: current })).toHaveAttribute("aria-current", "page");
     expect(nav.getAllByRole("link").filter((link) => link.hasAttribute("aria-current"))).toHaveLength(1);

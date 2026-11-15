@@ -5,7 +5,7 @@ import styled from "@emotion/styled";
 import { useAppSelector } from "../../app/hooks";
 import { CATEGORIES } from "../../constant/categories";
 import { ROUTES } from "../../constant/routes";
-import { selectActiveStore } from "../../features/selectors";
+import { selectActiveStore, selectSavedCount } from "../../features/selectors";
 import useAuth from "../../hooks/useAuth";
 import useSide from "../../hooks/useSide";
 import font from "../../styles/font";
@@ -28,10 +28,12 @@ const MenuDrawer: React.FC<Props> = ({ open, onClose, onLogIn, onResetDemo, onEx
   const { side, role, signUpPath, pathname } = useSide();
   const { activeAccount, activeName, isSignedIn, logOut } = useAuth();
   const store = useAppSelector(selectActiveStore);
+  const savedCount = useAppSelector(selectSavedCount);
   const navigate = () => onClose("navigation");
   const buyer = role === "buyer";
   const accountLinks = buyer ? [
     { name: "Orders", path: ROUTES.accountOrders },
+    { name: savedCount > 0 ? `Saved (${savedCount})` : "Saved", path: ROUTES.accountSaved },
     { name: "Addresses", path: ROUTES.accountAddresses },
     { name: "Payment methods", path: ROUTES.accountPayments },
   ] : [];

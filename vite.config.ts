@@ -33,6 +33,7 @@ const ROUTE_SOURCES: Record<string, string[]> = {
   [ROUTES.accountAddresses]: [...ACCOUNT_SOURCES, "pages/Account/Addresses.tsx"],
   [ROUTES.accountPayments]: [...ACCOUNT_SOURCES, "pages/Account/Payments.tsx"],
   [ROUTES.accountProfile]: [...ACCOUNT_SOURCES, "pages/Account/Profile.tsx"],
+  [ROUTES.accountSaved]: [...ACCOUNT_SOURCES, "pages/Account/Saved.tsx"],
   [ROUTES.signUp]: ["layout/BuyerLayout.tsx", "pages/SignUp.tsx"],
   [ROUTES.seller]: ["layout/SellerLayout.tsx", "pages/Seller/Dashboard/DashboardPage.tsx"],
   [ROUTES.sellerProducts]: ["layout/SellerLayout.tsx", "pages/Seller/Products/ProductsPage.tsx"],

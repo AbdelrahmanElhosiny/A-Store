@@ -2,10 +2,11 @@ import { Suspense } from "react";
 import { Link } from "react-router-dom";
 import { Badge, IconButton } from "@mui/material";
 import MenuIcon from "@mui/icons-material/Menu";
+import FavoriteBorder from "@mui/icons-material/FavoriteBorder";
 import ShoppingCartOutlined from "@mui/icons-material/ShoppingCartOutlined";
 import SVG from "../../assets/svg";
 import { useAppSelector } from "../../app/hooks";
-import { selectCartCount } from "../../features/selectors";
+import { selectCartCount, selectSavedCount } from "../../features/selectors";
 import { ROUTES } from "../../constant/routes";
 import useSide from "../../hooks/useSide";
 import useIsPhone from "../../hooks/useIsPhone";
@@ -20,6 +21,7 @@ import useHeaderMenu, { HeaderMenuDrawer, HeaderResetDialog } from "./useHeaderM
 const BuyerHeader: React.FC = () => {
   const { homePath } = useSide();
   const count = useAppSelector(selectCartCount);
+  const savedCount = useAppSelector(selectSavedCount);
   const isPhone = useIsPhone();
   const menu = useHeaderMenu(isPhone);
   const { isLoginOpen, hasOpened, openLogin, closeLogin, onLoginExited } = useHeaderLogin();
@@ -31,6 +33,11 @@ const BuyerHeader: React.FC = () => {
       {isPhone ? <span className="spacer" /> : <HeaderSearch mode="buyer" />}
       <ModeSwitch compact={isPhone} />
       <AccountMenu compact={isPhone} onLogIn={openLogin} getLogoutTarget={isPhone ? () => menu.menuButtonRef.current : undefined} />
+      {!isPhone && <Link className="cart saved" to={ROUTES.accountSaved}
+        aria-label={`Saved, ${savedCount} ${savedCount === 1 ? "item" : "items"}`}>
+        <Badge badgeContent={savedCount} color="primary"><FavoriteBorder /></Badge>
+        <span className="cart-label">Saved</span>
+      </Link>}
       {isPhone ? <IconButton className="cart" component={Link} to={ROUTES.cart} aria-label={`Cart, ${count} items`}>
         <Badge badgeContent={count} color="primary"><ShoppingCartOutlined /></Badge>
       </IconButton> : <Link className="cart" to={ROUTES.cart} aria-label={`Cart, ${count} items`}>

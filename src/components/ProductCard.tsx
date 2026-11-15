@@ -18,6 +18,8 @@ interface Props {
   isPriority?: boolean;
   // the product page: the name links there, and so does the picture
   href?: string;
+  // sits top-right over the picture, outside its link (the heart)
+  overlay?: React.ReactNode;
 }
 
 // -----------------
@@ -30,6 +32,7 @@ const ProductCard: React.FC<Props> = ({
   children,
   isPriority = false,
   href,
+  overlay,
 }) => {
   const { name, description, stockNum, image } = item;
   const [isLoaded, setIsLoaded] = useState(false);
@@ -86,6 +89,7 @@ const ProductCard: React.FC<Props> = ({
           picture
         )}
         <span className={`stock ${stock.level}`}>{stock.label}</span>
+        {overlay && <div className="overlay">{overlay}</div>}
       </div>
 
       <div className="body">
@@ -197,6 +201,19 @@ const Holder = styled.article`
       border-color: ${color.red};
       color: ${color.bg};
     }
+  }
+
+  /* -------- overlay (the heart) -------- */
+  .overlay {
+    position: absolute;
+    top: var(--space-s);
+    right: var(--space-s);
+    z-index: 1;
+    display: flex;
+    min-width: 44px;
+    min-height: 44px;
+    background-color: color-mix(in srgb, ${color.bg} 85%, transparent);
+    border-radius: 0;
   }
 
   /* -------- text -------- */

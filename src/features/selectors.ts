@@ -236,3 +236,26 @@ export const selectDefaultPaymentMethod = createSelector(
   (buyer): PaymentMethod | null =>
     buyer?.paymentMethods.find(({ isDefault }) => isDefault) ?? null,
 );
+
+// -----------------
+// Wishlist
+// -----------------
+const NO_IDS: string[] = [];
+
+// the active buyer's raw list, newest first; a guest has none
+export const selectWishlistIds = (state: RootState): string[] =>
+  selectActiveBuyer(state)?.wishlist ?? NO_IDS;
+
+export const selectIsSaved = (state: RootState, itemId: string): boolean =>
+  selectWishlistIds(state).includes(itemId);
+
+// Saved, in list order. Archived and draft items keep their id in the list
+// (they may come back) but don't show; unknown ids are dropped.
+export const selectSavedItems = createSelector(
+  [selectWishlistIds, selectItemsById],
+  (ids, byId): Item[] =>
+    ids.flatMap((id) => (byId[id]?.status === "active" ? [byId[id]] : [])),
+);
+
+export const selectSavedCount = (state: RootState): number =>
+  selectSavedItems(state).length;

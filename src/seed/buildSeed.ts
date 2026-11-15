@@ -78,7 +78,7 @@ export const buildSeed = (now: number): SeedData => {
         { id: "cod", kind: "cod", isDefault: buyer.codIsDefault },
       ],
       cart: [],
-      wishlist: [],
+      wishlist: [...(buyer.wishlist ?? [])],
       recentlyViewed: [],
     };
   });

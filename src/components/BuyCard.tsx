@@ -2,6 +2,7 @@ import { Item } from "../features/types";
 import { ROUTES } from "../constant/routes";
 import ProductCard from "./ProductCard";
 import CartControl from "./CartControl";
+import SaveButton from "./SaveButton";
 
 interface Props {
   item: Item;
@@ -9,9 +10,14 @@ interface Props {
 }
 
 // A product card for buyers: it links to the product page and has the cart
-// button
+// button and the heart
 const BuyCard: React.FC<Props> = ({ item, isPriority = false }) => (
-  <ProductCard item={item} href={ROUTES.product(item.id)} isPriority={isPriority}>
+  <ProductCard
+    item={item}
+    href={ROUTES.product(item.id)}
+    isPriority={isPriority}
+    overlay={<SaveButton item={item} />}
+  >
     <CartControl item={item} />
   </ProductCard>
 );

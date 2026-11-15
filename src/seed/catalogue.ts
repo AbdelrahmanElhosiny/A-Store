@@ -552,6 +552,7 @@ export interface SeedBuyer {
   cards: SeedCard[]; // the first card is the default, if any
   // cash on delivery is the default when there are no cards to prefer
   codIsDefault: boolean;
+  wishlist?: string[]; // item ids, newest first
 }
 
 export const SEED_BUYERS: SeedBuyer[] = [
@@ -579,6 +580,7 @@ export const SEED_BUYERS: SeedBuyer[] = [
       { brand: "visa", last4: "4242", monthsAhead: 25, holder: "Ahmed Hassan" },
     ],
     codIsDefault: false,
+    wishlist: ["item-tt-diver-watch-steel", "item-hl-linen-throw-blanket"],
   },
   {
     id: "acc-omar",

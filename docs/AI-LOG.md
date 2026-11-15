@@ -941,3 +941,29 @@ Browser checks not run, at 360 px, as Omar:
 3. Add 4000 0000 0000 0002 as a new card: Local Storage holds no `4000000000000002`.
 
 **Changed by hand:** —
+
+## 30. Wishlist: hearts on cards and the product page, Saved page, header count (Claude Code)
+
+**Prompt:** Implement Phase F part 1, Task 5 (spec task 20): a heart on every buyer card and on the product page, a Saved page in the account, and a Saved count in the header.
+
+**Changes**
+- `accountsSlice`: `toggleWishlist` (present leaves, absent joins at the front, not a buyer is a no-op). New `wishlistActions.toggleSaved` returns "added", "removed" or "login" (no buyer: nothing dispatched).
+- Selectors: `selectWishlistIds` (raw list, one shared empty array for a guest), `selectIsSaved`, `selectSavedItems` (list order, active items only, unknown ids dropped) and `selectSavedCount`. Phase E keeps wishlist ids on archive and draft, so the page and the header count both use `selectSavedItems`: an archived item disappears and comes back when active again.
+- `SaveButton`: `aria-pressed` heart with `aria-label="Save <name>"`, red when saved, 44 px target, radius 0; `labelled` adds "Save" / "Saved". A guest click opens a lazy `LoginDialog`; if a buyer signs in from it the item is saved, closing it saves nothing. Toasts "Added to Saved" and "Removed from Saved".
+- `ProductCard` gains `overlay` (top-right of the picture, outside its link, `color.bg` at 85%); `BuyCard` passes the heart; the product page has a labelled button next to `CartControl`.
+- New Saved page (account route `saved`, replacing the `ComingSoon` placeholder, which no route uses now) with the empty state "Nothing saved yet". `AccountLayout` lists "Saved" after "Orders". `START_CODE` and `ROUTE_SOURCES` gain `/account/saved`.
+- Header: wide row 1 gets a "Saved, N items" link (heart with badge, text hides under `media.narrow` like "Cart") between the account button and the cart. The phone bar is unchanged; the drawer lists "Saved (N)" after "Orders" for signed-in buyers.
+- Seed: Ahmed holds the Diver watch and the Linen throw blanket. No `VERSION` bump.
+- Tests: new `wishlist`, `SaveButton` and `Saved` tests. Phase C's header tests (row 1 order, drawer order, guest greeting) are updated and "Saved count" is added. `routeCoverage` loses its placeholder test and gains `/account/saved` in the account-nav list.
+
+**Check:**
+- The new `wishlist` tests failed first (6 of 7). No RED step for "guest gets login" (the new thunk file already existed when the other changes were stashed). The `SaveButton`, `Saved` and header tests were written before the components but I did not run them against the old code, so they have no recorded RED step.
+- `npm test` passes (731 tests, 83 files), with no raised timeouts. The only stderr is the known Emotion "already loaded" warning. `npm run lint` passes with max-warnings 0, and `npm run build` passes.
+
+Browser checks not run, at 360 px and 1280 px:
+1. As a guest, tap a heart and log in as Omar: it is saved.
+2. As Ahmed, the wide header reads "Saved, 2 items" and the phone drawer "Saved (2)".
+3. As Mona, archive the Diver watch: Ahmed's count is 1. Reactivate it: 2 again.
+4. At 360 px nothing in row 1 is pushed off-screen (row 1 is unchanged there); at 1024 px the "Saved" text hides with "Cart".
+
+**Changed by hand:** —

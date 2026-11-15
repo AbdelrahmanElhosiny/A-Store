@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { cleanup, screen, within } from "@testing-library/react";
+import { act, cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import BuyerHeader from "../BuyerHeader";
 import { renderWithStore } from "../../../test/renderWithStore";
@@ -8,6 +8,7 @@ import { LocationProbe } from "../../../test/LocationProbe";
 import { buildSeed } from "../../../seed/buildSeed";
 import { CATEGORIES } from "../../../constant/categories";
 import { ROUTES } from "../../../constant/routes";
+import { setItemsStatus } from "../../../features/itemSlice";
 
 beforeEach(() => setViewportWidth(1280));
 afterEach(cleanup);
@@ -26,15 +27,23 @@ it("row 1 in order", () => {
     screen.getByRole("combobox", { name: "Search in" }),
     screen.getByRole("link", { name: "Switch to selling" }),
     screen.getByRole("button", { name: "Log in" }),
+    screen.getByRole("link", { name: "Saved, 0 items" }),
     screen.getByRole("link", { name: "Cart, 0 items" }),
   ];
   elements.slice(1).forEach((element, i) => {
     expect(elements[i].compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
   expect(elements[0]).toHaveAttribute("href", "/");
-  expect(elements[5]).toHaveAttribute("href", "/cart");
+  expect(elements[5]).toHaveAttribute("href", ROUTES.accountSaved);
+  expect(elements[6]).toHaveAttribute("href", "/cart");
   expect(within(elements[2]).getAllByRole("option").map((option) => option.textContent))
     .toEqual(["All categories", ...CATEGORIES.map(({ label }) => label)]);
+});
+it("Saved count", () => {
+  const { store } = renderWithStore(header, { preloadedState: signedIn() });
+  expect(screen.getByRole("link", { name: "Saved, 2 items" })).toHaveAttribute("href", ROUTES.accountSaved);
+  act(() => { store.dispatch(setItemsStatus({ ids: ["item-tt-diver-watch-steel"], status: "archived" })); });
+  expect(screen.getByRole("link", { name: "Saved, 1 item" })).toBeInTheDocument();
 });
 it("search submit navigates", async () => {
   const user = userEvent.setup();

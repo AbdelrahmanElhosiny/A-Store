@@ -63,7 +63,7 @@ it("drawer order: greeting, switch, categories, then account links", async () =>
   expect(within(categories).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")]))
     .toEqual([["All categories", ROUTES.search()], ...CATEGORIES.map(({ id, label }) => [label, ROUTES.category(id)])]);
   const links = [
-    ["Orders", ROUTES.accountOrders], ["Addresses", ROUTES.accountAddresses], ["Payment methods", ROUTES.accountPayments],
+    ["Orders", ROUTES.accountOrders], ["Saved (2)", ROUTES.accountSaved], ["Addresses", ROUTES.accountAddresses], ["Payment methods", ROUTES.accountPayments],
   ].map(([name, href]) => {
     const link = drawer.getByRole("link", { name });
     expect(link).toHaveAttribute("href", href);
@@ -82,6 +82,7 @@ it("guest greeting", async () => {
   expect(drawer.getByRole("button", { name: "Log in" })).toBeInTheDocument();
   expect(drawer.getByRole("link", { name: "Create account" })).toHaveAttribute("href", ROUTES.signUp);
   expect(drawer.queryByRole("link", { name: "Orders" })).toBeNull();
+  expect(drawer.queryByRole("link", { name: /^Saved/ })).toBeNull();
 });
 it("drawer closes after navigation and leaves focus alone", async () => {
   const user = userEvent.setup();

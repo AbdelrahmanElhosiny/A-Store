@@ -84,6 +84,16 @@ const accountsSlice = createSlice({
       if (account?.role === "buyer") account.cart = cart;
     },
 
+    // toggleWishlist: present leaves, absent joins at the front (newest first)
+    toggleWishlist: (state, action: PayloadAction<{ buyerId: string; itemId: string }>) => {
+      const { buyerId, itemId } = action.payload;
+      const buyer = findBuyer(state, buyerId);
+      if (!buyer) return;
+      buyer.wishlist = buyer.wishlist.includes(itemId)
+        ? buyer.wishlist.filter((id) => id !== itemId)
+        : [itemId, ...buyer.wishlist];
+    },
+
     // addAddress: the first address is always the default
     addAddress: {
       prepare: (buyerId: string, fields: AddressFields, makeDefault = false) => ({
@@ -252,6 +262,7 @@ export const {
   addBuyer,
   addSeller,
   setBuyerCart,
+  toggleWishlist,
   addAddress,
   updateAddress,
   removeAddress,

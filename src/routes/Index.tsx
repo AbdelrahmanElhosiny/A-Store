@@ -24,6 +24,7 @@ const load = {
   addresses: () => import("../pages/Account/Addresses"),
   payments: () => import("../pages/Account/Payments"),
   profile: () => import("../pages/Account/Profile"),
+  saved: () => import("../pages/Account/Saved"),
   sellerLayout: () => import("../layout/SellerLayout"),
   sellerProducts: () => import("../pages/Seller/Products/ProductsPage"),
   productForm: () => import("../pages/Seller/Products/ProductFormPage"),
@@ -35,7 +36,6 @@ const load = {
   sellerOrder: () => import("../pages/Seller/Orders/SellerOrderPage"),
   sellerCustomers: () => import("../pages/Seller/Customers/CustomersPage"),
   sellerCustomer: () => import("../pages/Seller/Customers/CustomerPage"),
-  comingSoon: () => import("../pages/ComingSoon"),
   error404: () => import("../pages/Error404"),
 };
 
@@ -55,6 +55,7 @@ const OrderPage = lazy(load.orderPage);
 const Addresses = lazy(load.addresses);
 const Payments = lazy(load.payments);
 const Profile = lazy(load.profile);
+const Saved = lazy(load.saved);
 const SellerLayout = lazy(load.sellerLayout);
 const SellerProducts = lazy(load.sellerProducts);
 const ProductForm = lazy(load.productForm);
@@ -66,7 +67,6 @@ const SellerOrders = lazy(load.sellerOrders);
 const SellerOrder = lazy(load.sellerOrder);
 const SellerCustomers = lazy(load.sellerCustomers);
 const SellerCustomer = lazy(load.sellerCustomer);
-const ComingSoon = lazy(load.comingSoon);
 const Error404 = lazy(load.error404);
 
 // A failed prefetch is fine: the page loads (or fails visibly) when opened.
@@ -90,6 +90,7 @@ const START_CODE: Record<string, (() => Promise<unknown>)[]> = {
   [ROUTES.accountAddresses]: [load.buyerLayout, load.requireBuyer, load.accountLayout, load.addresses],
   [ROUTES.accountPayments]: [load.buyerLayout, load.requireBuyer, load.accountLayout, load.payments],
   [ROUTES.accountProfile]: [load.buyerLayout, load.requireBuyer, load.accountLayout, load.profile],
+  [ROUTES.accountSaved]: [load.buyerLayout, load.requireBuyer, load.accountLayout, load.saved],
   [ROUTES.signUp]: [load.buyerLayout, load.signUp],
   [ROUTES.seller]: [load.sellerLayout, load.dashboard],
   [ROUTES.sellerProducts]: [load.sellerLayout, load.sellerProducts],
@@ -177,7 +178,7 @@ const RouterIndex = () => {
             />
             <Route
               path={ROUTES.accountSaved}
-              element={<ComingSoon title="Saved items" phase="Phase F" />}
+              element={<Saved />}
             />
           </Route>
           <Route path="*" element={<Error404 />} />

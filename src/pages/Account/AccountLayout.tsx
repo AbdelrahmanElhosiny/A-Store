@@ -8,6 +8,7 @@ import font from "../../styles/font";
 const LINKS = [
   { name: "Overview", path: ROUTES.account, end: true },
   { name: "Orders", path: ROUTES.accountOrders, end: false },
+  { name: "Saved", path: ROUTES.accountSaved, end: false },
   { name: "Your addresses", path: ROUTES.accountAddresses, end: false },
   { name: "Payment methods", path: ROUTES.accountPayments, end: false },
   { name: "Profile", path: ROUTES.accountProfile, end: false },
