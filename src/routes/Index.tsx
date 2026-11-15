@@ -33,6 +33,8 @@ const load = {
   sellerSignUp: () => import("../pages/Seller/SellerSignUp"),
   sellerOrders: () => import("../pages/Seller/Orders/SellerOrdersPage"),
   sellerOrder: () => import("../pages/Seller/Orders/SellerOrderPage"),
+  sellerCustomers: () => import("../pages/Seller/Customers/CustomersPage"),
+  sellerCustomer: () => import("../pages/Seller/Customers/CustomerPage"),
   comingSoon: () => import("../pages/ComingSoon"),
   error404: () => import("../pages/Error404"),
 };
@@ -62,6 +64,8 @@ const SignUp = lazy(load.signUp);
 const SellerSignUp = lazy(load.sellerSignUp);
 const SellerOrders = lazy(load.sellerOrders);
 const SellerOrder = lazy(load.sellerOrder);
+const SellerCustomers = lazy(load.sellerCustomers);
+const SellerCustomer = lazy(load.sellerCustomer);
 const ComingSoon = lazy(load.comingSoon);
 const Error404 = lazy(load.error404);
 
@@ -93,6 +97,8 @@ const START_CODE: Record<string, (() => Promise<unknown>)[]> = {
   "/seller/products/*": [load.sellerLayout, load.productForm],
   [ROUTES.sellerOrders]: [load.sellerLayout, load.sellerOrders],
   "/seller/orders/*": [load.sellerLayout, load.sellerOrder],
+  [ROUTES.sellerCustomers]: [load.sellerLayout, load.sellerCustomers],
+  "/seller/customers/*": [load.sellerLayout, load.sellerCustomer],
   [ROUTES.sellerStore]: [load.sellerLayout, load.storeSettings],
   [ROUTES.sellerSignUp]: [load.sellerLayout, load.sellerSignUp],
 };
@@ -204,11 +210,11 @@ const RouterIndex = () => {
           />
           <Route
             path={ROUTES.sellerCustomers}
-            element={<ComingSoon title="Customers" phase="Phase E" />}
+            element={<SellerCustomers />}
           />
           <Route
             path={ROUTE_PATTERNS.sellerCustomer}
-            element={<ComingSoon title="Customer details" phase="Phase E" />}
+            element={<SellerCustomer />}
           />
           <Route
             path={ROUTES.sellerStore}

@@ -7,6 +7,7 @@ it("maps paths with an id to a wildcard key", () => {
   expect(startKey("/store/tick-tock")).toBe("/store/*");
   expect(startKey("/account/orders/abc")).toBe("/account/orders/*");
   expect(startKey("/seller/orders/order-1")).toBe("/seller/orders/*");
+  expect(startKey("/seller/customers/acc-ahmed")).toBe("/seller/customers/*");
   expect(startKey("/seller/products/item-tt-smart-watch/")).toBe("/seller/products/*");
 });
 it("leaves other paths as they are, without the trailing slash", () => {
@@ -16,4 +17,5 @@ it("leaves other paths as they are, without the trailing slash", () => {
   expect(startKey("/seller/products/new")).toBe("/seller/products/new");
   expect(startKey("/seller/products")).toBe("/seller/products");
   expect(startKey("/seller/orders")).toBe("/seller/orders");
+  expect(startKey("/seller/customers/")).toBe("/seller/customers");
 });

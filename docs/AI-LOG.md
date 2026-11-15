@@ -745,3 +745,36 @@ Browser checks not run, as Mona at 360 px and 1280 px:
 4. No sideways scroll at 360 px. Check both themes and the period buttons' focus ring.
 
 **Changed by hand:** —
+
+## 25. Seller customers: list and privacy-safe profiles (Claude Code)
+
+**Prompt:** Phase E, task 4 (spec task 15): give the seller centre a Customers list at `/seller/customers` and a profile per buyer at `/seller/customers/:buyerId`. A seller sees only what came with orders to their own store: the name, ship-to address and phone on those orders, and this store's part of each. Never the buyer's other addresses, payment methods, or orders with other stores. A buyer with no order at this store is a 404. Totals include the delivery fee and leave out cancelled shipments, the same rules as the dashboard.
+
+**Changes**
+- `features/customers.ts` (pure), fed only this store's entries (`useStoreShipments`):
+  - `customersForStore`: one row per buyer, sorted by spend. The name (or "Guest") and city are the newest order's ship-to. Orders, units and total spent come from `storeFigures`, so they share the dashboard's rules (lines plus delivery fee, cancelled left out). First and last order count every order.
+  - `sortCustomers` ("spent" or "recent", ties by name), `CUSTOMER_SORTS` and `parseCustomerSort` (`?sort=recent`; anything else is by spend).
+  - `customerProfile`: the row, plus `contact` (the latest order's ship-to), the order history newest first (status read now with `effectiveStatus`, units, total, lines and ship-to), and the top 3 items through `topProducts`. It returns null when the buyer has no order here.
+  - Privacy: the ship-to is copied field by field into `ShipToSnapshot` (name, lines, city, zip, phone), so no address id, label or default flag travels. No order, payment or account object is carried, and no other store's shipment is read.
+- `pages/Seller/Customers/CustomersPage.tsx`: the h2 "Customers", a "Sort by" select (Total spent or Last order) that writes `?sort=recent` with replace (Total spent leaves the address plain), and a table of Name (a link to the profile), City, Orders, Units, Total spent and Last order. A store with no orders yet shows "No customers yet". On phones (`media.phone`) each row stacks as labelled cells.
+- `pages/Seller/Customers/CustomerPage.tsx`: "All customers", the h2 name, five figure tiles (Orders, Units, Total spent, First order, Last order), the Contact box captioned "From their latest order", "Buys most" (top 3 with pictures), and the Orders table: each number links to the seller's order page, with this store's items, total and status chip. An order sent somewhere other than the latest address says where. Anyone with no order here gets the seller 404.
+- Routes and preload: both routes replace their ComingSoon placeholders and load lazily. `START_CODE`, the build's `ROUTE_SOURCES` and `startKey` gain `/seller/customers` and `/seller/customers/*`. No `seller/` route uses ComingSoon now.
+- Tests:
+  - New: `customers.test.ts`, with the brief's seed figures, the sort, the name ties, the newest name and city whatever the input order, the delivery fee, the cancelled-only customer, a parcel read as delivered once due, and the privacy checks: no forbidden key anywhere in the profile, and none of Ahmed's or Nour's other addresses, cards, other-store items or orders in it. The test also checks those strings were in the input.
+  - New: `CustomersPage.test.tsx` (columns, sort in the address and back, an unknown sort, profile links, the empty store) and `CustomerPage.test.tsx` (the 404 for Karim and for an unknown buyer, Ahmed's profile, Nour's A-10012 with only the Smart watch, the order page's buyer link opening the profile, and back to the list).
+  - `routeCoverage.test.tsx`: the two placeholder rows became real-page rows, with a 404 for an unknown buyer. `startKey.test.ts` covers the new key.
+
+**Check:**
+- All three new test files failed first: `customers` couldn't be resolved, and the 11 page tests met the placeholders. Breaking the privacy copy on purpose (spreading the ship-to, or carrying the order) failed the privacy test.
+- `npm test` passes (586 tests, 74 files), with no raised timeouts. The only stderr is the known Emotion "already loaded" warning.
+- `npm run lint` passes with max-warnings 0, and `npm run build` passes.
+- Start-page preload, gzip: `/seller/customers` is 69.1 KiB (the MUI select brings TextField and Menu, as on the products page), and `/seller/customers/*` is 48.0 KiB. `/seller` went from 47.4 to 48.0 KiB, because shared modules split into their own chunks.
+
+Browser checks not run, as Mona at 360 px and 1280 px:
+1. Sort both ways.
+2. Nour's A-10012 lists only the Smart watch.
+3. The order page's buyer link opens the profile.
+4. Karim opening `/seller/customers/acc-nour` gets the seller 404.
+5. No sideways scroll at 360 px (stacked rows and figure tiles), both themes, and the sort menu in the sell accent.
+
+**Changed by hand:** —

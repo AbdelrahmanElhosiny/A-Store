@@ -21,8 +21,6 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 describe("route coverage", () => {
   it.each([
     [ROUTES.accountSaved, "Saved items", "Phase F"],
-    [ROUTES.sellerCustomers, "Customers", "Phase E"],
-    [ROUTES.sellerCustomer("acc-ahmed"), "Customer details", "Phase E"],
   ])("renders the placeholder at %s", async (route, title, phase) => {
     const seed = buildSeed(Date.now());
     renderWithStore(app, { route, preloadedState: { ...seed, session: { ...seed.session, buyerId: "acc-ahmed", sellerId: "acc-mona" } } });
@@ -34,6 +32,9 @@ describe("route coverage", () => {
     [ROUTES.sellerOrders, "Orders"],
     [ROUTES.sellerOrder(orderIdOf("A-10013")), "Order A-10013"],
     [ROUTES.sellerOrder("order-1"), "Page not found"],
+    [ROUTES.sellerCustomers, "Customers"],
+    [ROUTES.sellerCustomer("acc-ahmed"), "Ahmed"],
+    [ROUTES.sellerCustomer("acc-nobody"), "Page not found"],
     [ROUTES.sellerStore, "Store settings"],
   ])("renders the seller page at %s", async (route, title) => {
     const seed = buildSeed(Date.now());

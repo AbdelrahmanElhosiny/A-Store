@@ -40,6 +40,8 @@ const ROUTE_SOURCES: Record<string, string[]> = {
   "/seller/products/*": ["layout/SellerLayout.tsx", "pages/Seller/Products/ProductFormPage.tsx"],
   [ROUTES.sellerOrders]: ["layout/SellerLayout.tsx", "pages/Seller/Orders/SellerOrdersPage.tsx"],
   "/seller/orders/*": ["layout/SellerLayout.tsx", "pages/Seller/Orders/SellerOrderPage.tsx"],
+  [ROUTES.sellerCustomers]: ["layout/SellerLayout.tsx", "pages/Seller/Customers/CustomersPage.tsx"],
+  "/seller/customers/*": ["layout/SellerLayout.tsx", "pages/Seller/Customers/CustomerPage.tsx"],
   [ROUTES.sellerStore]: ["layout/SellerLayout.tsx", "pages/Seller/StoreSettings.tsx"],
   [ROUTES.sellerSignUp]: ["layout/SellerLayout.tsx", "pages/Seller/SellerSignUp.tsx"],
 };
