@@ -3,6 +3,7 @@ import { Button, Menu, MenuItem } from "@mui/material";
 import { useState } from "react";
 import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import { ItemStatus } from "../../../features/types";
+import useSide from "../../../hooks/useSide";
 import font from "../../../styles/font";
 import { color } from "../../../styles/tokens";
 import { ITEM_STATUS_LABEL } from "../../../features/products";
@@ -28,6 +29,8 @@ const BulkBar: React.FC<Props> = ({
   onClear,
 }) => {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  // the menu renders outside the page, so it takes the side colour itself
+  const { side } = useSide();
   return (
     <Holder role="region" aria-label="Selected products">
       <span className="count" aria-live="polite">{count} selected</span>
@@ -41,7 +44,12 @@ const BulkBar: React.FC<Props> = ({
         >
           Set status
         </Button>
-        <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}>
+        <Menu
+          anchorEl={anchor}
+          open={Boolean(anchor)}
+          onClose={() => setAnchor(null)}
+          PaperProps={{ className: side }}
+        >
           {STATUSES.map((status) => (
             <MenuItem
               key={status}

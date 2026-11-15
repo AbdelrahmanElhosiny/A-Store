@@ -28,12 +28,14 @@ import { selectItemsForStore } from "../../../features/selectors";
 import { Item, ItemStatus } from "../../../features/types";
 import useDocumentTitle from "../../../hooks/useDocumentTitle";
 import useNotification from "../../../hooks/useNotification";
+import useSide from "../../../hooks/useSide";
 import { useSellerStore, useStoreShipments } from "../../../hooks/useSellerStore";
 import { media } from "../../../styles/breakpoints";
 import font from "../../../styles/font";
 import { color } from "../../../styles/tokens";
 import BulkBar from "./BulkBar";
 import BulkStockDialog from "./BulkStockDialog";
+import { FromList } from "./listReturn";
 import QuickEditCell from "./QuickEditCell";
 import useDuplicateProduct from "./useDuplicateProduct";
 
@@ -77,6 +79,11 @@ const ProductsPage = () => {
   const entries = useStoreShipments();
   const [params] = useSearchParams();
   const filters = parseProductFilters(params);
+  // menus render outside the page, so they take the side colour themselves
+  const { side } = useSide();
+  const sideMenu = { MenuProps: { PaperProps: { className: side } } };
+  // the form goes back to this list, filters and all, once saved
+  const fromList: FromList = { from: sellerProductsLink(filters) };
 
   // the store's own shipments only: units sold, and which items are on an order
   const sold = useMemo(() => unitsSoldByItem(entries), [entries]);
@@ -188,7 +195,13 @@ const ProductsPage = () => {
     <Holder>
       <header className="head">
         <h2 ref={headingRef}>Products</h2>
-        <Button variant="contained" startIcon={<AddIcon />} component={Link} to={ROUTES.sellerProductNew}>
+        <Button
+          variant="contained"
+          startIcon={<AddIcon />}
+          component={Link}
+          to={ROUTES.sellerProductNew}
+          state={fromList}
+        >
           Add product
         </Button>
       </header>
@@ -211,6 +224,7 @@ const ProductsPage = () => {
           size="small"
           label="Status"
           value={filters.status}
+          SelectProps={sideMenu}
           onChange={(event) => go({ status: event.target.value as ProductFilters["status"] })}
         >
           {STATUS_OPTIONS.map(({ value, label }) => (
@@ -222,6 +236,7 @@ const ProductsPage = () => {
           size="small"
           label="Stock"
           value={filters.stock}
+          SelectProps={sideMenu}
           onChange={(event) => go({ stock: event.target.value as ProductFilters["stock"] })}
         >
           {STOCK_OPTIONS.map(({ value, label }) => (
@@ -247,7 +262,10 @@ const ProductsPage = () => {
           onDeleteDrafts={() =>
             open({ kind: "bulk-delete", deletable: bulkPlan.deletable, skipped: bulkPlan.skipped.length })
           }
-          onClear={clearSelection}
+          onClear={() => {
+            clearSelection();
+            focusAfterBulk();
+          }}
         />
       )}
 
@@ -316,7 +334,7 @@ const ProductsPage = () => {
                       <ProductThumb className="thumb" name={item.name} image={item.image} />
                     </td>
                     <td className="name">
-                      <Link to={ROUTES.sellerProduct(item.id)}>{item.name}</Link>
+                      <Link to={ROUTES.sellerProduct(item.id)} state={fromList}>{item.name}</Link>
                     </td>
                     <td data-label="SKU" className="sku">{item.sku}</td>
                     <td data-label="Category">{categoryLabel(item.category)}</td>
@@ -351,9 +369,15 @@ const ProductsPage = () => {
         </div>
       )}
 
-      <Menu anchorEl={menu?.anchor} open={Boolean(menu)} onClose={closeMenu}>
+      <Menu anchorEl={menu?.anchor} open={Boolean(menu)} onClose={closeMenu} PaperProps={{ className: side }}>
         {menu && [
-          <MenuItem key="edit" component={Link} to={ROUTES.sellerProduct(menu.item.id)} onClick={closeMenu}>
+          <MenuItem
+            key="edit"
+            component={Link}
+            to={ROUTES.sellerProduct(menu.item.id)}
+            state={fromList}
+            onClick={closeMenu}
+          >
             Edit
           </MenuItem>,
           <MenuItem key="duplicate" onClick={() => { closeMenu(); duplicate(menu.item); }}>
@@ -365,13 +389,13 @@ const ProductsPage = () => {
             </MenuItem>
           ),
           canDelete(menu.item, withOrders) ? (
-            <MenuItem key="delete" className="danger" onClick={() => { closeMenu(); open({ kind: "delete", item: menu.item }); }}>
+            <DangerItem key="delete" onClick={() => { closeMenu(); open({ kind: "delete", item: menu.item }); }}>
               Delete
-            </MenuItem>
+            </DangerItem>
           ) : (
-            <MenuItem key="why" disabled className="why">
+            <WhyItem key="why" disabled>
               Has orders, so it can be archived, not deleted.
-            </MenuItem>
+            </WhyItem>
           ),
         ]}
       </Menu>
@@ -422,6 +446,22 @@ const ProductsPage = () => {
 // -----------------
 // Styled component
 // -----------------
+// The row menu renders outside the page: its items carry their own colours.
+const DangerItem = styled(MenuItem)`
+  && {
+    color: ${color.red};
+  }
+`;
+// why Delete isn't offered: a note, readable rather than greyed out
+const WhyItem = styled(MenuItem)`
+  &&.Mui-disabled {
+    max-width: 18rem;
+    white-space: normal;
+    color: ${color.fgMuted};
+    opacity: 1;
+  }
+`;
+
 const Holder = styled.section`
   display: flex;
   flex-direction: column;

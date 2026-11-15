@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import styled from "@emotion/styled";
 import { IconButton, Tab, Tabs } from "@mui/material";
@@ -65,6 +65,19 @@ const SellerOrdersPage = () => {
 
   const go = (changes: Partial<OrdersQuery>, replace = false) =>
     navigate(sellerOrdersLink({ ...query, ...changes }), { replace });
+  // A tab the address doesn't name was only the default: a search leaves
+  // it out, so the tab follows the search's default (All).
+  const hasTab = params.get("tab") === query.tab;
+  const search = (q: string) => go(hasTab ? { q } : { q, tab: undefined }, true);
+
+  // the "Late only" chip goes with its button: focus moves to the open tab
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const removeLate = () => {
+    go({ late: false });
+    requestAnimationFrame(() =>
+      tabsRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus(),
+    );
+  };
 
   return (
     <Holder>
@@ -78,13 +91,14 @@ const SellerOrdersPage = () => {
             value={text}
             onChange={(event) => {
               setText(event.target.value);
-              go({ q: event.target.value }, true);
+              search(event.target.value);
             }}
           />
         </form>
       </header>
 
       <Tabs
+        ref={tabsRef}
         className="tabs"
         value={query.tab}
         onChange={(_, tab: OrdersTab) => go({ tab })}
@@ -111,7 +125,7 @@ const SellerOrdersPage = () => {
             <ul aria-label="Active filters">
               <li>
                 <span>Late only</span>
-                <IconButton size="small" aria-label="Remove Late only" onClick={() => go({ late: false })}>
+                <IconButton size="small" aria-label="Remove Late only" onClick={removeLate}>
                   <CloseIcon fontSize="small" />
                 </IconButton>
               </li>

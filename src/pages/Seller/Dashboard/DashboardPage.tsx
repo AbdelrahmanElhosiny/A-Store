@@ -86,7 +86,8 @@ const DashboardPage = () => {
   ];
 
   // the default stays out of the address
-  const choose = (id: Period) => setParams(id === DEFAULT_PERIOD ? {} : { period: id });
+  const choose = (id: Period) =>
+    setParams(id === DEFAULT_PERIOD ? {} : { period: id }, { replace: true });
 
   return (
     <Holder>

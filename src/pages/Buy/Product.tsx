@@ -41,7 +41,7 @@ const ProductView: React.FC<{ item: Item }> = ({ item }) => {
   const nameId = useId();
   const moreId = useId();
   const store = storesById[item.storeId];
-  const stock = stockInfo(stockNum);
+  const stock = stockInfo(stockNum, store?.lowStockAt);
 
   // the store's other products, best-selling first
   const moreItems = useMemo(

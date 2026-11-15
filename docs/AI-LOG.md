@@ -763,6 +763,7 @@ Browser checks not run, as Mona at 360 px and 1280 px:
   - New: `customers.test.ts`, with the brief's seed figures, the sort, the name ties, the newest name and city whatever the input order, the delivery fee, the cancelled-only customer, a parcel read as delivered once due, and the privacy checks: no forbidden key anywhere in the profile, and none of Ahmed's or Nour's other addresses, cards, other-store items or orders in it. The test also checks those strings were in the input.
   - New: `CustomersPage.test.tsx` (columns, sort in the address and back, an unknown sort, profile links, the empty store) and `CustomerPage.test.tsx` (the 404 for Karim and for an unknown buyer, Ahmed's profile, Nour's A-10012 with only the Smart watch, the order page's buyer link opening the profile, and back to the list).
   - `routeCoverage.test.tsx`: the two placeholder rows became real-page rows, with a 404 for an unknown buyer. `startKey.test.ts` covers the new key.
+- Review fixes: the buyer stock chip follows each store's low-stock threshold, the orders search finds orders in every tab, focus no longer drops after clearing a selection, removing a filter or saving settings, seller menus keep the seller colour, order history reads as events, customer orders show Late, and smaller dashboard, product-form and sign-up fixes.
 
 **Check:**
 - All three new test files failed first: `customers` couldn't be resolved, and the 11 page tests met the placeholders. Breaking the privacy copy on purpose (spreading the ship-to, or carrying the order) failed the privacy test.

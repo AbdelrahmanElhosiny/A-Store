@@ -81,13 +81,27 @@ it("a search lands on All, and a row opens its order", async () => {
   expect(location()).toBe(ROUTES.sellerOrder("order-A-10012"));
 });
 
-it("the search field writes ?q= in place, on the same tab", async () => {
+it("the search field writes ?q= in place, and finds orders in every tab", async () => {
   await renderOrders();
   const user = setupUser();
-  await user.type(screen.getByRole("searchbox", { name: "Search orders" }), "10013");
-  expect(location()).toBe(`${ROUTES.sellerOrders}?tab=to-pack&q=10013`);
-  expect(rowNumbers()).toEqual(["A-10013"]);
-  expect(screen.getByRole("tab", { name: /All/ })).toHaveTextContent(/All\s*1/);
+  // the page opened on To pack without asking: a search lands on All
+  await user.type(screen.getByRole("searchbox", { name: "Search orders" }), "10001");
+  expect(location()).toBe(`${ROUTES.sellerOrders}?q=10001`);
+  expect(screen.getByRole("tab", { name: /All/ })).toHaveAttribute("aria-selected", "true");
+  expect(rowNumbers()).toEqual(["A-10001"]);
+  // cleared, it's back on To pack
+  await user.clear(screen.getByRole("searchbox", { name: "Search orders" }));
+  expect(location()).toBe(ROUTES.sellerOrders);
+  expect(screen.getByRole("tab", { name: /To pack/ })).toHaveAttribute("aria-selected", "true");
+});
+
+it("a search keeps a tab the address asked for", async () => {
+  await renderOrders("?tab=shipped");
+  const user = setupUser();
+  await user.type(screen.getByRole("searchbox", { name: "Search orders" }), "A-100");
+  expect(location()).toBe(`${ROUTES.sellerOrders}?tab=shipped&q=A-100`);
+  expect(screen.getByRole("tab", { name: /Shipped/ })).toHaveAttribute("aria-selected", "true");
+  expect(bodyRows()).toHaveLength(1);
 });
 
 it("search also points at products", async () => {
@@ -113,6 +127,8 @@ it("late only, with a chip to take it off", async () => {
   expect(location()).toBe(`${ROUTES.sellerOrders}?tab=all`);
   expect(bodyRows()).toHaveLength(6);
   expect(screen.queryByText("Late only")).toBeNull();
+  // the chip went with its button: focus moves to the tab that's open
+  await waitFor(() => expect(screen.getByRole("tab", { name: /All/ })).toHaveFocus());
 });
 
 it("each seller sees only their store's orders", async () => {

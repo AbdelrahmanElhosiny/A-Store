@@ -128,6 +128,24 @@ describe("customerProfile", () => {
     expect(profile.orderHistory[0].status).toBe("delivered");
   });
 
+  it("marks an order Late by the orders page's rule", () => {
+    const late = liveOrder(NOW - 2 * 60_000, [{}], { id: "order-late", number: "A-10015" });
+    const fresh = liveOrder(NOW - 1000);
+    const packedLate = liveOrder(NOW - 3 * 60_000, [{ status: "packed" }], { id: "order-packed", number: "A-10016" });
+    const shippedOld = liveOrder(NOW - 4 * 60_000, [{ status: "shipped", deliverAt: NOW + 60_000 }], {
+      id: "order-shipped",
+      number: "A-10017",
+    });
+    const entries = [fresh, late, packedLate, shippedOld].map((order) => ({ order, shipment: order.shipments[0] }));
+    const history = customerProfile(entries, "acc-ahmed", NOW)!.orderHistory;
+    expect(history.map(({ number, isLate }) => [number, isLate])).toEqual([
+      ["A-10014", false],
+      ["A-10015", true],
+      ["A-10016", true],
+      ["A-10017", false],
+    ]);
+  });
+
   it("privacy: nothing beyond this store's orders", () => {
     const ahmed = customerProfile(tt, "acc-ahmed", NOW)!;
     const nour = customerProfile(tt, "acc-nour", NOW)!;

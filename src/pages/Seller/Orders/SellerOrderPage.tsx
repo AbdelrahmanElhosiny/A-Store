@@ -15,6 +15,7 @@ import {
   shipShipment,
 } from "../../../features/fulfilmentActions";
 import {
+  SELLER_EVENT_LABEL,
   SELLER_STATUS_LABEL,
   StoreShipment,
   isLate,
@@ -179,7 +180,7 @@ const OrderDetails: React.FC<{ entry: StoreShipment }> = ({ entry }) => {
         <ol className="history" aria-label="Status history">
           {effectiveHistory(shipment, now).map(({ status: step, at }, index) => (
             <li key={`${step}-${index}`}>
-              <span className="step">{SELLER_STATUS_LABEL[step]}</span>
+              <span className="step">{SELLER_EVENT_LABEL[step]}</span>
               <time dateTime={new Date(at).toISOString()}>{formatDateTime(at)}</time>
             </li>
           ))}

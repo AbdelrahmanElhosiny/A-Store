@@ -131,3 +131,23 @@ it("Duplicate", async () => {
   expect(within(screen.getByRole("main")).getByRole("textbox", { name: "SKU" })).toHaveValue("T-009");
   expect(toast(store)).toBe("Copy saved as a draft");
 });
+
+it("saving goes back to the filtered list it came from", async () => {
+  const user = setupUser();
+  renderAt(`${ROUTES.sellerProducts}?stock=low`);
+  await user.click(await screen.findByRole("link", { name: "Smart watch" }));
+  await screen.findByRole("heading", { name: "Edit product", level: 2 });
+  const price = screen.getByRole("textbox", { name: "Price" });
+  await user.clear(price);
+  await fill(user, price, "119");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(location()).toBe(`${ROUTES.sellerProducts}?stock=low`));
+  expect(await screen.findByRole("link", { name: "Smart watch" })).toBeInTheDocument();
+
+  // Add product from the same list comes back to it too
+  await user.click(screen.getAllByRole("link", { name: "Add product" })[0]);
+  await screen.findByRole("heading", { name: "Add product", level: 2 });
+  await fillNew(user, "Low watch");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(location()).toBe(`${ROUTES.sellerProducts}?stock=low`));
+});

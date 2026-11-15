@@ -239,3 +239,33 @@ it("archiving a row the filter hides moves focus to a neighbour", async () => {
   await focusIsOn(() => screen.getByRole("button", { name: "More for Leather watch strap, 20 mm" }));
 });
 
+
+it("Clear selection moves focus to the select-all box", async () => {
+  const user = setupUser();
+  await renderProducts();
+  await user.click(screen.getByRole("checkbox", { name: "Select Smart watch" }));
+  await user.click(screen.getByRole("button", { name: "Clear selection" }));
+  expect(screen.queryByRole("region", { name: "Selected products" })).toBeNull();
+  await focusIsOn(selectAll);
+});
+
+it("the menus and the filters' lists take the seller's colour", async () => {
+  const user = setupUser();
+  await renderProducts();
+  const paperOf = (element: HTMLElement) => element.closest(".MuiPaper-root");
+
+  await user.click(screen.getByRole("combobox", { name: "Status" }));
+  expect(paperOf(screen.getByRole("listbox"))).toHaveClass("sell");
+  await user.keyboard("{Escape}");
+  await user.click(screen.getByRole("combobox", { name: "Stock" }));
+  expect(paperOf(screen.getByRole("listbox"))).toHaveClass("sell");
+  await user.keyboard("{Escape}");
+
+  await user.click(screen.getByRole("button", { name: "More for Smart watch" }));
+  expect(paperOf(screen.getByRole("menu"))).toHaveClass("sell");
+  await user.keyboard("{Escape}");
+
+  await user.click(screen.getByRole("checkbox", { name: "Select Smart watch" }));
+  await user.click(screen.getByRole("button", { name: "Set status" }));
+  expect(paperOf(screen.getByRole("menu"))).toHaveClass("sell");
+});

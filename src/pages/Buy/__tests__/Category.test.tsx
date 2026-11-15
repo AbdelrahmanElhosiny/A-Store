@@ -7,10 +7,11 @@ import { ROUTES, ROUTE_PATTERNS } from "../../../constant/routes";
 import { renderWithStore } from "../../../test/renderWithStore";
 import { setViewportWidth } from "../../../test/viewport";
 import { LocationProbe } from "../../../test/LocationProbe";
+import { buildSeed } from "../../../seed/buildSeed";
 
 afterEach(cleanup);
 
-const renderAt = (route: string) =>
+const renderAt = (route: string, preloadedState?: ReturnType<typeof buildSeed>) =>
   renderWithStore(
     <>
       <Routes>
@@ -18,7 +19,7 @@ const renderAt = (route: string) =>
       </Routes>
       <LocationProbe />
     </>,
-    { route },
+    { route, preloadedState },
   );
 const location = () => screen.getByTestId("location").textContent;
 const chips = () => screen.queryByRole("list", { name: "Active filters" });
@@ -183,4 +184,25 @@ it("phone: Back with the sheet open closes it", async () => {
   await user.click(screen.getByRole("button", { name: "Filter and sort" }));
   const again = await screen.findByRole("dialog", { name: "Filter and sort" });
   expect(within(again).getByRole("checkbox", { name: "In stock only" })).not.toBeChecked();
+});
+
+it("the stock chip follows the store's low-stock threshold", () => {
+  const diverStock = () => {
+    const card = screen
+      .getAllByRole("article")
+      .find((article) => within(article).queryByRole("heading", { name: "Diver watch, steel" }))!;
+    return card.querySelector(".stock")!.textContent;
+  };
+  // the default threshold (3): 5 left is plain stock
+  renderAt(ROUTES.category("watches"));
+  expect(diverStock()).toBe("5 in stock");
+  cleanup();
+
+  // Tick & Tock warns at 5
+  const seed = buildSeed(Date.now());
+  const stores = seed.stores.map((store) =>
+    store.id === "store-tick-tock" ? { ...store, lowStockAt: 5 } : store,
+  );
+  renderAt(ROUTES.category("watches"), { ...seed, stores });
+  expect(diverStock()).toBe("Only 5 left");
 });

@@ -67,9 +67,9 @@ it("shows only this store's shipment", async () => {
   expect(screen.getByRole("button", { name: "Mark shipped" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Cancel order" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Mark packed" })).toBeNull();
-  // the status history, oldest first
+  // the status history, oldest first, as events
   const history = within(screen.getByRole("list", { name: "Status history" })).getAllByRole("listitem");
-  expect(history.map((item) => item.firstChild?.textContent)).toEqual(["To pack", "To ship"]);
+  expect(history.map((item) => item.firstChild?.textContent)).toEqual(["Placed", "Packed"]);
 });
 
 it("pack then ship", async () => {

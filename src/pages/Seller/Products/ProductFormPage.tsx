@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import styled from "@emotion/styled";
 import { Button } from "@mui/material";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
@@ -7,7 +7,6 @@ import { Form, Formik } from "formik";
 import { v4 as uuid } from "uuid";
 import { useAppDispatch, useAppSelector } from "../../../app/hooks";
 import FocusFirstError from "../../../components/form/FocusFirstError";
-import { ROUTES } from "../../../constant/routes";
 import { addNewItem, updateItem } from "../../../features/itemSlice";
 import { nextSku } from "../../../features/products";
 import { selectItemsForStore } from "../../../features/selectors";
@@ -18,6 +17,7 @@ import { useSellerStore } from "../../../hooks/useSellerStore";
 import { color } from "../../../styles/tokens";
 import Error404 from "../../Error404";
 import ProductFields from "./ProductFields";
+import { listReturnOf } from "./listReturn";
 import getItemSchema from "./productSchema";
 import { PRODUCT_FIELD_NAMES, ProductFormFields, fromFormFields, toFormFields } from "./productForm";
 import useDuplicateProduct from "./useDuplicateProduct";
@@ -36,6 +36,8 @@ const ProductForm: React.FC<{ item: Item | null }> = ({ item }) => {
   useDocumentTitle(isNew ? "Add product" : `Edit ${item.name}`);
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  // the list the seller came from, filters and all
+  const backTo = listReturnOf(useLocation());
   const { showNotification } = useNotification();
   const duplicate = useDuplicateProduct();
   const store = useSellerStore();
@@ -76,7 +78,7 @@ const ProductForm: React.FC<{ item: Item | null }> = ({ item }) => {
       values,
     );
     dispatch(item ? updateItem(saved) : addNewItem(saved));
-    navigate(ROUTES.sellerProducts);
+    navigate(backTo);
     showNotification({ message: savedMessage(saved, item) });
   };
 
@@ -101,7 +103,7 @@ const ProductForm: React.FC<{ item: Item | null }> = ({ item }) => {
             <Button variant="contained" size="large" type="submit">
               Save
             </Button>
-            <Button variant="outlined" size="large" component={Link} to={ROUTES.sellerProducts}>
+            <Button variant="outlined" size="large" component={Link} to={backTo}>
               Cancel
             </Button>
           </div>

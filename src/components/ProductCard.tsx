@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import styled from "@emotion/styled";
 import { keyframes } from "@emotion/react";
+import { useAppSelector } from "../app/hooks";
+import { selectStoresById } from "../features/selectors";
 import { Item } from "../features/types";
 import { color } from "../styles/tokens";
 import font from "../styles/font";
@@ -32,7 +34,9 @@ const ProductCard: React.FC<Props> = ({
   const [isLoaded, setIsLoaded] = useState(false);
   const [hasFailed, setHasFailed] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
-  const stock = stockInfo(stockNum);
+  // low by the item's own store's threshold
+  const lowStockAt = useAppSelector(selectStoresById)[item.storeId]?.lowStockAt;
+  const stock = stockInfo(stockNum, lowStockAt);
 
   // a cached picture can finish before React sees the load event
   useEffect(() => {

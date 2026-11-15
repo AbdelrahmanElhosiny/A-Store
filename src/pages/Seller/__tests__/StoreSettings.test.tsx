@@ -57,6 +57,9 @@ it("saves the low-stock threshold", async () => {
   await save(user);
   await waitFor(() => expect(tickTock(store).lowStockAt).toBe(5));
   expect(store.getState().notification.message).toBe("Store settings saved");
+  // Save turns off once the form is clean: focus moves to the heading
+  await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeDisabled());
+  await waitFor(() => expect(screen.getByRole("heading", { name: "Store settings", level: 2 })).toHaveFocus());
 });
 
 it("a store name another store has is taken; its own name saves", async () => {

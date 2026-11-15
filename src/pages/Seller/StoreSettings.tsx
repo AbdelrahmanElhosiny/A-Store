@@ -104,6 +104,7 @@ const StoreSettings = () => {
   const store = useSellerStore();
   const stores = useAppSelector(selectStores);
   const formRef = useRef<HTMLFormElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
 
   const otherStores = useMemo(() => stores.filter(({ id }) => id !== store.id), [stores, store.id]);
   // a store made at sign-up may have a colour the list doesn't: keep it
@@ -126,11 +127,16 @@ const StoreSettings = () => {
     };
     dispatch(updateStore({ id: store.id, changes }));
     showNotification({ message: "Store settings saved" });
+    // the clean form turns Save off: focus moves to the heading, not the page
+    if (headingRef.current) {
+      headingRef.current.tabIndex = -1;
+      headingRef.current.focus({ preventScroll: true });
+    }
   };
 
   return (
     <Holder>
-      <h2>Store settings</h2>
+      <h2 ref={headingRef}>Store settings</h2>
       <Formik
         initialValues={toFields(store)}
         // once saved, the saved store is the form's starting point again

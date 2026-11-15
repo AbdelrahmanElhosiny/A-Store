@@ -15,13 +15,12 @@ import formatPrice from "../../../utils/formatPrice";
 import Error404 from "../../Error404";
 import ShipmentStatusChip from "../components/ShipmentStatusChip";
 
+// the place only: a new name or phone on the same address isn't elsewhere
 const sameAddress = (a: ShipToSnapshot, b: ShipToSnapshot) =>
-  a.name === b.name &&
   a.line1 === b.line1 &&
   (a.line2 ?? "") === (b.line2 ?? "") &&
   a.city === b.city &&
-  a.zipCode === b.zipCode &&
-  a.phoneNum === b.phoneNum;
+  a.zipCode === b.zipCode;
 
 // One customer as this store knows them: the totals, who and where from
 // their latest order, each order's part from this store, and what they buy.
@@ -127,7 +126,7 @@ const CustomerDetails: React.FC<{ profile: CustomerProfile }> = ({ profile }) =>
                 </td>
                 <td data-label="Total" className="num total">{formatPrice(order.total)}</td>
                 <td data-label="Status">
-                  <ShipmentStatusChip status={order.status} />
+                  <ShipmentStatusChip status={order.status} isLate={order.isLate} />
                 </td>
               </tr>
             ))}

@@ -7,6 +7,7 @@ import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import TextField from "../../components/form/TextField";
 import { CATEGORIES, CategoryId } from "../../constant/categories";
 import { ROUTES } from "../../constant/routes";
+import { LOW_STOCK } from "../../constant/stockConstant";
 import { addSeller } from "../../features/accountsSlice";
 import { logInAs } from "../../features/cartActions";
 import { addStore } from "../../features/storesSlice";
@@ -51,7 +52,7 @@ const SellerSignUp = () => {
       tagline: values.tagline.trim(), description: "",
       logoLetter: storeName.charAt(0).toUpperCase(), logoColor,
       since: now, categoryFocus: values.categoryFocus,
-      autoShip: false, lowStockAt: 3, deliveryFee: 0, freeDeliveryOver: null,
+      autoShip: false, lowStockAt: LOW_STOCK, deliveryFee: 0, freeDeliveryOver: null,
     }));
     dispatch(logInAs("seller", id));
     navigate(ROUTES.seller);

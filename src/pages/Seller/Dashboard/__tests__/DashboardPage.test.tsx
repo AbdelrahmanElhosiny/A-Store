@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { NavigateFunction, useNavigate } from "react-router-dom";
 import RouterIndex from "../../../../routes/Index";
 import type { RootState } from "../../../../app/store";
 import { ROUTES } from "../../../../constant/routes";
@@ -92,6 +93,25 @@ it("figures by period: 7 days by default, the address keeps the choice", async (
   // back to the default leaves the address plain
   await user.click(region("Sales").getByRole("button", { name: "7 days" }));
   expect(location()).toBe(ROUTES.seller);
+});
+
+it("a period replaces the address: Back leaves the dashboard", async () => {
+  const user = setupUser();
+  let navigate: NavigateFunction = () => undefined;
+  const NavigateProbe = () => {
+    navigate = useNavigate();
+    return null;
+  };
+  renderWithStore(<>{app}<NavigateProbe /></>, {
+    preloadedState: sellerState("acc-mona", Date.now()),
+    routerEntries: [ROUTES.sellerOrders, ROUTES.seller],
+  });
+  await screen.findByRole("heading", { name: "Tick & Tock", level: 2 });
+  await user.click(region("Sales").getByRole("button", { name: "All time" }));
+  await user.click(region("Sales").getByRole("button", { name: "Today" }));
+  expect(location()).toBe(`${ROUTES.seller}?period=today`);
+  act(() => navigate(-1));
+  expect(location()).toBe(ROUTES.sellerOrders);
 });
 
 it("an unknown period reads as 7 days", async () => {

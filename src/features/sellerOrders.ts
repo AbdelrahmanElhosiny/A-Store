@@ -29,6 +29,17 @@ export const SELLER_STATUS_LABEL: Record<ShipmentStatus, string> = {
   returned: "Returned",
 };
 
+// how the status history names each step: what happened
+export const SELLER_EVENT_LABEL: Record<ShipmentStatus, string> = {
+  placed: "Placed",
+  packed: "Packed",
+  shipped: "Shipped",
+  delivered: "Delivered",
+  cancelled: "Cancelled",
+  "return-requested": "Return requested",
+  returned: "Returned",
+};
+
 export type StoreShipment = { order: Order; shipment: Shipment };
 
 export interface SellerOrderRow {

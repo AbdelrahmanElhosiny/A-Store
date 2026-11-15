@@ -121,7 +121,7 @@ window.addEventListener("pagehide", () => save.flush());
 if (import.meta.env.MODE !== "test") {
   import("./autoShip")
     .then(({ startAutoShip }) => startAutoShip(store))
-    .catch(() => undefined);
+    .catch((e) => console.error("Auto-ship failed to start", e));
 }
 
 export default store;

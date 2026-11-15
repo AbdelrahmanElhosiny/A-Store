@@ -1,4 +1,4 @@
-import { StoreShipment, shipmentTotal, shipmentUnits } from "./sellerOrders";
+import { StoreShipment, isLate, shipmentTotal, shipmentUnits } from "./sellerOrders";
 import { effectiveStatus } from "./shipmentStatus";
 import { storeFigures, topProducts } from "./storeStats";
 import { Address, OrderLine, ShipmentStatus } from "./types";
@@ -29,6 +29,7 @@ export interface CustomerOrder {
   number: string;
   placedAt: number;
   status: ShipmentStatus;
+  isLate: boolean; // the orders page's rule
   units: number;
   total: number;
   lines: OrderLine[];
@@ -118,16 +119,20 @@ export const customerProfile = (
   return {
     ...toRow(buyerId, own),
     contact: snapshot(own[0].order.shipTo),
-    orderHistory: own.map(({ order, shipment }) => ({
-      orderId: order.id,
-      number: order.number,
-      placedAt: order.placedAt,
-      status: effectiveStatus(shipment, now),
-      units: shipmentUnits(shipment),
-      total: shipmentTotal(shipment),
-      lines: shipment.lines.map((line) => ({ ...line })),
-      shipTo: snapshot(order.shipTo),
-    })),
+    orderHistory: own.map((entry) => {
+      const { order, shipment } = entry;
+      return {
+        orderId: order.id,
+        number: order.number,
+        placedAt: order.placedAt,
+        status: effectiveStatus(shipment, now),
+        isLate: isLate(entry, now),
+        units: shipmentUnits(shipment),
+        total: shipmentTotal(shipment),
+        lines: shipment.lines.map((line) => ({ ...line })),
+        shipTo: snapshot(order.shipTo),
+      };
+    }),
     topItems: topProducts(own, -Infinity, Infinity, 3).map(({ itemId, name, image, units }) => ({
       itemId,
       name,

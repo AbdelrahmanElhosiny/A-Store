@@ -88,3 +88,12 @@ it("a sold-out item can't be added", () => {
   expect(within(product).getByText("Sold out", { selector: ".stock" })).toBeInTheDocument();
   expect(within(product).getByRole("button", { name: "Sold out" })).toBeDisabled();
 });
+
+it("the stock chip follows the store's low-stock threshold", () => {
+  const seed = buildSeed(Date.now());
+  const stores = seed.stores.map((store) =>
+    store.id === "store-tick-tock" ? { ...store, lowStockAt: 5 } : store,
+  );
+  renderAt(ROUTES.product("item-tt-diver-watch-steel"), { ...seed, stores });
+  expect(within(main("Diver watch, steel")).getByText("Only 5 left", { selector: ".stock" })).toBeInTheDocument();
+});
