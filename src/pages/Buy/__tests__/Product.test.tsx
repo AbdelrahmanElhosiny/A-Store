@@ -11,6 +11,7 @@ import { selectCartCount } from "../../../features/selectors";
 import { BuyerAccount, ItemStatus } from "../../../features/types";
 import { renderWithStore } from "../../../test/renderWithStore";
 import { LocationProbe } from "../../../test/LocationProbe";
+import { formatDay } from "../../../utils/formatWhen";
 
 afterEach(() => {
   cleanup();
@@ -232,4 +233,35 @@ it("StrictMode records once", () => {
     { route: ROUTES.product("item-tt-smart-watch"), preloadedState: asBuyer(AHMED) },
   );
   expect(ahmedList(store).filter((id) => id === "item-tt-smart-watch")).toHaveLength(1);
+});
+
+it("the rating and the customer reviews", () => {
+  const { store } = renderAt(ROUTES.product("item-tt-field-watch-38-mm"));
+  const review = store.getState().reviews.find(({ id }) => id === "rev-A-10001-tt-1")!;
+  expect(within(main("Field watch, 38 mm")).getByText("5.0 out of 5 (1 review)")).toBeInTheDocument();
+
+  const reviews = screen.getByRole("region", { name: "Customer reviews" });
+  expect(within(reviews).getByRole("heading", { name: "Customer reviews", level: 3 })).toBeInTheDocument();
+  expect(within(reviews).getByRole("img", { name: "5 out of 5 stars" })).toBeInTheDocument();
+  expect(within(reviews).getByText("Ahmed")).toBeInTheDocument();
+  expect(within(reviews).getByText(formatDay(review.createdAt))).toBeInTheDocument();
+  expect(
+    within(reviews).getByText("Light on the wrist and easy to read at night. The strap softened after a week."),
+  ).toBeInTheDocument();
+  expect(within(reviews).getByText("Reply from Tick & Tock")).toBeInTheDocument();
+  expect(within(reviews).getByText("Thank you, Ahmed. Glad it suits you.")).toBeInTheDocument();
+
+  // after the delivery text, before More from
+  const delivery = within(main("Field watch, 38 mm")).getByText("Free delivery");
+  const more = screen.getByRole("region", { name: "More from Tick & Tock" });
+  expect(delivery.compareDocumentPosition(reviews) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(reviews.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it("no reviews yet", () => {
+  renderAt(ROUTES.product("item-tt-smart-watch"));
+  expect(within(main()).getByText("No reviews yet")).toBeInTheDocument();
+  const reviews = screen.getByRole("region", { name: "Customer reviews" });
+  expect(within(reviews).getByText("No reviews yet. Reviews come from buyers after delivery.")).toBeInTheDocument();
+  expect(within(reviews).queryByRole("listitem")).toBeNull();
 });

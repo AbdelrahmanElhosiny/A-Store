@@ -10,6 +10,7 @@ import {
 } from "@mui/material";
 import {
   ListingQuery,
+  RATING_OPTIONS,
   isCategoryId,
 } from "../../features/listing/listingQuery";
 import { ListingFacets } from "../../features/listing/applyListing";
@@ -70,7 +71,7 @@ const PriceInput: React.FC<PriceInputProps> = ({ label, value, onCommit }) => {
 // -----------------
 // JSX
 // -----------------
-// Price, store, stock and (on search) category filters. Wide screens apply
+// Price, store, rating, stock and (on search) category filters. Wide screens apply
 // each change at once; the phone sheet binds this to a draft.
 const FilterPanel: React.FC<Props> = ({
   query,
@@ -80,6 +81,7 @@ const FilterPanel: React.FC<Props> = ({
   showCategoryFilter,
 }) => {
   const categoryId = useId();
+  const ratingId = useId();
 
   const setPrice = (side: "min" | "max", price: number | null) => {
     const next = { ...query, [side]: price };
@@ -169,6 +171,31 @@ const FilterPanel: React.FC<Props> = ({
           })}
         </fieldset>
       )}
+
+      <fieldset>
+        <legend id={ratingId}>Customer rating</legend>
+        <RadioGroup
+          aria-labelledby={ratingId}
+          value={query.minRating === null ? "any" : String(query.minRating)}
+          onChange={(event) =>
+            onChange({
+              ...query,
+              minRating:
+                RATING_OPTIONS.find(({ value }) => String(value) === event.target.value)?.value ?? null,
+            })
+          }
+        >
+          <FormControlLabel value="any" control={<Radio size="small" />} label="Any rating" />
+          {RATING_OPTIONS.map(({ value, label }) => (
+            <FormControlLabel
+              key={value}
+              value={String(value)}
+              control={<Radio size="small" />}
+              label={label}
+            />
+          ))}
+        </RadioGroup>
+      </fieldset>
 
       <fieldset>
         <legend>Availability</legend>

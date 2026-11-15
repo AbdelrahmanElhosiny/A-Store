@@ -66,3 +66,10 @@ it("a product with variants at different prices reads \"from\"", () => {
   const tote = screen.getByRole("heading", { name: "Canvas tote" }).closest("article")!;
   expect(within(tote).getByText("from $29")).toBeInTheDocument();
 });
+
+it("shows the store's rating under the tagline", () => {
+  renderAt(ROUTES.store("tick-tock"));
+  const rating = screen.getByText("4.5 out of 5 (2 reviews)");
+  const tagline = screen.getByText("Watches that keep up with you.");
+  expect(tagline.compareDocumentPosition(rating) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});

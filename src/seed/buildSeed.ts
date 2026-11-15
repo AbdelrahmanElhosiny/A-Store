@@ -5,6 +5,7 @@ import {
   Item,
   Order,
   PaymentMethod,
+  Review,
   SellerAccount,
   SessionState,
   Store,
@@ -13,14 +14,16 @@ import { withVariantTotals } from "../features/variants";
 import { SEED_BUYERS, SEED_ITEMS, SEED_STORES } from "./catalogue";
 import { SEED_IMAGES } from "./images";
 import { buildSeedOrders } from "./seedOrders";
+import { buildSeedReviews } from "./seedReviews";
 
-// what the five saved slices hold
+// what the saved slices hold
 export interface SeedData {
   accounts: Account[];
   session: SessionState;
   stores: Store[];
   items: Item[];
   orders: Order[];
+  reviews: Review[];
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -116,6 +119,20 @@ export const buildSeed = (now: number): SeedData => {
     return withVariantTotals(item);
   });
 
+  // each review's id goes on every line of its item in the shipment
+  const orders = buildSeedOrders(now, items, buyers);
+  const reviews = buildSeedReviews(orders, buyers);
+  reviews.forEach(({ id, shipmentId, itemId }) =>
+    orders
+      .flatMap(({ shipments }) => shipments)
+      .filter((shipment) => shipment.id === shipmentId)
+      .flatMap(({ lines }) => lines)
+      .filter((line) => line.itemId === itemId)
+      .forEach((line) => {
+        line.reviewId = id;
+      }),
+  );
+
   return {
     accounts: [...sellers, ...buyers],
     session: {
@@ -126,7 +143,8 @@ export const buildSeed = (now: number): SeedData => {
     },
     stores,
     items,
-    orders: buildSeedOrders(now, items, buyers),
+    orders,
+    reviews,
   };
 };
 

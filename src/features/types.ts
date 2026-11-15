@@ -201,3 +201,29 @@ export interface Order {
   shipments: Shipment[];
   isSeed: boolean;
 }
+
+// -----------------
+// Reviews
+// -----------------
+// One buyer's review of one item from one delivered shipment. It shows the
+// buyer's account name only. The store's one reply locks it.
+export interface Review {
+  id: string;
+  itemId: string;
+  storeId: string;
+  orderId: string;
+  shipmentId: string;
+  buyerId: string;
+  authorName: string;
+  stars: number; // 1 to 5
+  text: string; // trimmed; may be empty
+  createdAt: number;
+  editedAt?: number;
+  reply?: { text: string; at: number };
+}
+
+// { average: 0, count: 0 } when there are no reviews
+export interface RatingSummary {
+  average: number; // to one decimal
+  count: number;
+}

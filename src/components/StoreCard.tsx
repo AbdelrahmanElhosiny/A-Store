@@ -1,18 +1,20 @@
 import { Link } from "react-router-dom";
 import styled from "@emotion/styled";
-import { Store } from "../features/types";
+import { RatingSummary, Store } from "../features/types";
 import { ROUTES } from "../constant/routes";
 import font from "../styles/font";
 import { color } from "../styles/tokens";
+import RatingLine from "./reviews/RatingLine";
 
 interface Props {
   store: Store;
   productCount: number;
+  rating: RatingSummary; // nothing shows at 0 reviews
 }
 
-// One store on the store home: its letter logo, name, tagline and how many
-// products it lists. The whole card links to the store's page.
-const StoreCard: React.FC<Props> = ({ store, productCount }) => (
+// One store on the store home: its letter logo, name, rating, tagline and
+// how many products it lists. The whole card links to the store's page.
+const StoreCard: React.FC<Props> = ({ store, productCount, rating }) => (
   <Holder to={ROUTES.store(store.slug)}>
     <span
       className="logo"
@@ -23,6 +25,7 @@ const StoreCard: React.FC<Props> = ({ store, productCount }) => (
     </span>
     <span className="text">
       <span className="name">{store.name}</span>
+      <RatingLine short summary={rating} />
       <span className="tagline">{store.tagline}</span>
       <span className="count">
         {productCount} {productCount === 1 ? "product" : "products"}

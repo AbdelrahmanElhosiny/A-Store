@@ -5,13 +5,22 @@ import { CATEGORIES, CategoryId } from "../../constant/categories";
 // into a ListingQuery and back. Junk is never an error: it falls back to the
 // default for that field.
 
-export type SortId = "best" | "price-asc" | "price-desc" | "newest";
+export type SortId = "best" | "price-asc" | "price-desc" | "newest" | "rating";
 
 export const SORT_OPTIONS: { id: SortId; label: string }[] = [
   { id: "best", label: "Best-selling" },
   { id: "price-asc", label: "Price low to high" },
   { id: "price-desc", label: "Price high to low" },
   { id: "newest", label: "Newest" },
+  { id: "rating", label: "Customer rating" },
+];
+
+export type MinRating = 3 | 4;
+
+// "rating=4" keeps items rated 4 or more
+export const RATING_OPTIONS: { value: MinRating; label: string }[] = [
+  { value: 4, label: "4 stars & up" },
+  { value: 3, label: "3 stars & up" },
 ];
 
 export interface ListingQuery {
@@ -23,6 +32,7 @@ export interface ListingQuery {
   stores: string[]; // store slugs, A to Z
   inStock: boolean;
   onSale: boolean;
+  minRating: MinRating | null;
 }
 
 export const EMPTY_QUERY: ListingQuery = {
@@ -34,6 +44,7 @@ export const EMPTY_QUERY: ListingQuery = {
   stores: [],
   inStock: false,
   onSale: false,
+  minRating: null,
 };
 
 const MAX_Q_LENGTH = 100;
@@ -50,6 +61,9 @@ const cleanQ = (q: string) => q.trim().slice(0, MAX_Q_LENGTH);
 
 const readPrice = (value: string | null): number | null =>
   value !== null && PRICE.test(value) ? Number(value) : null;
+
+const readMinRating = (value: string | null): MinRating | null =>
+  RATING_OPTIONS.find((option) => String(option.value) === value)?.value ?? null;
 
 // deduplicated, A to Z
 const sortedSlugs = (slugs: string[]) => [...new Set(slugs)].sort();
@@ -78,6 +92,7 @@ export const parseListingQuery = (
     stores: sortedSlugs(stores),
     inStock: params.get("instock") === "1",
     onSale: params.get("sale") === "1",
+    minRating: readMinRating(params.get("rating")),
   };
 };
 
@@ -95,6 +110,7 @@ export const serializeListingQuery = (query: ListingQuery): string => {
   if (stores.length) parts.push(`store=${stores.join(",")}`);
   if (query.inStock) parts.push("instock=1");
   if (query.onSale) parts.push("sale=1");
+  if (query.minRating !== null) parts.push(`rating=${query.minRating}`);
   return parts.join("&");
 };
 
@@ -111,4 +127,5 @@ export const activeFilterCount = (query: ListingQuery): number =>
   query.stores.length +
   (query.inStock ? 1 : 0) +
   (query.onSale ? 1 : 0) +
+  (query.minRating !== null ? 1 : 0) +
   (query.category ? 1 : 0);

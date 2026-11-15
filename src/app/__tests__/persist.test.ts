@@ -87,6 +87,41 @@ describe("saved data", () => {
     expect(loadState()).toEqual({ state: { ...seed, orders }, droppedOld: false });
   });
 
+  it("round-trips reviews", () => {
+    const seed = buildSeed(0);
+    const reviews = [
+      ...seed.reviews,
+      { ...seed.reviews[1], id: "rev-new", shipmentId: "ship-x", text: "seed:mug", editedAt: 7 },
+    ];
+    expect(seed.reviews.some(({ reply }) => reply)).toBe(true);
+    saveState({ ...seed, reviews });
+    expect(loadState()).toEqual({ state: { ...seed, reviews }, droppedOld: false });
+  });
+
+  it("a v2 save without reviews keeps the visitor's data", () => {
+    const seed = buildSeed(0);
+    const accounts = seed.accounts.map((account) =>
+      account.id === "acc-ahmed" ? { ...account, name: "Ahmed K." } : account,
+    );
+    saveState({ ...seed, accounts });
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}");
+    expect(saved.version).toBe(2);
+    delete saved.reviews;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+    const loaded = loadState();
+    expect(loaded.droppedOld).toBe(false);
+    expect(loaded.state?.reviews).toEqual([]);
+    expect(loaded.state?.accounts).toEqual(accounts);
+  });
+
+  it("reviews that aren't an array drop the save", () => {
+    saveState(buildSeed(0));
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}");
+    saved.reviews = { "rev-1": {} };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+    expect(loadState()).toEqual({ state: undefined, droppedOld: true });
+  });
+
   it("starts fresh with nothing saved", () =>
     expect(loadState()).toEqual({ state: undefined, droppedOld: false }));
 });

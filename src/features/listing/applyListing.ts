@@ -1,14 +1,15 @@
 import { CATEGORIES, CategoryId } from "../../constant/categories";
 import { isOnSale } from "../pricing";
-import { Item, Store } from "../types";
+import { Item, RatingSummary, Store } from "../types";
 import { EMPTY_QUERY, ListingQuery } from "./listingQuery";
 
 // Filters, sorts and counts a listing's items for a ListingQuery. Pure: the
-// pages pass the stores and the units sold in.
+// pages pass the stores, the units sold and the ratings in.
 
 export interface ListingContext {
   storesById: Record<string, Store>;
   unitsSold: Record<string, number>;
+  ratings: Record<string, RatingSummary>; // rated items only
 }
 
 // Every lower-cased term must appear in the name, description or store name.
@@ -60,6 +61,9 @@ const filterItems = (
       return false;
     if (skip !== "inStock" && query.inStock && item.stockNum <= 0) return false;
     if (skip !== "onSale" && query.onSale && !isOnSale(item)) return false;
+    // last; no facet skips it
+    if (query.minRating !== null && (ctx.ratings[item.id]?.average ?? 0) < query.minRating)
+      return false;
     return true;
   });
 };
@@ -67,11 +71,23 @@ const filterItems = (
 const byNameThenId = (a: Item, b: Item) =>
   a.name.localeCompare(b.name, "en") || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
+// Highest average first, then the most reviews; unrated items last
+const byRating = (ctx: ListingContext) => (a: Item, b: Item) => {
+  const ra = ctx.ratings[a.id];
+  const rb = ctx.ratings[b.id];
+  if (!ra || !rb) return (ra ? 0 : 1) - (rb ? 0 : 1);
+  return rb.average - ra.average || rb.count - ra.count;
+};
+
 const sortItems = (
   items: Item[],
   sort: ListingQuery["sort"],
   ctx: ListingContext,
 ): Item[] => {
+  if (sort === "rating") {
+    const rating = byRating(ctx);
+    return [...items].sort((a, b) => rating(a, b) || byNameThenId(a, b));
+  }
   const key = (item: Item): number => {
     switch (sort) {
       case "best":

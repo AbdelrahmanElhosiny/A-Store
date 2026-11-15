@@ -297,3 +297,55 @@ it("a stale approve warns", async () => {
   expect(await screen.findByText("This order has moved on since you opened it.")).toBeInTheDocument();
   expect(backpackStock()).toBe(8);
 });
+
+// -----------------
+// Reviews
+// -----------------
+const lineOf = (name: string) => within(screen.getByText(name).closest("li.line") as HTMLElement);
+
+it("a reviewed line shows the review and Reply", async () => {
+  await renderOrder("acc-karim", "A-10007");
+  const backpack = lineOf("City backpack");
+  expect(backpack.getByRole("img", { name: "5 out of 5 stars" })).toBeInTheDocument();
+  expect(backpack.getByText("Ahmed")).toBeInTheDocument();
+  expect(backpack.getByText("Fits a 14 inch laptop and still looks neat on the bike.")).toBeInTheDocument();
+  expect(backpack.getByRole("button", { name: "Reply" })).toBeInTheDocument();
+});
+
+it("reply to a review", async () => {
+  const { user, store } = await renderOrder("acc-karim", "A-10007");
+  await user.click(lineOf("City backpack").getByRole("button", { name: "Reply" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Reply to Ahmed" }));
+  const field = dialog.getByRole("textbox", { name: "Your reply" });
+  expect(field).toHaveAttribute("maxlength", "500");
+  expect(dialog.getByText("Your reply is public and locks the review.")).toBeInTheDocument();
+  await user.click(dialog.getByRole("button", { name: "Post reply" }));
+  expect(await dialog.findByText("Write a reply")).toBeInTheDocument();
+  await user.type(field, "x");
+  await user.click(dialog.getByRole("button", { name: "Post reply" }));
+  expect(await dialog.findByText("At least 2 characters")).toBeInTheDocument();
+  await user.clear(field);
+  await user.type(field, " Thanks, Ahmed! ");
+  await user.click(dialog.getByRole("button", { name: "Post reply" }));
+  expect(await screen.findByText("Reply posted")).toBeInTheDocument();
+  finishTransitions();
+  const backpack = lineOf("City backpack");
+  expect(backpack.getByText("Reply from Carry Co.")).toBeInTheDocument();
+  expect(backpack.getByText("Thanks, Ahmed!")).toBeInTheDocument();
+  expect(backpack.queryByRole("button", { name: "Reply" })).toBeNull();
+  // the Reply button is gone, and a delivered order has no next step: the heading
+  expect(screen.getByRole("heading", { name: "Order A-10007", level: 2 })).toHaveFocus();
+  expect(store.getState().reviews.find(({ id }) => id === "rev-A-10007-cc-1")!.reply?.text).toBe("Thanks, Ahmed!");
+});
+
+it("a replied review has no Reply; an unreviewed line shows nothing", async () => {
+  await renderOrder("acc-mona", "A-10001");
+  const watch = lineOf("Field watch, 38 mm");
+  expect(watch.getByText("Reply from Tick & Tock")).toBeInTheDocument();
+  expect(watch.getByText("Thank you, Ahmed. Glad it suits you.")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Reply" })).toBeNull();
+  cleanup();
+  await renderOrder("acc-youssef", "A-10004");
+  expect(screen.queryByRole("img", { name: /out of 5 stars/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Reply" })).toBeNull();
+});

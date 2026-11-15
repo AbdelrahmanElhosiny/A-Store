@@ -1,15 +1,17 @@
 import { SEED_IMAGES } from "../seed/images";
 import { SeedData } from "../seed/buildSeed";
 
-// The five data slices are saved in localStorage so a visitor's changes
-// survive a refresh. Bump VERSION when the saved shape changes: older data
-// is dropped, and the app says so once.
+// The data slices are saved in localStorage so a visitor's changes survive
+// a refresh. Bump VERSION when the saved shape changes: older data is
+// dropped, and the app says so once. A slice added since (reviews) is
+// optional instead, so a save from before it keeps the visitor's data.
 export const STORAGE_KEY = "a-store-data";
 const VERSION = 2;
 
 export type PersistedState = SeedData;
-interface SavedData extends PersistedState {
+interface SavedData extends Omit<PersistedState, "reviews"> {
   version: number;
+  reviews?: PersistedState["reviews"];
 }
 
 // The bundled seed pictures get a new hashed URL on every build, so they are
@@ -39,10 +41,12 @@ const fromSaved = (key: string, value: unknown) =>
     : value;
 
 // The shape, and the links the app relies on: who is signed in must be an
-// account of that role, and every store must belong to a seller.
+// account of that role, and every store must belong to a seller. The five
+// original slices must all be there; reviews, when there, is a list.
 const isValid = (data: Partial<SavedData>): data is SavedData => {
   if (
     data.version !== VERSION ||
+    (data.reviews !== undefined && !Array.isArray(data.reviews)) ||
     !Array.isArray(data.accounts) ||
     !Array.isArray(data.stores) ||
     !Array.isArray(data.items) ||
@@ -83,9 +87,9 @@ export const loadState = (): {
   try {
     const data = JSON.parse(raw, fromSaved) as Partial<SavedData>;
     if (!isValid(data)) return { state: undefined, droppedOld: true };
-    const { accounts, session, stores, items, orders } = data;
+    const { accounts, session, stores, items, orders, reviews } = data;
     return {
-      state: { accounts, session, stores, items, orders },
+      state: { accounts, session, stores, items, orders, reviews: reviews ?? [] },
       droppedOld: false,
     };
   } catch {
@@ -96,7 +100,7 @@ export const loadState = (): {
 // returns false when the browser refused to save (usually storage is full)
 export const saveState = (state: PersistedState): boolean => {
   try {
-    const { accounts, session, stores, items, orders } = state;
+    const { accounts, session, stores, items, orders, reviews } = state;
     const data: SavedData = {
       version: VERSION,
       accounts,
@@ -104,6 +108,7 @@ export const saveState = (state: PersistedState): boolean => {
       stores,
       items,
       orders,
+      reviews,
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data, toSaved));
     return true;

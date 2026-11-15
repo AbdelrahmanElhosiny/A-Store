@@ -20,6 +20,8 @@ interface Props {
   href?: string;
   // sits top-right over the picture, outside its link (the heart)
   overlay?: React.ReactNode;
+  // right under the name (the rating)
+  meta?: React.ReactNode;
 }
 
 // -----------------
@@ -33,6 +35,7 @@ const ProductCard: React.FC<Props> = ({
   isPriority = false,
   href,
   overlay,
+  meta,
 }) => {
   const { name, description, stockNum, image } = item;
   const [isLoaded, setIsLoaded] = useState(false);
@@ -94,6 +97,7 @@ const ProductCard: React.FC<Props> = ({
 
       <div className="body">
         <h3 className="name">{href ? <Link to={href}>{name}</Link> : name}</h3>
+        {meta}
         <p className="description">{description}</p>
         <PriceTag className="price" {...itemPriceProps(item)} />
         {children && <div className="actions">{children}</div>}

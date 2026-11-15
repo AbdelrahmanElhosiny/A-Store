@@ -2,6 +2,7 @@ import { PayloadAction, createSlice } from "@reduxjs/toolkit";
 import resetDemoData from "../app/resetDemoData";
 import { buildSeed, initialSeed } from "../seed/buildSeed";
 import type { AutoShipChange, CarrierName } from "./fulfilment";
+import { reviewAdded } from "./reviewsSlice";
 import { DELIVER_AFTER_MS } from "./shipmentStatus";
 import { Order, ReturnReasonId, Shipment, ShipmentStatus } from "./types";
 
@@ -152,6 +153,19 @@ const ordersSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder.addCase(resetDemoData, (_, { payload }) => buildSeed(payload.now).orders);
+    // A review covers every line of its item in the shipment (each variant).
+    // The reviews slice is the source of truth; reviewId is the future
+    // backend's link, and a line that already has one keeps it.
+    builder.addCase(reviewAdded, (state, { payload }) => {
+      const lines = state
+        .find(({ id }) => id === payload.orderId)
+        ?.shipments.find(({ id }) => id === payload.shipmentId)
+        ?.lines.filter(({ itemId }) => itemId === payload.itemId);
+      if (!lines?.length || lines.some(({ reviewId }) => reviewId !== undefined)) return;
+      lines.forEach((line) => {
+        line.reviewId = payload.id;
+      });
+    });
   },
 });
 

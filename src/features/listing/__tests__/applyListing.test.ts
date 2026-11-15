@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import keyBy from "lodash/keyBy";
 import { buildSeed } from "../../../seed/buildSeed";
+import { summarizeRatings } from "../../reviews";
 import { Item } from "../../types";
 import { EMPTY_QUERY, ListingQuery } from "../listingQuery";
 import { ListingContext, applyListing, facetCounts, matchesSearch } from "../applyListing";
@@ -16,7 +17,14 @@ seed.orders.forEach((order) =>
       }),
     ),
 );
-const ctx: ListingContext = { storesById: keyBy(seed.stores, "id"), unitsSold };
+// the seed's ratings, per item
+const ratings = Object.fromEntries(
+  [...new Set(seed.reviews.map(({ itemId }) => itemId))].map((itemId) => [
+    itemId,
+    summarizeRatings(seed.reviews.filter((review) => review.itemId === itemId)),
+  ]),
+);
+const ctx: ListingContext = { storesById: keyBy(seed.stores, "id"), unitsSold, ratings };
 const byName = (name: string) => seed.items.find((item) => item.name === name)!;
 const run = (query: Partial<ListingQuery>, items: Item[] = seed.items) =>
   applyListing(items, { ...EMPTY_QUERY, ...query }, ctx);
@@ -112,5 +120,53 @@ describe("applyListing", () => {
     expect(matchesSearch(backpack, "Carry Co.", "")).toBe(true);
     expect(matchesSearch({ ...backpack, name: "Red tote" }, "Carry Co.", "red bag")).toBe(false);
     expect(matchesSearch({ ...backpack, name: "Red bag" }, "Carry Co.", "red bag")).toBe(true);
+  });
+
+  it("customer rating sort", () => {
+    expect(names(run({ category: "watches", sort: "rating" }))).toEqual([
+      "Field watch, 38 mm",
+      "Minimal quartz watch",
+      "Chronograph, leather strap",
+      "Diver watch, steel",
+      "Kids' digital watch",
+      "Smart watch",
+    ]);
+    // a tie on the average goes to the item with more reviews, then by name
+    const base = byName("Ceramic mug");
+    const items: Item[] = [
+      { ...base, id: "x-none", name: "Alpha mug" },
+      { ...base, id: "x-one", name: "Bravo mug" },
+      { ...base, id: "x-two", name: "Zebra mug" },
+      { ...base, id: "x-low", name: "Charlie mug" },
+    ];
+    const rated = {
+      ...ctx,
+      ratings: {
+        "x-one": { average: 4.5, count: 1 },
+        "x-two": { average: 4.5, count: 2 },
+        "x-low": { average: 2, count: 9 },
+      },
+    };
+    expect(names(applyListing(items, { ...EMPTY_QUERY, sort: "rating" }, rated))).toEqual([
+      "Zebra mug",
+      "Bravo mug",
+      "Charlie mug",
+      "Alpha mug",
+    ]);
+  });
+
+  it("rating filter", () => {
+    expect(run({ category: "watches", minRating: 4 })).toHaveLength(2);
+    expect(run({ minRating: 4 })).toHaveLength(6);
+    expect(run({ minRating: 3 })).toHaveLength(7);
+    expect(names(run({ minRating: 3, stores: ["pocket-signal"] }))).toEqual(["Wireless earbuds"]);
+    // the facet counts apply it too
+    const facets = facetCounts(seed.items, { ...EMPTY_QUERY, minRating: 4 }, ctx);
+    expect(Object.fromEntries(facets.stores.map(({ store, count }) => [store.slug, count]))).toEqual({
+      "tick-tock": 2,
+      "carry-co": 3,
+      "pocket-signal": 0,
+      "hearth-lane": 1,
+    });
   });
 });

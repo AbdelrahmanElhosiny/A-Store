@@ -4,9 +4,15 @@ import styled from "@emotion/styled";
 import LocalShippingOutlinedIcon from "@mui/icons-material/LocalShippingOutlined";
 import { useAppSelector } from "../../app/hooks";
 import { deliveryText } from "../../features/delivery";
-import { selectStoreBySlug, selectStoreItems } from "../../features/selectors";
+import { NO_RATING } from "../../features/reviews";
+import {
+  selectRatingsByStore,
+  selectStoreBySlug,
+  selectStoreItems,
+} from "../../features/selectors";
 import { Store } from "../../features/types";
 import ProductListing from "../../components/listing/ProductListing";
+import RatingLine from "../../components/reviews/RatingLine";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
 import { media } from "../../styles/breakpoints";
 import font from "../../styles/font";
@@ -26,6 +32,7 @@ const sinceLabel = (since: number) =>
 const StoreView: React.FC<{ store: Store }> = ({ store }) => {
   useDocumentTitle(store.name);
   const items = useAppSelector((state) => selectStoreItems(state, store.id));
+  const rating = useAppSelector((state) => selectRatingsByStore(state)[store.id] ?? NO_RATING);
   // a banner that fails to load gives way to the logo band
   const [bannerFailed, setBannerFailed] = useState(false);
 
@@ -57,6 +64,7 @@ const StoreView: React.FC<{ store: Store }> = ({ store }) => {
         <div className="intro">
           <h2>{store.name}</h2>
           <p className="tagline">{store.tagline}</p>
+          <RatingLine summary={rating} />
           <p className="since">{sinceLabel(store.since)}</p>
           <p className="delivery">
             <LocalShippingOutlinedIcon fontSize="small" aria-hidden="true" />

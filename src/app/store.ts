@@ -12,6 +12,7 @@ import sessionSlice from "../features/sessionSlice";
 import storesSlice from "../features/storesSlice";
 import itemSlice from "../features/itemSlice";
 import ordersSlice from "../features/ordersSlice";
+import reviewsSlice from "../features/reviewsSlice";
 import notificationSlice, {
   showNotification,
 } from "../features/notificationSlice";
@@ -24,6 +25,7 @@ const rootReducer = combineReducers({
   stores: storesSlice,
   items: itemSlice,
   orders: ordersSlice,
+  reviews: reviewsSlice,
   notification: notificationSlice,
 });
 
@@ -62,6 +64,7 @@ const PERSISTED_KEYS: (keyof PersistedState)[] = [
   "stores",
   "items",
   "orders",
+  "reviews",
 ];
 let hasWarnedStorageFull = false;
 

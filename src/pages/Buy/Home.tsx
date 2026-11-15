@@ -10,6 +10,8 @@ import {
   selectCategoryCounts,
   selectDeals,
   selectNewArrivals,
+  selectRatingsByItem,
+  selectRatingsByStore,
   selectShopItems,
   selectStores,
   selectStoresById,
@@ -17,6 +19,7 @@ import {
 } from "../../features/selectors";
 import { applyListing } from "../../features/listing/applyListing";
 import { EMPTY_QUERY } from "../../features/listing/listingQuery";
+import { NO_RATING } from "../../features/reviews";
 import BuyCard from "../../components/BuyCard";
 import RecentlyViewedRow from "../../components/RecentlyViewedRow";
 import StoreCard from "../../components/StoreCard";
@@ -50,6 +53,8 @@ const Home = () => {
   const stores = useAppSelector(selectStores);
   const storesById = useAppSelector(selectStoresById);
   const unitsSold = useAppSelector(selectUnitsSoldByItem);
+  const ratings = useAppSelector(selectRatingsByItem);
+  const storeRatings = useAppSelector(selectRatingsByStore);
   const categoryCounts = useAppSelector(selectCategoryCounts);
   const newArrivals = useAppSelector(selectNewArrivals);
   const deals = useAppSelector(selectDeals);
@@ -67,10 +72,10 @@ const Home = () => {
         image: applyListing(
           items,
           { ...EMPTY_QUERY, category: id, inStock: true },
-          { storesById, unitsSold },
+          { storesById, unitsSold, ratings },
         )[0]?.image,
       })),
-    [items, storesById, unitsSold],
+    [items, storesById, unitsSold, ratings],
   );
   const productsPerStore = useMemo(() => countBy(items, "storeId"), [items]);
 
@@ -148,6 +153,7 @@ const Home = () => {
               <StoreCard
                 store={store}
                 productCount={productsPerStore[store.id] ?? 0}
+                rating={storeRatings[store.id] ?? NO_RATING}
               />
             </li>
           ))}

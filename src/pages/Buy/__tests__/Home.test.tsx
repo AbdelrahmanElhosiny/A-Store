@@ -1,6 +1,7 @@
 import { afterEach, expect, it } from "vitest";
 import { cleanup, screen, within } from "@testing-library/react";
 import Home from "../Home";
+import BuyCard from "../../../components/BuyCard";
 import { renderWithStore } from "../../../test/renderWithStore";
 import { buildSeed } from "../../../seed/buildSeed";
 
@@ -85,4 +86,28 @@ it("no row for a guest or an empty list", () => {
   unmount();
   renderWithStore(<Home />, { preloadedState: asBuyer("acc-omar") });
   expect(screen.queryByRole("heading", { name: "Recently viewed" })).not.toBeInTheDocument();
+});
+
+it("ratings on the store and product cards", () => {
+  renderWithStore(<Home />);
+  const carry = linksTo("/store/").find((link) => link.textContent?.includes("Carry Co."))!;
+  expect(within(carry).getByLabelText("Rated 4.3 out of 5 from 3 reviews")).toHaveTextContent("4.3 (3)");
+  const deals = screen.getByRole("region", { name: "Deals" });
+  const field = within(deals)
+    .getAllByRole("article")
+    .find((card) => within(card).queryByRole("heading", { name: "Field watch, 38 mm" }))!;
+  expect(within(field).getByLabelText("Rated 5.0 out of 5 from 1 review")).toHaveTextContent("5.0 (1)");
+  // under the name
+  const name = within(field).getByRole("heading", { level: 3 });
+  expect(
+    name.compareDocumentPosition(within(field).getByLabelText(/^Rated/)) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});
+
+it("an unrated item's card has no rating", () => {
+  const seed = buildSeed(Date.now());
+  const smartWatch = seed.items.find(({ id }) => id === "item-tt-smart-watch")!;
+  renderWithStore(<BuyCard item={smartWatch} />, { preloadedState: seed });
+  expect(screen.getByRole("heading", { name: "Smart watch" })).toBeInTheDocument();
+  expect(screen.queryByLabelText(/^Rated/)).toBeNull();
 });

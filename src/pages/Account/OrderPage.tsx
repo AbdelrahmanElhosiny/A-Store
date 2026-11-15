@@ -5,6 +5,8 @@ import CheckIcon from "@mui/icons-material/Check";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import LineName from "../../components/LineName";
 import ProductThumb from "../../components/ProductThumb";
+import ReviewDialog from "../../components/reviews/ReviewDialog";
+import StarRating from "../../components/reviews/StarRating";
 import { Button } from "@mui/material";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { ROUTES } from "../../constant/routes";
@@ -25,9 +27,12 @@ import {
   trackStepIndex,
 } from "../../features/orderView";
 import { canBuyerCancel, canRequestReturn, returnClosesAt } from "../../features/returns";
+import { editReview, submitReview } from "../../features/reviewActions";
+import { canReviewShipment, isFirstLineOfItem, reviewForLine } from "../../features/reviews";
 import {
   selectActiveBuyer,
   selectOrdersForBuyer,
+  selectReviews,
   selectStoresById,
 } from "../../features/selectors";
 import { effectiveStatus, orderSummaryStatus } from "../../features/shipmentStatus";
@@ -45,12 +50,15 @@ import ReturnDialog from "./components/ReturnDialog";
 
 const priceOrFree = (amount: number) => (amount === 0 ? "Free" : formatPrice(amount));
 
+const lineReviewId = (shipmentId: string, itemId: string) => `${shipmentId}-${itemId}-review`;
+
 // One order: who it goes to and how it's paid, then a card per store's
 // shipment with its own status line, since each store ships on its own.
 const OrderDetails: React.FC<{ order: Order }> = ({ order }) => {
   useDocumentTitle(`Order ${order.number}`);
   const { state } = useLocation();
   const storesById = useAppSelector(selectStoresById);
+  const reviews = useAppSelector(selectReviews);
   // the clock only ticks while a parcel is due to arrive
   const now = useNow(hasPendingDelivery([order], Date.now()));
   const dispatch = useAppDispatch();
@@ -96,6 +104,42 @@ const OrderDetails: React.FC<{ order: Order }> = ({ order }) => {
         : { type: "warning", message: "This order can no longer be returned." },
     );
   };
+  // The review dialog, for one item of one shipment: a new review, or the
+  // buyer's own one to edit. Kept on close, so its text holds as it fades.
+  const [reviewDialog, setReviewDialog] = useState<{
+    shipmentId: string;
+    itemId: string;
+    itemName: string;
+    review?: { id: string; stars: number; text: string };
+    isOpen: boolean;
+  } | null>(null);
+  const closeReviewDialog = () => setReviewDialog((current) => current && { ...current, isOpen: false });
+  const onReview = ({ stars, text }: { stars: number; text: string }) => {
+    if (!reviewDialog) return;
+    const { shipmentId, itemId, review } = reviewDialog;
+    closeReviewDialog();
+    if (review) {
+      const saved = dispatch(editReview({ reviewId: review.id, stars, text }));
+      showNotification(
+        saved
+          ? { type: "success", message: "Review updated" }
+          : { type: "warning", message: "This review is locked now, so it can't be changed." },
+      );
+      return;
+    }
+    const posted = dispatch(submitReview({ orderId: order.id, shipmentId, itemId, stars, text }));
+    showNotification(
+      posted
+        ? { type: "success", message: "Thanks, your review is posted." }
+        : { type: "warning", message: "This item can't be reviewed now." },
+    );
+    // "Write a review" has become "Edit review": focus it
+    if (posted)
+      requestAnimationFrame(() =>
+        document.getElementById(lineReviewId(shipmentId, itemId))?.querySelector("button")?.focus(),
+      );
+  };
+
   // set by checkout, for the order it just placed
   const placedNumber = (state as { placedNumber?: string } | null)?.placedNumber;
 
@@ -205,16 +249,70 @@ const OrderDetails: React.FC<{ order: Order }> = ({ order }) => {
                 </div>
 
                 <ul className="lines">
-                  {shipment.lines.map((line) => (
-                    <li className="line" key={lineKey(line)}>
-                      <ProductThumb className="thumb" name={line.name} image={line.image} />
-                      <LineName className="name" name={line.name} variantLabel={line.variantLabel} />
-                      <span className="qty">
-                        {line.quantity} × {formatPrice(line.price)}
-                      </span>
-                      <span className="line-total">{formatPrice(line.price * line.quantity)}</span>
-                    </li>
-                  ))}
+                  {shipment.lines.map((line, index) => {
+                    const nameId = `${shipment.id}-${lineKey(line)}-name`;
+                    // one review per item: its controls sit on the item's first line
+                    const hasReviewControls =
+                      canReviewShipment(shipment, now) && isFirstLineOfItem(shipment.lines, index);
+                    const review = hasReviewControls ? reviewForLine(reviews, shipment.id, line.itemId) : null;
+                    const openReview = () =>
+                      setReviewDialog({
+                        shipmentId: shipment.id,
+                        itemId: line.itemId,
+                        itemName: line.name,
+                        review: review ? { id: review.id, stars: review.stars, text: review.text } : undefined,
+                        isOpen: true,
+                      });
+                    return (
+                      <li className="line" key={lineKey(line)}>
+                        <ProductThumb className="thumb" name={line.name} image={line.image} />
+                        <LineName
+                          className="name"
+                          name={line.name}
+                          variantLabel={line.variantLabel}
+                          nameId={nameId}
+                        />
+                        <span className="qty">
+                          {line.quantity} × {formatPrice(line.price)}
+                        </span>
+                        <span className="line-total">{formatPrice(line.price * line.quantity)}</span>
+                        {hasReviewControls && (
+                          <div className="line-review" id={lineReviewId(shipment.id, line.itemId)}>
+                            {review ? (
+                              <>
+                                <p className="your-review">
+                                  <span>Your review</span>
+                                  <StarRating value={review.stars} />
+                                </p>
+                                {review.text && <p className="review-text">{review.text}</p>}
+                                {review.reply ? (
+                                  <p className="locked">{storeName} replied, so this review is locked.</p>
+                                ) : (
+                                  <Button
+                                    variant="text"
+                                    size="small"
+                                    aria-describedby={nameId}
+                                    onClick={openReview}
+                                  >
+                                    Edit review
+                                  </Button>
+                                )}
+                              </>
+                            ) : (
+                              <Button
+                                variant="outlined"
+                                size="small"
+                                aria-describedby={nameId}
+                                onClick={openReview}
+                              >
+                                Write a review
+                              </Button>
+                            )}
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
                 <p className="fee">Delivery: {priceOrFree(shipment.deliveryFee)}</p>
                 <div className="card-actions">
@@ -283,6 +381,13 @@ const OrderDetails: React.FC<{ order: Order }> = ({ order }) => {
         onClose={closeDialog}
         storeName={dialogStoreName}
         onSend={onReturn}
+      />
+      <ReviewDialog
+        isOpen={Boolean(reviewDialog?.isOpen)}
+        onClose={closeReviewDialog}
+        itemName={reviewDialog?.itemName ?? ""}
+        initial={reviewDialog?.review && { stars: reviewDialog.review.stars, text: reviewDialog.review.text }}
+        onSubmit={onReview}
       />
     </Holder>
   );
@@ -609,6 +714,41 @@ const Holder = styled.section`
     ${font.Bold}
     grid-area: total;
     text-align: right;
+  }
+
+  /* under the name, on a row of its own only when there is one */
+  .line-review {
+    grid-column: 2 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs) var(--space-m);
+    min-width: 0;
+
+    p {
+      margin: 0;
+    }
+  }
+
+  .your-review {
+    ${font.Bold}
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-s);
+    font-size: 0.9rem;
+  }
+
+  .review-text {
+    flex-basis: 100%;
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+  }
+
+  .locked {
+    flex-basis: 100%;
+    font-size: 0.85rem;
+    color: ${color.fgMuted};
   }
 
   ${media.phone} {

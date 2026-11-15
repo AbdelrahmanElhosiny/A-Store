@@ -225,3 +225,27 @@ it("the stock chip follows the store's low-stock threshold", () => {
   renderAt(ROUTES.category("watches"), { ...seed, stores });
   expect(diverStock()).toBe("Only 5 left");
 });
+
+it("sort by customer rating", () => {
+  renderAt(`${ROUTES.category("watches")}?sort=rating`);
+  expect(screen.getByRole("combobox", { name: /^Sort by/ })).toHaveTextContent("Customer rating");
+  const [first] = screen.getAllByRole("article");
+  expect(within(first).getByRole("heading", { level: 3 })).toHaveTextContent("Field watch, 38 mm");
+  expect(within(first).getByLabelText("Rated 5.0 out of 5 from 1 review")).toBeInTheDocument();
+});
+
+it("phone sheet: the rating sort and filter go in the draft", async () => {
+  setViewportWidth(360);
+  const user = userEvent.setup();
+  renderAt(ROUTES.category("watches"));
+  await user.click(screen.getByRole("button", { name: "Filter and sort" }));
+  const dialog = await screen.findByRole("dialog", { name: "Filter and sort" });
+  await user.click(within(dialog).getByRole("radio", { name: "Customer rating" }));
+  await user.click(within(dialog).getByRole("radio", { name: "4 stars & up" }));
+  expect(within(dialog).getByRole("button", { name: "Show 2 results" })).toBeInTheDocument();
+  expect(location()).toBe(ROUTES.category("watches"));
+  await user.click(within(dialog).getByRole("button", { name: "Show 2 results" }));
+  expect(location()).toBe(`${ROUTES.category("watches")}?sort=rating&rating=4`);
+  await waitForElementToBeRemoved(() => screen.queryByRole("dialog"));
+  expect(screen.getByRole("button", { name: "Filter and sort (1)" })).toBeInTheDocument();
+});

@@ -5,6 +5,7 @@ import type { RootState } from "../app/store";
 import { CATEGORIES, CategoryId } from "../constant/categories";
 import { lineKey } from "./cart";
 import { isOnSale, percentOff, priceRange } from "./pricing";
+import { reviewForLine, summarizeRatings } from "./reviews";
 import { countsAsSale } from "./shipmentStatus";
 import {
   Address,
@@ -12,6 +13,8 @@ import {
   Item,
   Order,
   PaymentMethod,
+  RatingSummary,
+  Review,
   SellerAccount,
   Shipment,
   Store,
@@ -276,3 +279,37 @@ export const selectRecentlyViewed = (state: RootState, excludeId?: string): Item
   const all = selectRecentlyViewedAll(state);
   return excludeId ? all.filter(({ id }) => id !== excludeId) : all;
 };
+
+// -----------------
+// Reviews
+// -----------------
+export const selectReviews = (state: RootState): Review[] => state.reviews;
+
+// newest first
+export const selectReviewsForItem = createSelector(
+  [selectReviews, (_: RootState, itemId: string) => itemId],
+  (reviews, itemId): Review[] =>
+    reviews
+      .filter((review) => review.itemId === itemId)
+      .sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
+);
+
+export const selectReviewForLine = (state: RootState, shipmentId: string, itemId: string): Review | null =>
+  reviewForLine(selectReviews(state), shipmentId, itemId);
+
+const summarizeBy = (reviews: Review[], key: "itemId" | "storeId"): Record<string, RatingSummary> => {
+  const groups: Record<string, Review[]> = {};
+  reviews.forEach((review) => {
+    (groups[review[key]] ??= []).push(review);
+  });
+  return Object.fromEntries(Object.entries(groups).map(([id, group]) => [id, summarizeRatings(group)]));
+};
+
+// rated items only: an item with no reviews has no entry
+export const selectRatingsByItem = createSelector([selectReviews], (reviews) =>
+  summarizeBy(reviews, "itemId"),
+);
+
+export const selectRatingsByStore = createSelector([selectReviews], (reviews) =>
+  summarizeBy(reviews, "storeId"),
+);

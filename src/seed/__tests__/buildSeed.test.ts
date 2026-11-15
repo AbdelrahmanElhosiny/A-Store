@@ -332,4 +332,44 @@ describe("buildSeed", () => {
       .filter(({ id }) => id !== "pm-omar-declines")
       .forEach((method) => expect("declines" in method).toBe(false));
   });
+
+  it("seed reviews line up", () => {
+    const now = Date.UTC(2026, 10, 14);
+    const dated = buildSeed(now);
+    const shipments = dated.orders.flatMap((order) => order.shipments.map((shipment) => ({ order, shipment })));
+    expect(dated.reviews).toHaveLength(8);
+
+    const lines = shipments.flatMap(({ shipment }) => shipment.lines.map((line) => ({ shipment, line })));
+    const reviewed = lines.filter(({ line }) => line.reviewId !== undefined);
+    expect(reviewed).toHaveLength(8);
+    reviewed.forEach(({ shipment, line }) => {
+      const review = dated.reviews.find(({ id }) => id === line.reviewId);
+      expect(review).toMatchObject({ shipmentId: shipment.id, itemId: line.itemId, storeId: shipment.storeId });
+    });
+
+    dated.reviews.forEach((review) => {
+      const { order, shipment } = shipments.find(({ shipment }) => shipment.id === review.shipmentId)!;
+      expect(shipment.status).toBe("delivered");
+      expect(review.orderId).toBe(order.id);
+      expect(review.buyerId).toBe(order.buyerId);
+      expect(review.authorName).toBe(buyers.find(({ id }) => id === order.buyerId)!.name);
+      expect(review.createdAt).toBe(order.placedAt + 2 * 86_400_000);
+      if (review.reply) expect(review.reply.at).toBe(order.placedAt + 3 * 86_400_000);
+    });
+    expect(dated.reviews.filter(({ reply }) => reply)).toHaveLength(2);
+
+    expect(dated.reviews.map(({ id, authorName, stars }) => [id, authorName, stars])).toEqual([
+      ["rev-A-10001-tt-1", "Ahmed", 5],
+      ["rev-A-10002-cc-1", "Omar", 4],
+      ["rev-A-10002-hl-1", "Omar", 5],
+      ["rev-A-10003-ps-1", "Nour", 3],
+      ["rev-A-10004-cc-1", "Ahmed", 4],
+      ["rev-A-10005-tt-1", "Omar", 4],
+      ["rev-A-10006-hl-2", "Nour", 2],
+      ["rev-A-10007-cc-1", "Ahmed", 5],
+    ]);
+    const lamp = dated.reviews.find(({ id }) => id === "rev-A-10006-hl-2")!;
+    expect(lamp.itemId).toBe("item-hl-desk-lamp");
+    expect(lamp.reply?.text).toBe("Sorry about that, Nour. A quarter turn on the hinge screw stops the drift.");
+  });
 });

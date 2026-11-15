@@ -4,6 +4,7 @@ import CloseIcon from "@mui/icons-material/Close";
 import { categoryLabel } from "../../constant/categories";
 import {
   ListingQuery,
+  RATING_OPTIONS,
   clearFilters,
 } from "../../features/listing/listingQuery";
 import { Store } from "../../features/types";
@@ -52,6 +53,13 @@ const FilterChips: React.FC<Props> = ({ query, storesById, onChange }) => {
       }),
     });
   });
+  const rating = RATING_OPTIONS.find(({ value }) => value === query.minRating);
+  if (rating)
+    chips.push({
+      key: "rating",
+      label: rating.label,
+      remove: () => ({ ...query, minRating: null }),
+    });
   if (query.inStock)
     chips.push({
       key: "instock",

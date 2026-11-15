@@ -1061,3 +1061,61 @@ Browser checks not run, at 360 px and 1280 px:
 3. Buy a Carry Co. item, ship it as Karim, wait 30 s and ask to return it. Approve it as Karim: the dashboard revenue drops by its total.
 
 **Changed by hand:** —
+
+## 34. Reviews and ratings: stars after delivery, one locking seller reply, rating sort and filter (Claude Code)
+
+**Prompt:** Implement Phase F part 2, Task 24 (spec task 24): one review per item per delivered shipment, stars 1 to 5 and optional text, editable until the store's one public reply locks it. Ratings show on the product page, the cards, the store page and both order pages, with a "Customer rating" sort and a rating filter on the listings.
+
+**Changes**
+- Types: `Review` and `RatingSummary`. `SeedData` gains `reviews`.
+- `reviewsSlice` (the source of truth; reset rebuilds `buildSeed(now).reviews`):
+  - `reviewAdded` is a no-op when the shipment already has a review of that item.
+  - `reviewEdited` and `reviewReplied` are no-ops once there is a reply.
+  - Times come in the payload.
+- `ordersSlice` listens for `reviewAdded` and writes `reviewId` on every line of that item in the shipment (each variant). Nothing reads it to decide anything.
+- `reviews.ts` (pure):
+  - `REVIEW_TEXT_MAX` (500) and the reply's 2 to 500.
+  - `summarizeRatings` (average to one decimal) and `NO_RATING`.
+  - `ratingText` ("4.5 out of 5 (2 reviews)", "No reviews yet") and `ratingLabel` ("Rated 4.3 out of 5 from 3 reviews").
+  - `canReviewShipment`: effective delivered, return-requested or returned.
+  - `reviewForLine` and `isFirstLineOfItem`, which the selector and both order pages share.
+- `reviewActions.ts`. Each thunk returns `null` or `false` without dispatching when a check fails.
+  - `submitReview`: the active buyer's order, a line of that item in the shipment, reviewable, no review yet, whole stars 1 to 5, trimmed text of up to 500 characters. The id is `rev-` + uuid and `authorName` is the account name.
+  - `editReview`: the author only, no reply yet, the same stars and text checks.
+  - `replyToReview`: the active store's review, no reply yet, 2 to 500 characters after trimming.
+- Selectors: `selectReviews`, `selectReviewsForItem` (newest first), `selectReviewForLine`, `selectRatingsByItem` (rated items only) and `selectRatingsByStore`.
+- Seed: `seedReviews.ts` holds the eight seed reviews, two of them with replies. `createdAt` is `placedAt` + 2 days and a reply is `placedAt` + 3 days. `buildSeed` writes each line's `reviewId`. Prices, stock, totals and revenue are unchanged.
+- Persist: `reviews` is saved and watched by reference. A save without it loads as `reviews: []` and keeps the visitor's data; one whose `reviews` isn't an array is dropped. The five original keys are still required, and `VERSION` stays 2.
+- Listing:
+  - `SortId` gains `"rating"` ("Customer rating", last). It sorts by average, then count, with unrated items last, and ties by name then id.
+  - `ListingQuery.minRating` (`?rating=4|3`, anything else `null`) is written last, counted by `activeFilterCount` and dropped by `clearFilters`.
+  - `ListingContext.ratings`. The filter runs last, so the facet counts apply it.
+  - `FilterPanel` has a "Customer rating" radio group (Any rating, 4 stars & up, 3 stars & up) between Store and Availability. `FilterChips` labels its chip with the option's label. The phone sheet's draft carries it through `FilterPanel`, so `FilterSheet` needed no change.
+- Components in `src/components/reviews/`:
+  - `StarRating`: `role="img"`, the MUI Star, StarHalf and StarBorder icons in `color.yellow`, to the nearest half.
+  - `StarInput`: the "Your rating" radio group, "1 star" to "5 stars".
+  - `RatingLine`: the long form is stars plus `ratingText`. The short form is one star and "4.3 (3)", labelled with `ratingLabel`, and renders nothing at 0 reviews.
+  - `ReviewList`: stars, the account name, the day, the text and "Reply from <store>".
+  - `ReviewDialog` and `ReplyDialog`: Formik and yup in `AppDialog`, with `FocusFirstError`.
+- Pages:
+  - `BuyCard` (through a new `meta` slot on `ProductCard`) and `StoreCard` show the short rating under the name.
+  - `Product` shows the long rating under the name. A "Customer reviews" section (h3) sits before "More from", with an empty text when there are none.
+  - `StorePage` shows the long rating under the tagline.
+- Buyer `OrderPage`: on the first line of each item of a reviewable shipment:
+  - With no review: "Write a review".
+  - With a review: "Your review", its stars and text, then "Edit review", or "<store> replied, so this review is locked." once replied.
+  - The toasts are "Thanks, your review is posted." and "Review updated". The buttons are described by the line's name (`LineName` gained `nameId`). After a first post, focus moves to the new "Edit review".
+- `SellerOrderPage`: each reviewed line shows the review and, while it has no reply, "Reply" (`ReplyDialog`, "Reply posted"). The focus-after-move code is now a shared `refocus`, so after a reply focus lands on the order heading.
+
+**Check:**
+- RED for the pure, slice and persist tests (`npx vitest run src/features src/app src/seed`): 10 failed, and `reviews.test.ts` and `applyListing.test.ts` failed to import.
+- RED for the page tests: 17 failed. One new test already passed, because it only asserts that an unrated card has no rating.
+- `npm test` (847 tests), `npm run lint` (max-warnings 0) and `npm run build` pass. The only stderr is the known Emotion "already loaded" warning.
+
+Browser checks not run, at 360 px and 1280 px:
+1. The rating sort and the 4-stars filter on `/search`.
+2. As Ahmed, review the phone case. As Youssef, reply on A-10004. As Ahmed, "Edit review" is gone.
+3. The product page shows the new average.
+4. Reset demo data brings back the eight seed reviews.
+
+**Changed by hand:** —

@@ -7,6 +7,7 @@ import TuneIcon from "@mui/icons-material/Tune";
 import { AnimatePresence, m } from "motion/react";
 import { useAppSelector } from "../../app/hooks";
 import {
+  selectRatingsByItem,
   selectStoresById,
   selectUnitsSoldByItem,
 } from "../../features/selectors";
@@ -62,6 +63,7 @@ const ProductListing: React.FC<Props> = ({
   const { query: urlQuery, setQuery } = useListingQuery();
   const storesById = useAppSelector(selectStoresById);
   const unitsSold = useAppSelector(selectUnitsSoldByItem);
+  const ratings = useAppSelector(selectRatingsByItem);
   const isPhone = useIsPhone();
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [draft, setDraft] = useState<ListingQuery>(urlQuery);
@@ -71,8 +73,8 @@ const ProductListing: React.FC<Props> = ({
   useEffect(() => setIsSheetOpen(false), [locationKey]);
 
   const ctx: ListingContext = useMemo(
-    () => ({ storesById, unitsSold }),
-    [storesById, unitsSold],
+    () => ({ storesById, unitsSold, ratings }),
+    [storesById, unitsSold, ratings],
   );
 
   // What this page filters by: only known stores, and the category or

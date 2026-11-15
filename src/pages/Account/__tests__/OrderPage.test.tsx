@@ -257,3 +257,123 @@ it("window closed", () => {
   expect(card("Tick & Tock").queryByRole("button", { name: "Request a return" })).toBeNull();
   expect(card("Tick & Tock").getByText(`Returns closed ${formatDay(closesAt)}`)).toBeInTheDocument();
 });
+
+// -----------------
+// Reviews
+// -----------------
+// a line of a card, by the item's name
+const lineOf = (store: string, name: string) =>
+  within(card(store).getByText(name).closest("li")!);
+
+it("review controls on delivered lines", () => {
+  renderOrder("acc-ahmed", byNumber("A-10004"));
+  const phoneCase = lineOf("Pocket Signal", "Clear phone case");
+  expect(phoneCase.getByRole("button", { name: "Write a review" })).toBeInTheDocument();
+  expect(phoneCase.queryByText("Your review")).toBeNull();
+
+  const wallet = lineOf("Carry Co.", "Leather wallet");
+  expect(wallet.getByText("Your review")).toBeInTheDocument();
+  expect(wallet.getByRole("img", { name: "4 out of 5 stars" })).toBeInTheDocument();
+  expect(wallet.getByText("Slim and well stitched. Six cards fit comfortably.")).toBeInTheDocument();
+  expect(wallet.getByRole("button", { name: "Edit review" })).toBeInTheDocument();
+  expect(wallet.queryByRole("button", { name: "Write a review" })).toBeNull();
+});
+
+it("a replied review is locked", () => {
+  renderOrder("acc-ahmed", byNumber("A-10001"));
+  const watch = lineOf("Tick & Tock", "Field watch, 38 mm");
+  expect(watch.getByText("Your review")).toBeInTheDocument();
+  expect(watch.getByText("Tick & Tock replied, so this review is locked.")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Edit review" })).toBeNull();
+});
+
+it("nothing to review before delivery", () => {
+  renderOrder("acc-ahmed", byNumber("A-10010"));
+  expect(screen.queryByRole("button", { name: "Write a review" })).toBeNull();
+  cleanup();
+  renderOrder("acc-omar", byNumber("A-10008"));
+  expect(card("Pocket Signal").queryByRole("button", { name: "Write a review" })).toBeNull();
+  expect(card("Tick & Tock").getByRole("button", { name: "Write a review" })).toBeInTheDocument();
+});
+
+it("write a review", async () => {
+  const { store, order } = renderOrder("acc-ahmed", byNumber("A-10004"));
+  await userEvent.click(lineOf("Pocket Signal", "Clear phone case").getByRole("button", { name: "Write a review" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Review Clear phone case" }));
+  const group = dialog.getByRole("radiogroup", { name: "Your rating" });
+  expect(within(group).getAllByRole("radio").map((radio) => radio.getAttribute("aria-label"))).toEqual([
+    "1 star",
+    "2 stars",
+    "3 stars",
+    "4 stars",
+    "5 stars",
+  ]);
+  const text = dialog.getByRole("textbox", { name: "Your review (optional)" });
+  expect(text).toHaveAttribute("maxlength", "500");
+
+  await userEvent.click(dialog.getByRole("button", { name: "Post review" }));
+  expect(await dialog.findByText("Pick a star rating")).toBeInTheDocument();
+  await waitFor(() => expect(dialog.getByRole("radio", { name: "1 star" })).toHaveFocus());
+  expect(store.getState().reviews).toHaveLength(8);
+
+  await userEvent.click(dialog.getByRole("radio", { name: "4 stars" }));
+  await userEvent.type(text, "  Fits well  ");
+  await userEvent.click(dialog.getByRole("button", { name: "Post review" }));
+  await dialogGone();
+  expect(notification(store)).toBe("Thanks, your review is posted.");
+  const posted = store.getState().reviews.find(({ shipmentId }) => shipmentId === order!.shipments[0].id)!;
+  expect(posted).toMatchObject({ stars: 4, text: "Fits well", authorName: "Ahmed" });
+  const phoneCase = lineOf("Pocket Signal", "Clear phone case");
+  expect(phoneCase.getByText("Your review")).toBeInTheDocument();
+  expect(phoneCase.getByRole("img", { name: "4 out of 5 stars" })).toBeInTheDocument();
+  // "Write a review" is gone: focus lands on its replacement
+  await waitFor(() => expect(phoneCase.getByRole("button", { name: "Edit review" })).toHaveFocus());
+});
+
+it("edit a review", async () => {
+  const { store } = renderOrder("acc-ahmed", byNumber("A-10004"));
+  await userEvent.click(lineOf("Carry Co.", "Leather wallet").getByRole("button", { name: "Edit review" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Review Leather wallet" }));
+  expect(dialog.getByRole("radio", { name: "4 stars" })).toBeChecked();
+  const text = dialog.getByRole("textbox", { name: "Your review (optional)" });
+  expect(text).toHaveValue("Slim and well stitched. Six cards fit comfortably.");
+  await userEvent.click(dialog.getByRole("radio", { name: "3 stars" }));
+  await userEvent.clear(text);
+  await userEvent.type(text, "The stitching came loose.");
+  await userEvent.click(dialog.getByRole("button", { name: "Save review" }));
+  await dialogGone();
+  expect(notification(store)).toBe("Review updated");
+  expect(store.getState().reviews.find(({ id }) => id === "rev-A-10004-cc-1")).toMatchObject({
+    stars: 3,
+    text: "The stitching came loose.",
+  });
+  expect(lineOf("Carry Co.", "Leather wallet").getByRole("img", { name: "3 out of 5 stars" })).toBeInTheDocument();
+});
+
+it("one review per item: two variants of it share the first line's controls", () => {
+  const seed = buildSeed(Date.now());
+  const tote = seed.items.find(({ id }) => id === "item-cc-canvas-tote")!;
+  const extra: Order = {
+    ...seed.orders.find(({ number }) => number === "A-10007")!,
+    id: "order-two-totes",
+    number: "A-10099",
+  };
+  extra.shipments = [
+    {
+      ...extra.shipments[0],
+      id: "ship-two-totes",
+      lines: tote.variants!.slice(0, 2).map((variant) => ({
+        itemId: tote.id,
+        variantId: variant.id,
+        variantLabel: variant.values.join(" / "),
+        name: tote.name,
+        price: variant.price,
+        quantity: 1,
+      })),
+    },
+  ];
+  renderOrder("acc-ahmed", () => extra, { extra: [extra] });
+  expect(card("Carry Co.").getAllByRole("button", { name: "Write a review" })).toHaveLength(1);
+  const [first] = card("Carry Co.").getAllByText("Canvas tote");
+  expect(within(first.closest("li")!).getByRole("button", { name: "Write a review" })).toBeInTheDocument();
+});

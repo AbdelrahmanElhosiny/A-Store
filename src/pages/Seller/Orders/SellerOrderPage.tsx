@@ -5,7 +5,9 @@ import { Button } from "@mui/material";
 import ConfirmDialog from "../../../components/ConfirmDialog";
 import LineName from "../../../components/LineName";
 import ProductThumb from "../../../components/ProductThumb";
-import { useAppDispatch } from "../../../app/hooks";
+import ReplyDialog from "../../../components/reviews/ReplyDialog";
+import ReviewList from "../../../components/reviews/ReviewList";
+import { useAppDispatch, useAppSelector } from "../../../app/hooks";
 import { ROUTES } from "../../../constant/routes";
 import { lineKey } from "../../../features/cart";
 import { CarrierName, effectiveHistory } from "../../../features/fulfilment";
@@ -26,12 +28,15 @@ import {
   shipmentUnits,
 } from "../../../features/sellerOrders";
 import { returnReasonLabel } from "../../../features/returns";
+import { isFirstLineOfItem, reviewForLine } from "../../../features/reviews";
+import { replyToReview } from "../../../features/reviewActions";
+import { selectReviews } from "../../../features/selectors";
 import { effectiveStatus } from "../../../features/shipmentStatus";
 import { StatusEvent } from "../../../features/types";
 import useDocumentTitle from "../../../hooks/useDocumentTitle";
 import useNotification from "../../../hooks/useNotification";
 import useNow from "../../../hooks/useNow";
-import { useStoreShipments } from "../../../hooks/useSellerStore";
+import { useSellerStore, useStoreShipments } from "../../../hooks/useSellerStore";
 import { media } from "../../../styles/breakpoints";
 import font from "../../../styles/font";
 import { color } from "../../../styles/tokens";
@@ -61,6 +66,12 @@ const OrderDetails: React.FC<{ entry: StoreShipment }> = ({ entry }) => {
   const now = useNow(true);
   const [dialog, setDialog] = useState<"ship" | "cancel" | "approve" | "decline" | null>(null);
   const returnHeadingId = useId();
+  const store = useSellerStore();
+  const reviews = useAppSelector(selectReviews);
+  // the review being answered; kept on close, so the title holds as it fades
+  const [replyTo, setReplyTo] = useState<{ reviewId: string; authorName: string; isOpen: boolean } | null>(
+    null,
+  );
 
   const status = effectiveStatus(shipment, now);
   const ref = { orderId: order.id, shipmentId: shipment.id };
@@ -70,10 +81,9 @@ const OrderDetails: React.FC<{ entry: StoreShipment }> = ({ entry }) => {
   // every move goes through a thunk that checks the shipment first; false
   // means it moved on (Auto-ship, another tab, the clock) since the page drew
   const holderRef = useRef<HTMLElement>(null);
-  const report = (moved: boolean, message: string) => {
-    showNotification(moved ? { type: "success", message } : { type: "warning", message: MOVED_ON });
-    // The pressed button (or the dialog's) is gone: focus the next step,
-    // or the heading once there's nothing left to do.
+  // The pressed button (or the dialog's) is gone: focus the next step, or
+  // the heading once there's nothing left to do.
+  const refocus = () =>
     requestAnimationFrame(() => {
       const page = holderRef.current;
       if (!page || page.contains(document.activeElement)) return;
@@ -83,6 +93,9 @@ const OrderDetails: React.FC<{ entry: StoreShipment }> = ({ entry }) => {
       if (next.tagName === "H2") next.tabIndex = -1;
       next.focus({ preventScroll: true });
     });
+  const report = (moved: boolean, message: string) => {
+    showNotification(moved ? { type: "success", message } : { type: "warning", message: MOVED_ON });
+    refocus();
   };
 
   const pack = () =>
@@ -107,6 +120,19 @@ const OrderDetails: React.FC<{ entry: StoreShipment }> = ({ entry }) => {
   const decline = (note: string) => {
     setDialog(null);
     report(dispatch(declineShipmentReturn(ref, note)), `Return for ${order.number} declined.`);
+  };
+
+  // the reply is public and final: false means another tab answered first
+  const reply = (text: string) => {
+    if (!replyTo) return;
+    setReplyTo({ ...replyTo, isOpen: false });
+    const posted = dispatch(replyToReview({ reviewId: replyTo.reviewId, text }));
+    showNotification(
+      posted
+        ? { type: "success", message: "Reply posted" }
+        : { type: "warning", message: "This review already has a reply." },
+    );
+    refocus();
   };
 
   const canCancel = status === "placed" || status === "packed";
@@ -222,16 +248,45 @@ const OrderDetails: React.FC<{ entry: StoreShipment }> = ({ entry }) => {
       <section className="box">
         <h3>Items</h3>
         <ul className="lines">
-          {shipment.lines.map((line) => (
-            <li className="line" key={lineKey(line)}>
-              <ProductThumb className="thumb" name={line.name} image={line.image} />
-              <LineName className="name" name={line.name} variantLabel={line.variantLabel} />
-              <span className="qty">
-                {line.quantity} × {formatPrice(line.price)}
-              </span>
-              <span className="line-total">{formatPrice(line.price * line.quantity)}</span>
-            </li>
-          ))}
+          {shipment.lines.map((line, index) => {
+            // one review per item: it shows on the item's first line
+            const review = isFirstLineOfItem(shipment.lines, index)
+              ? reviewForLine(reviews, shipment.id, line.itemId)
+              : null;
+            const nameId = `${shipment.id}-${lineKey(line)}-name`;
+            return (
+              <li className="line" key={lineKey(line)}>
+                <ProductThumb className="thumb" name={line.name} image={line.image} />
+                <LineName
+                  className="name"
+                  name={line.name}
+                  variantLabel={line.variantLabel}
+                  nameId={nameId}
+                />
+                <span className="qty">
+                  {line.quantity} × {formatPrice(line.price)}
+                </span>
+                <span className="line-total">{formatPrice(line.price * line.quantity)}</span>
+                {review && (
+                  <div className="line-review">
+                    <ReviewList reviews={[review]} storeName={store.name} />
+                    {!review.reply && (
+                      <Button
+                        variant="outlined"
+                        size="small"
+                        aria-describedby={nameId}
+                        onClick={() =>
+                          setReplyTo({ reviewId: review.id, authorName: review.authorName, isOpen: true })
+                        }
+                      >
+                        Reply
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ul>
         <dl className="totals">
           <div>
@@ -313,6 +368,12 @@ const OrderDetails: React.FC<{ entry: StoreShipment }> = ({ entry }) => {
         onClose={() => setDialog(null)}
         orderNumber={order.number}
         onDecline={decline}
+      />
+      <ReplyDialog
+        isOpen={Boolean(replyTo?.isOpen)}
+        onClose={() => setReplyTo((current) => current && { ...current, isOpen: false })}
+        authorName={replyTo?.authorName ?? ""}
+        onSubmit={reply}
       />
     </Holder>
   );
@@ -435,6 +496,21 @@ const Holder = styled.section`
     ${font.Bold}
     grid-area: total;
     text-align: right;
+  }
+  /* the buyer's review, under the line on a row of its own */
+  .line-review {
+    grid-column: 2 / -1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-s);
+    min-width: 0;
+    padding: var(--space-s) 0 var(--space-s) var(--space-m);
+    border-left: 3px solid ${color.yellow};
+
+    .review-list {
+      align-self: stretch;
+    }
   }
 
   dl {

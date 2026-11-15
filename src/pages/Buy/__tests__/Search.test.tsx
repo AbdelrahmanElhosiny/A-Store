@@ -73,3 +73,56 @@ it("wide: the category facet with counts", () => {
   expect(within(facet).getByRole("radio", { name: "Audio (3)" })).toBeInTheDocument();
   expect(within(facet).getByRole("radio", { name: "All categories" })).toBeChecked();
 });
+
+it("rating filter: 4 stars & up, 3 stars & up", async () => {
+  const user = userEvent.setup();
+  renderWithStore(
+    <>
+      <Routes>
+        <Route path={ROUTES.search()} element={<Search />} />
+      </Routes>
+      <LocationProbe />
+    </>,
+    { route: `${ROUTES.search()}?rating=4` },
+  );
+  expect(screen.getByText("6 results")).toBeInTheDocument();
+  expect(within(chips()!).getByText("4 stars & up")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Remove 4 stars & up" }));
+  expect(screen.getByTestId("location").textContent).not.toContain("rating");
+  expect(screen.getByText("30 results")).toBeInTheDocument();
+  cleanup();
+  renderAt(`${ROUTES.search()}?rating=3`);
+  expect(screen.getByText("7 results")).toBeInTheDocument();
+});
+
+it("wide: the Customer rating radios", async () => {
+  setViewportWidth(1280);
+  const user = userEvent.setup();
+  renderWithStore(
+    <>
+      <Routes>
+        <Route path={ROUTES.search()} element={<Search />} />
+      </Routes>
+      <LocationProbe />
+    </>,
+    { route: ROUTES.search() },
+  );
+  const group = screen.getByRole("radiogroup", { name: "Customer rating" });
+  expect(within(group).getAllByRole("radio").map((radio) => radio.closest("label")?.textContent)).toEqual([
+    "Any rating",
+    "4 stars & up",
+    "3 stars & up",
+  ]);
+  expect(within(group).getByRole("radio", { name: "Any rating" })).toBeChecked();
+  // after Store, before Availability
+  const store = screen.getByRole("group", { name: "Store" });
+  const availability = screen.getByRole("group", { name: "Availability" });
+  expect(store.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(group.compareDocumentPosition(availability) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+  await user.click(within(group).getByRole("radio", { name: "3 stars & up" }));
+  expect(screen.getByTestId("location").textContent).toBe("/search?rating=3");
+  expect(screen.getByText("7 results")).toBeInTheDocument();
+  await user.click(within(group).getByRole("radio", { name: "Any rating" }));
+  expect(screen.getByTestId("location").textContent).toBe("/search");
+});

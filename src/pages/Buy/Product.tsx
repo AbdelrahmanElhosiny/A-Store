@@ -5,6 +5,8 @@ import LocalShippingOutlinedIcon from "@mui/icons-material/LocalShippingOutlined
 import { useAppSelector } from "../../app/hooks";
 import { ROUTES } from "../../constant/routes";
 import {
+  selectRatingsByItem,
+  selectReviewsForItem,
   selectShopItem,
   selectStoreItems,
   selectStoresById,
@@ -14,12 +16,15 @@ import { applyListing } from "../../features/listing/applyListing";
 import { EMPTY_QUERY } from "../../features/listing/listingQuery";
 import { deliveryText } from "../../features/delivery";
 import { itemPriceProps } from "../../features/pricing";
+import { NO_RATING } from "../../features/reviews";
 import { Item, Variant } from "../../features/types";
 import { defaultVariant, findVariant } from "../../features/variants";
 import BuyCard from "../../components/BuyCard";
 import CartControl from "../../components/CartControl";
 import PriceTag from "../../components/PriceTag";
 import RecentlyViewedRow from "../../components/RecentlyViewedRow";
+import RatingLine from "../../components/reviews/RatingLine";
+import ReviewList from "../../components/reviews/ReviewList";
 import SaveButton from "../../components/SaveButton";
 import VariantPicker from "../../components/VariantPicker";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
@@ -43,12 +48,15 @@ const ProductView: React.FC<{ item: Item }> = ({ item }) => {
   useRecordView(item.id);
   const storesById = useAppSelector(selectStoresById);
   const unitsSold = useAppSelector(selectUnitsSoldByItem);
+  const ratings = useAppSelector(selectRatingsByItem);
   const storeItems = useAppSelector((state) =>
     selectStoreItems(state, item.storeId),
   );
+  const reviews = useAppSelector((state) => selectReviewsForItem(state, item.id));
   const [hasFailed, setHasFailed] = useState(false);
   const nameId = useId();
   const moreId = useId();
+  const reviewsId = useId();
   const store = storesById[item.storeId];
 
   // The picked variant is in the address (?variant=), so a refresh or a
@@ -72,9 +80,9 @@ const ProductView: React.FC<{ item: Item }> = ({ item }) => {
       applyListing(
         storeItems.filter(({ id }) => id !== item.id),
         EMPTY_QUERY,
-        { storesById, unitsSold },
+        { storesById, unitsSold, ratings },
       ).slice(0, MORE_FROM_STORE),
-    [storeItems, item.id, storesById, unitsSold],
+    [storeItems, item.id, storesById, unitsSold, ratings],
   );
 
   return (
@@ -103,6 +111,7 @@ const ProductView: React.FC<{ item: Item }> = ({ item }) => {
 
         <div className="info">
           <h2 id={nameId}>{name}</h2>
+          <RatingLine summary={ratings[item.id] ?? NO_RATING} />
           <PriceTag className="price" size="page" {...itemPriceProps(item, selected)} />
           <p>
             <span className={`stock ${stock.level}`}>{stock.label}</span>
@@ -126,6 +135,15 @@ const ProductView: React.FC<{ item: Item }> = ({ item }) => {
             <SaveButton item={item} labelled />
           </div>
         </div>
+      </section>
+
+      <section className="reviews" aria-labelledby={reviewsId}>
+        <h3 id={reviewsId}>Customer reviews</h3>
+        {reviews.length > 0 ? (
+          <ReviewList reviews={reviews} storeName={store?.name ?? "the store"} />
+        ) : (
+          <p className="no-reviews">No reviews yet. Reviews come from buyers after delivery.</p>
+        )}
       </section>
 
       {store && moreItems.length > 0 && (
@@ -273,6 +291,25 @@ const Holder = styled.div`
     align-self: stretch;
     max-width: 360px;
     margin-top: var(--space-s);
+  }
+
+  /* -------- customer reviews -------- */
+  .reviews {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-m);
+    max-width: 720px;
+    min-width: 0;
+
+    h3 {
+      margin: 0;
+      font-size: 1.25rem;
+    }
+  }
+
+  .no-reviews {
+    margin: 0;
+    color: ${color.fgMuted};
   }
 
   /* -------- more from the store -------- */
