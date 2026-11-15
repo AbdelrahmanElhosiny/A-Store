@@ -4,12 +4,16 @@ import { Button } from "@mui/material";
 import LocalShippingOutlinedIcon from "@mui/icons-material/LocalShippingOutlined";
 import EmptyState from "../../components/EmptyState";
 import ProductThumb from "../../components/ProductThumb";
-import { useAppSelector } from "../../app/hooks";
+import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { ROUTES } from "../../constant/routes";
+import { buyAgainMessage } from "../../features/buyAgain";
+import { buyAgain, canBuyAgain } from "../../features/buyerOrderActions";
 import { ORDER_STATUS_LABEL, hasPendingDelivery, orderTotals } from "../../features/orderView";
 import { selectActiveBuyer, selectOrdersForBuyer } from "../../features/selectors";
+import { Order } from "../../features/types";
 import { orderSummaryStatus } from "../../features/shipmentStatus";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
+import useNotification from "../../hooks/useNotification";
 import useNow from "../../hooks/useNow";
 import { media } from "../../styles/breakpoints";
 import font from "../../styles/font";
@@ -27,6 +31,13 @@ const Orders = () => {
   const orders = useAppSelector((state) => selectOrdersForBuyer(state, buyer?.id ?? ""));
   // the clock only ticks while a parcel is due to arrive
   const now = useNow(hasPendingDelivery(orders, Date.now()));
+  const dispatch = useAppDispatch();
+  const { showNotification } = useNotification();
+
+  const onBuyAgain = (order: Order) => {
+    const plan = dispatch(buyAgain(order.id));
+    if (plan) showNotification(buyAgainMessage(order.number, plan));
+  };
 
   return (
     <Holder>
@@ -73,6 +84,17 @@ const Orders = () => {
                     )}
                   </span>
                 </Link>
+                {canBuyAgain(order, now) && (
+                  <Button
+                    className="again"
+                    variant="outlined"
+                    size="small"
+                    aria-label={`Buy again: order ${order.number}`}
+                    onClick={() => onBuyAgain(order)}
+                  >
+                    Buy again
+                  </Button>
+                )}
               </li>
             );
           })}
@@ -95,6 +117,17 @@ const Holder = styled.section`
     flex-direction: column;
     gap: var(--space-m);
     max-width: 800px;
+  }
+
+  .orders > li {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-s);
+  }
+
+  .orders > li > .order {
+    align-self: stretch;
   }
 
   .order {

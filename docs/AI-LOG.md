@@ -992,3 +992,23 @@ Browser checks not run, at 360 px and 1280 px, as Omar:
 5. As Mona, archive one: it leaves Omar's row.
 
 **Changed by hand:** —
+
+## 32. Buy again on past orders (Claude Code)
+
+**Prompt:** Implement Phase F part 2, Task 22 (spec task 22): a "Buy again" button on delivered or cancelled orders and on finished shipments, adding the lines to the cart at today's price and stock.
+
+**Changes**
+- `buyAgain.ts` (pure): `planBuyAgain` walks the order's lines against today's items and the cart. Each line is added up to stock, counting what the cart already holds, and variant lines keep their `variantId`. A line is skipped as no longer sold, sold out, option gone, pick an option, or already in the cart, and a capped line says how many it could add. `buyAgainMessage` builds the toast: success, info when anything was capped or skipped, warning when nothing was added. `priceChanged` flags a price that moved.
+- `buyerOrderActions.ts`: the `buyAgain(orderId, shipmentId?)` thunk. It returns `null` without dispatching when nobody is signed in, the order isn't theirs, or the shipment isn't in it. A missing line goes in through `addItemToCart`, then `setCartQuantity` raises it to the planned quantity; only lines the plan accepted are touched. `canBuyAgain` (order delivered or cancelled) and `canBuyAgainShipment` (not placed, packed or shipped).
+- `Orders`: an outlined "Buy again" button under each eligible row, outside the row's link. `OrderPage`: the same button on each eligible shipment card, after its "Delivery" line. Both show the plan's message as a toast and stay on the page.
+
+**Check:**
+- The pure and thunk tests were written with the page tests; see the task report for the RED and GREEN runs.
+- `npm test`, `npm run lint` and `npm run build` pass.
+
+Browser checks not run, at 360 px as Ahmed:
+1. On the Orders list, Buy again on A-10004: the cart holds the 6.1 inch case x2 and the wallet.
+2. On A-10004's order page, "Buy again from Pocket Signal": only the case quantity grows, and it stops at stock.
+3. As Mona, archive the wallet. Buy again as Ahmed: the toast names it.
+
+**Changed by hand:** —

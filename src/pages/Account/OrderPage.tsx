@@ -3,8 +3,11 @@ import styled from "@emotion/styled";
 import CheckIcon from "@mui/icons-material/Check";
 import LineName from "../../components/LineName";
 import ProductThumb from "../../components/ProductThumb";
-import { useAppSelector } from "../../app/hooks";
+import { Button } from "@mui/material";
+import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { ROUTES } from "../../constant/routes";
+import { buyAgainMessage } from "../../features/buyAgain";
+import { buyAgain, canBuyAgainShipment } from "../../features/buyerOrderActions";
 import { lineKey } from "../../features/cart";
 import {
   ORDER_STATUS_LABEL,
@@ -22,6 +25,7 @@ import {
 import { effectiveStatus, orderSummaryStatus } from "../../features/shipmentStatus";
 import { Order } from "../../features/types";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
+import useNotification from "../../hooks/useNotification";
 import useNow from "../../hooks/useNow";
 import { media } from "../../styles/breakpoints";
 import font from "../../styles/font";
@@ -40,9 +44,15 @@ const OrderDetails: React.FC<{ order: Order }> = ({ order }) => {
   const storesById = useAppSelector(selectStoresById);
   // the clock only ticks while a parcel is due to arrive
   const now = useNow(hasPendingDelivery([order], Date.now()));
+  const dispatch = useAppDispatch();
+  const { showNotification } = useNotification();
   const totals = orderTotals(order);
   const status = orderSummaryStatus(order, now);
   const { shipTo } = order;
+  const onBuyAgain = (shipmentId: string) => {
+    const plan = dispatch(buyAgain(order.id, shipmentId));
+    if (plan) showNotification(buyAgainMessage(order.number, plan));
+  };
   // set by checkout, for the order it just placed
   const placedNumber = (state as { placedNumber?: string } | null)?.placedNumber;
 
@@ -162,6 +172,17 @@ const OrderDetails: React.FC<{ order: Order }> = ({ order }) => {
                   ))}
                 </ul>
                 <p className="fee">Delivery: {priceOrFree(shipment.deliveryFee)}</p>
+                {canBuyAgainShipment(shipment, now) && (
+                  <Button
+                    className="again"
+                    variant="outlined"
+                    size="small"
+                    aria-label={`Buy again from ${storeName}`}
+                    onClick={() => onBuyAgain(shipment.id)}
+                  >
+                    Buy again
+                  </Button>
+                )}
               </article>
             </li>
           );
@@ -430,6 +451,10 @@ const Holder = styled.section`
     margin: 0;
     font-size: 0.9rem;
     color: ${color.fgMuted};
+  }
+
+  .again {
+    align-self: flex-start;
   }
 
   /* -------- items in the shipment -------- */

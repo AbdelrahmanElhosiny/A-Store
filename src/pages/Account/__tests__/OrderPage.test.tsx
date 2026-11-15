@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { act, cleanup, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
 import OrderPage from "../OrderPage";
 import { ROUTES, ROUTE_PATTERNS } from "../../../constant/routes";
@@ -140,4 +141,28 @@ it("a variant line shows its label under the name", () => {
   renderOrder("acc-omar", byNumber("A-10002"));
   const line = card("Carry Co.").getByText("Canvas tote").closest("li")!;
   expect(within(line).getByText("Standard / Natural")).toBeInTheDocument();
+});
+
+it("Buy again from a delivered shipment adds it and says so", async () => {
+  const { store } = renderOrder("acc-ahmed", byNumber("A-10001"));
+  const button = card("Tick & Tock").getByRole("button", { name: "Buy again from Tick & Tock" });
+  const fee = card("Tick & Tock").getByText("Delivery: Free");
+  expect(fee.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  await userEvent.click(button);
+  expect(store.getState().accounts.find(({ id }) => id === "acc-ahmed")).toMatchObject({
+    cart: [{ itemId: "item-tt-field-watch-38-mm", quantity: 1 }],
+  });
+  expect(store.getState().notification.message).toBe("Added 1 item from A-10001 to your cart.");
+});
+
+it("each shipment of A-10004 buys again on its own", async () => {
+  const { store } = renderOrder("acc-ahmed", byNumber("A-10004"));
+  expect(card("Pocket Signal").getByRole("button", { name: "Buy again from Pocket Signal" })).toBeInTheDocument();
+  await userEvent.click(card("Carry Co.").getByRole("button", { name: "Buy again from Carry Co." }));
+  expect(store.getState().notification.message).toBe("Added 1 item from A-10004 to your cart.");
+});
+
+it("a placed order has no Buy again", () => {
+  renderOrder("acc-ahmed", byNumber("A-10013"));
+  expect(screen.queryByRole("button", { name: /Buy again/ })).not.toBeInTheDocument();
 });

@@ -104,3 +104,17 @@ it("a stray re-render after the parcel arrives still reads Delivered", () => {
   expect(within(fixtureRow()).getByText("Delivered")).toBeInTheDocument();
   expect(vi.getTimerCount()).toBe(0);
 });
+
+it("Buy again sits beside delivered and cancelled orders, outside the row's link", () => {
+  renderAs("acc-nour");
+  const buttons = screen.getAllByRole("button", { name: /^Buy again/ });
+  expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual([
+    "Buy again: order A-10006",
+    "Buy again: order A-10003",
+  ]);
+  buttons.forEach((button) => {
+    const li = button.closest("li")!;
+    const link = within(li).getByRole("link");
+    expect(link.contains(button)).toBe(false);
+  });
+});
