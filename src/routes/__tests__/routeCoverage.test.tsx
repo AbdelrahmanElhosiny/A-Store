@@ -1,14 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { cleanup, screen, within } from "@testing-library/react";
 import { LocationProbe } from "../../test/LocationProbe";
 import RouterIndex from "../Index";
 import { ROUTES } from "../../constant/routes";
 import { renderWithStore } from "../../test/renderWithStore";
 import { buildSeed } from "../../seed/buildSeed";
 
-// Split from redirects.test.tsx: the account area, the seller placeholders
-// and saving a product.
+// Split from redirects.test.tsx: the account area, the placeholders, the
+// seller pages and saving a product.
 const app = <><RouterIndex /><LocationProbe /></>;
 // a seed order's id, found by the number the buyer sees
 const orderIdOf = (number: string) =>
@@ -22,10 +21,8 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 describe("route coverage", () => {
   it.each([
     [ROUTES.accountSaved, "Saved items", "Phase F"],
-    [ROUTES.sellerProduct("unknown-item"), "Product details", "Phase E"],
     [ROUTES.sellerCustomers, "Customers", "Phase E"],
     [ROUTES.sellerCustomer("acc-ahmed"), "Customer details", "Phase E"],
-    [ROUTES.sellerStore, "Your store", "Phase E"],
   ])("renders the placeholder at %s", async (route, title, phase) => {
     const seed = buildSeed(Date.now());
     renderWithStore(app, { route, preloadedState: { ...seed, session: { ...seed.session, buyerId: "acc-ahmed", sellerId: "acc-mona" } } });
@@ -37,6 +34,7 @@ describe("route coverage", () => {
     [ROUTES.sellerOrders, "Orders"],
     [ROUTES.sellerOrder(orderIdOf("A-10013")), "Order A-10013"],
     [ROUTES.sellerOrder("order-1"), "Page not found"],
+    [ROUTES.sellerStore, "Store settings"],
   ])("renders the seller page at %s", async (route, title) => {
     const seed = buildSeed(Date.now());
     renderWithStore(app, { route, preloadedState: { ...seed, session: { ...seed.session, sellerId: "acc-mona" } } });
@@ -103,27 +101,16 @@ describe("route coverage", () => {
     expect(screen.getByRole("link", { name: "Your orders" })).toHaveAttribute("href", ROUTES.accountOrders);
   });
 
-  it("saves a product and returns to the seller product grid", async () => {
-    const user = userEvent.setup({ delay: null });
+  // Saving is pinned in ProductFormPage.test.tsx, in a file of its own: here,
+  // after the other pages' styles have piled up, the form's re-renders slow down.
+  it("the product form sits in the seller layout, its nav and its routes", async () => {
     const seed = buildSeed(Date.now());
-    const { store } = renderWithStore(app, { route: ROUTES.sellerProductNew, preloadedState: { ...seed, session: { ...seed.session, sellerId: "acc-mona" } } });
-    await screen.findByRole("heading", { name: "Add new item" });
+    renderWithStore(app, { route: ROUTES.sellerProductNew, preloadedState: { ...seed, session: { ...seed.session, sellerId: "acc-mona" } } });
+    const heading = await screen.findByRole("heading", { name: "Add product", level: 2 });
+    expect(heading.closest(".sell")).not.toBeNull();
     const nav = within(screen.getByRole("navigation", { name: "Seller centre" }));
     expect(nav.getByRole("link", { name: "Home" })).toHaveAttribute("href", ROUTES.seller);
     expect(nav.getByRole("link", { name: "Products" })).toHaveAttribute("href", ROUTES.sellerProducts);
     expect(nav.getByRole("link", { name: "Orders, 2 open" })).toHaveAttribute("href", ROUTES.sellerOrders);
-    // pasted, not typed key by key: the form re-validates on every key
-    const fill = async (field: HTMLElement, text: string) => {
-      await user.click(field);
-      await user.paste(text);
-    };
-    await fill(screen.getByRole("textbox", { name: "Name" }), "Route test product");
-    await fill(screen.getByRole("textbox", { name: "Description" }), "A product for the route test.");
-    await fill(screen.getByRole("textbox", { name: "Price" }), "12.50");
-    await fill(screen.getByRole("spinbutton", { name: "Stock" }), "3");
-    await user.click(screen.getByRole("button", { name: "Add item" }));
-    await waitFor(() => expect(screen.getByTestId("location").textContent).toBe(ROUTES.sellerProducts));
-    expect(store.getState().items.find(({ name }) => name === "Route test product")).toMatchObject({ price: 12.5, stockNum: 3, storeId: "store-tick-tock", category: "watches" });
-    expect(await screen.findByRole("heading", { name: "Route test product" })).toBeInTheDocument();
   });
 });

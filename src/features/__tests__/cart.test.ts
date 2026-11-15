@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addToCart, lineKey, mergeCarts, setLineQuantity } from "../cart";
+import { addToCart, lineKey, mergeCarts, removeItemsFromCart, setLineQuantity } from "../cart";
 import { Item } from "../types";
 
 const item = { id: "i1", stockNum: 3 } as Item;
@@ -102,5 +102,19 @@ describe("lineKey", () => {
   it("is the item id, plus the variant id when there is one", () => {
     expect(lineKey({ itemId: "a" })).toBe("a");
     expect(lineKey({ itemId: "a", variantId: "v" })).toBe("a:v");
+  });
+});
+
+describe("removeItemsFromCart", () => {
+  it("drops every line of those items, variants too", () => {
+    const cart = [
+      { itemId: "a", quantity: 1 },
+      { itemId: "b", variantId: "v1", quantity: 2 },
+      { itemId: "b", variantId: "v2", quantity: 1 },
+      { itemId: "c", quantity: 3 },
+    ];
+    expect(removeItemsFromCart(cart, ["b", "c"])).toEqual([{ itemId: "a", quantity: 1 }]);
+    // nothing to remove: the same array back
+    expect(removeItemsFromCart(cart, ["z"])).toBe(cart);
   });
 });

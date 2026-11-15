@@ -4,7 +4,7 @@ import remove from "lodash/remove";
 import resetDemoData from "../app/resetDemoData";
 import { buildSeed, initialSeed } from "../seed/buildSeed";
 import { cancelShipment } from "./ordersSlice";
-import { Item } from "./types";
+import { Item, ItemStatus } from "./types";
 
 // the most a shelf holds (the product form's limit too)
 const MAX_STOCK = 9999;
@@ -25,7 +25,7 @@ const itemSlice = createSlice({
       state.push(action.payload);
     },
 
-    // updateItem
+    // updateItem: an item saved as a draft or archived leaves every cart
     updateItem: (state, action: PayloadAction<Item>) => {
       const index = findIndex(state, { id: action.payload.id });
       if (index !== -1) state[index] = action.payload;
@@ -34,6 +34,29 @@ const itemSlice = createSlice({
     // removeItem: carts drop it too (accounts and session slices)
     removeItem: (state, action: PayloadAction<string>) => {
       remove(state, { id: action.payload });
+    },
+
+    // setItemsStatus: the table's bulk status and Archive. Drafts and
+    // archived items leave every cart (accounts and session slices).
+    setItemsStatus: (
+      state,
+      action: PayloadAction<{ ids: string[]; status: ItemStatus }>,
+    ) => {
+      const { ids, status } = action.payload;
+      state.forEach((item) => {
+        if (ids.includes(item.id)) item.status = status;
+      });
+    },
+
+    // adjustStock: the table's bulk "add or remove stock", kept within
+    // 0..9999. An item with variants keeps its stock: each variant has its
+    // own, and the product form edits those (Phase F).
+    adjustStock: (state, action: PayloadAction<{ ids: string[]; by: number }>) => {
+      const { ids, by } = action.payload;
+      state.forEach((item) => {
+        if (!ids.includes(item.id) || item.variants?.length) return;
+        item.stockNum = Math.min(Math.max(item.stockNum + by, 0), MAX_STOCK);
+      });
     },
 
     // decreaseStock: never below 0. A variant's stock and the item's total
@@ -70,6 +93,12 @@ const itemSlice = createSlice({
   },
 });
 
-export const { addNewItem, updateItem, removeItem, decreaseStock } =
-  itemSlice.actions;
+export const {
+  addNewItem,
+  updateItem,
+  removeItem,
+  setItemsStatus,
+  adjustStock,
+  decreaseStock,
+} = itemSlice.actions;
 export default itemSlice.reducer;

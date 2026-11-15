@@ -6,6 +6,7 @@ import formatPrice from "../../utils/formatPrice";
 import { LOW_STOCK } from "../../constant/stockConstant";
 import useSell from "./useSell";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
+import { useStoreShipments } from "../../hooks/useSellerStore";
 
 interface SoldRow {
   itemId: string;
@@ -21,8 +22,8 @@ interface SoldRow {
 // -----------------
 const TrackSold = () => {
   useDocumentTitle("Sold items");
-  const { items, shipments } = useSell();
-  const soldLines = shipments.flatMap(({ shipment }) => shipment.lines);
+  const { items, soldLines } = useSell();
+  const shipments = useStoreShipments();
 
   // one row per listed item (sold or not), plus removed items that sold
   const rows = new Map<string, SoldRow>(

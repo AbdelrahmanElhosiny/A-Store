@@ -621,3 +621,89 @@ Browser checks not run, at 360 px and 1280 px:
 5. No sideways scroll at 360 px (the tabs scroll on their own, and rows stack). Both themes, and focus after each action and dialog.
 
 **Changed by hand:** —
+
+## 23. Products table, product form and store settings (Claude Code)
+
+**Prompt:** Phase E, task 2 (spec task 13): replace the seller's card grid with a products table. It shows each product's picture, name, SKU, category, price, stock, status and units sold, with search by name or SKU, status and stock filters in the address, quick price and stock edits, bulk status, stock and "delete drafts", and Duplicate. The full product form gains a category, SKU and status (Active, Draft, Archived). Add store settings: name, tagline, description, logo letter and colour, banner, low-stock threshold and Auto-ship (demo). An item with orders can only be archived. Drafts and archived items leave every cart. Another store's product is a 404.
+
+**Changes**
+- `itemSlice`:
+  - `setItemsStatus({ ids, status })`.
+  - `adjustStock({ ids, by })` keeps stock between 0 and 9,999. It skips items with variants, whose stock is per variant (Phase F).
+- `features/cart.ts`: `removeItemsFromCart(cart, itemIds)` returns the same array when none of the items is in the cart.
+- Carts: `accountsSlice` (buyer carts) and `sessionSlice` (the guest's cart) drop an item on `setItemsStatus` to draft or archived, and on an `updateItem` whose status isn't active. Wishlists keep it. `removeItem` uses the same helper.
+- `features/products.ts` (pure), extending Task 1's file:
+  - `parseProductFilters` falls back to the defaults for anything it doesn't know.
+  - `unitsSoldByItem` counts units on one store's shipments. It shares `countUnitsSold` (in `selectors.ts`) with `selectUnitsSoldByItem`, so units sold have one rule: cancelled shipments don't count.
+  - `itemIdsWithOrders` covers any order in any status. `canDelete` is true when no order has the item.
+  - `planBulkDelete` only takes drafts that no order has.
+  - `nextSku`: the store letter, then one more than its highest number. A letter that isn't a letter or digit (a sign-up store named "(RED) Shop") falls back to P.
+  - `duplicateItem`: " (copy)", a draft, a new date and new variant ids.
+  - `ITEM_STATUS_LABEL`.
+- `pages/Seller/Products/`:
+  - `productSchema.ts` (moved from `Sell/itemSchema.ts`, same messages) adds the category, the SKU and the status. The SKU is trimmed and upper-cased, must be up to 20 letters, digits and dashes, and must be unique in the store ("That SKU is already used by …").
+  - `productForm.ts`: `toFormFields` and `fromFormFields`. The form keeps the options, variants and "was" price.
+  - `quickEdit.ts`: `validateQuickEdit` checks one field against the form's schema. It lives here rather than in `features/products.ts`, so the orders list doesn't load Yup.
+  - `ProductFields.tsx` (moved from `Sell/components/ItemFields.tsx`) adds a category select, the SKU and a status radio group. "Archived" appears only when editing.
+- `ProductsPage.tsx` (`/seller/products`):
+  - "Add product" sits in the page header, and in the empty state too.
+  - Search, Status and Stock write `?q=`, `?status=` and `?stock=`.
+  - The table has a checkbox per row. "Select all" covers the rows shown, and bulk actions only touch selected rows that are shown.
+  - Stock shows orange when low and red when sold out, by the store's threshold.
+  - Each row has a menu with Edit, Duplicate, Archive, and Delete when no order has the item. Otherwise it reads "Has orders, so it can be archived, not deleted."
+  - Below 1024 px each row becomes a labelled card, and the table scrolls in its own box if it's still too wide.
+- `QuickEditCell.tsx`: each cell has its own small Formik form around `StockField` or `PriceField`.
+  - It saves on Enter, or when focus leaves the cell. The arrows keep focus in the field.
+  - Esc puts the saved value back. An invalid value shows the form's message and saves nothing.
+  - The toast reads "Smart watch: stock 7" or "…: price $119".
+- `BulkBar.tsx` offers Set status, Adjust stock, Delete drafts (disabled when none can go) and Clear selection.
+- `BulkStockDialog.tsx` takes a whole number from -9,999 to 9,999, but not 0. "Delete drafts" asks "Delete N drafts?" and says how many selected products stay, and why. Each dialog keeps the products it acts on from when it opened, so it doesn't change while it closes.
+- `ProductFormPage.tsx` (`/seller/products/new` and `/seller/products/:itemId`):
+  - Another store's id is the seller 404.
+  - A new product starts with the store's category, the next SKU and Active, and needs at least 1 in stock.
+  - Saving goes back to the table. The toast says "saved as a draft", "is now in the shop", "saved" or "archived".
+  - Duplicate opens the copy's page ("Copy saved as a draft"). The form is keyed by item, so the copy gets a fresh form.
+- Focus after actions:
+  - A bulk action clears the selection, so the bulk bar goes away. Focus then moves to the select-all box, or to the heading when no rows are left.
+  - A deleted row, or one archived out of the current filter, passes focus to the next row's "More for …" button, else the previous row's, else the heading.
+- `StoreSettings.tsx` and `storeSettingsSchema.ts` (`/seller/store`):
+  - The name is 2–32 characters. Slugified, it can't match another store's slug or another store's current name: slugs never change, so after Carry Co. is renamed "Bag Barn", no one else can take "Bag Barn". Sign-up uses the same rule (`isStoreNameTaken` in `utils/slugify.ts`). The store's own slug never changes.
+  - Tagline up to 60 characters, description up to 300.
+  - The logo letter is one letter or digit, saved upper-case. The logo colour comes from `LOGO_COLORS` (the seed's colours, then red; green is already a seed colour), plus the store's own if it has another.
+  - Also: the banner, a threshold from 0 to 99, and the Auto-ship switch with its helper text.
+  - Saving dispatches `updateStore` and toasts "Store settings saved".
+- Removed: `Sell/Home.tsx`, `AddItem.tsx`, `itemSchema.ts` and `components/*`. `useSell` now returns only `{ items, soldLines }` for `TrackSold`, which reads its order count from `useStoreShipments`.
+- Routes and preload:
+  - The products, product form and store pages replace their placeholders.
+  - `START_CODE` and `ROUTE_SOURCES` gain `/seller/products/*`, `/seller/orders`, `/seller/orders/*` and `/seller/store`, and point the products and new-product keys at the new pages.
+  - `START_KEY_PATTERNS` gains `/seller/orders/*`, and `/seller/products/*`, which leaves out `new`.
+  - `FIRST_PRODUCT_IMAGE` and its preload branch, which the plan asked to remove, were already gone from `vite.config.ts`.
+- Tests:
+  - New: `itemStatus.test.ts` and the three page tests. `SellerSignUp.test.tsx` and `slugify.test.ts` gain the renamed-store case. `products.test.ts` and `cart.test.ts` are extended. `startKey.test.ts` gains the new keys.
+  - `ownership.test.tsx` checks Hearth Lane's table instead of the old grid. The stale-callback test went with `useSell`'s handlers, and the pages now check ownership themselves.
+  - `routeCoverage.test.tsx` drops the two placeholder rows and checks the store settings page. Its "saves a product" test became a nav check, and saving is pinned in `ProductFormPage.test.tsx`. Late in that file, the jsdom style rules piled up by earlier tests (about 1,260) made the form's `getByRole` calls about 100 ms each, so the test took 4.2 s in the full run.
+
+**Check:**
+- The feature and slice tests failed before their code existed (14 failures). The page tests failed to load first, because the routes still pointed at the deleted pages.
+- Three hand mutations each made their page test fail:
+  - saving an invalid quick edit;
+  - offering Delete on a product with orders;
+  - finding the product among all stores' items.
+- Removing the focus step made the five focus checks fail. Checking slugs only made the three "Bag Barn" tests fail.
+- `npm test` passes (540 tests, 69 files), with no raised timeouts. The only stderr is the known Emotion "already loaded" warning.
+- `npm run lint` passes with max-warnings 0, and `npm run build` passes. The grep for the old seller files finds nothing.
+- The main chunk grows from 50.06 to 50.43 KiB gzip, mostly the new reducers.
+- Start-page preloads (gzip):
+  - `/seller/products`: 102.3 KiB, up from 98.5 for the old grid;
+  - `/seller/products/new`: 100.2 KiB, up from 89.0;
+  - `/seller/store`: 93.3 KiB;
+  - `/seller/orders`: 50.9 KiB, with no Yup.
+
+Browser checks not run, as Mona at 360 px and 1280 px:
+1. Filter Low stock. Edit stock with the arrows and by typing.
+2. Archive Smart watch: it leaves Ahmed's cart and the shop.
+3. Duplicate a product, then bulk-delete drafts.
+4. Set the threshold to 5: Diver watch turns orange.
+5. No sideways scroll at 360 px or between 768 and 1100 px. Check both themes, and focus after the row menu and the dialogs.
+
+**Changed by hand:** —

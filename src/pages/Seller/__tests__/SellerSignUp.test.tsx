@@ -7,10 +7,13 @@ import { renderWithStore } from "../../../test/renderWithStore";
 import { ROUTES } from "../../../constant/routes";
 import { buildSeed } from "../../../seed/buildSeed";
 import { saveState, loadState } from "../../../app/persist";
+import type { RootState } from "../../../app/store";
 import { color } from "../../../styles/tokens";
+import { fill } from "../../../test/fill";
 
 const Location = () => <output>{useLocation().pathname}</output>;
-const renderPage = () => renderWithStore(<><SellerSignUp /><Location /></>, { route: ROUTES.sellerSignUp });
+const renderPage = (preloadedState?: Partial<RootState>) =>
+  renderWithStore(<><SellerSignUp /><Location /></>, { route: ROUTES.sellerSignUp, preloadedState });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 it("shows required errors for an empty submit", async () => {
   const user = userEvent.setup();
@@ -34,6 +37,20 @@ it("slug collision is a taken name", async () => {
     before.accounts.filter(({ role }) => role === "seller").length,
   );
   expect(after.session.sellerId).toBe(before.session.sellerId);
+});
+it("a name another store took by renaming is taken", async () => {
+  const user = userEvent.setup();
+  const seed = buildSeed(Date.now());
+  // Carry Co. is now Bag Barn; its address stays carry-co
+  const stores = seed.stores.map((other) => (other.id === "store-carry-co" ? { ...other, name: "Bag Barn" } : other));
+  const { store } = renderPage({ ...seed, stores });
+  await fill(user, screen.getByRole("textbox", { name: "Name" }), "Sara");
+  await fill(user, screen.getByRole("textbox", { name: "Store name" }), "bag barn");
+  await user.click(screen.getByRole("combobox", { name: "Category" }));
+  await user.click(screen.getByRole("option", { name: "Bags" }));
+  await user.click(screen.getByRole("button", { name: "Create a store" }));
+  expect(await screen.findByText("That store name is taken")).toBeInTheDocument();
+  expect(store.getState().stores).toHaveLength(stores.length);
 });
 it("creates, signs in and opens the seller home with the required defaults", async () => {
   const user = userEvent.setup();

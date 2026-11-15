@@ -7,6 +7,9 @@ export const START_KEY_PATTERNS: [pattern: RegExp, key: string][] = [
   [/^\/p\/[^/]+$/, "/p/*"],
   [/^\/store\/[^/]+$/, "/store/*"],
   [/^\/account\/orders\/[^/]+$/, "/account/orders/*"],
+  [/^\/seller\/orders\/[^/]+$/, "/seller/orders/*"],
+  // /seller/products/new is a page of its own
+  [/^\/seller\/products\/(?!new$)[^/]+$/, "/seller/products/*"],
 ];
 
 export const startKey = (pathname: string): string => {

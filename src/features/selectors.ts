@@ -165,22 +165,24 @@ export const selectAllOrders = createSelector([selectOrders], (orders) =>
   [...orders].sort((a, b) => b.placedAt - a.placedAt),
 );
 
-// units on order lines whose shipment wasn't cancelled, for "Best-selling"
+// Units on the lines of shipments that weren't cancelled: the one counting
+// rule for units sold, here for every store ("Best-selling") and in
+// features/products.ts for one store's table.
+export const countUnitsSold = (shipments: Shipment[]): Record<string, number> => {
+  const units: Record<string, number> = {};
+  shipments.forEach(({ status, lines }) => {
+    if (status === "cancelled") return;
+    lines.forEach(({ itemId, quantity }) => {
+      units[itemId] = (units[itemId] ?? 0) + quantity;
+    });
+  });
+  return units;
+};
+
 export const selectUnitsSoldByItem = createSelector(
   [selectAllOrders],
-  (orders): Record<string, number> => {
-    const units: Record<string, number> = {};
-    orders.forEach((order) =>
-      order.shipments
-        .filter(({ status }) => status !== "cancelled")
-        .forEach((shipment) =>
-          shipment.lines.forEach(({ itemId, quantity }) => {
-            units[itemId] = (units[itemId] ?? 0) + quantity;
-          }),
-        ),
-    );
-    return units;
-  },
+  (orders): Record<string, number> =>
+    countUnitsSold(orders.flatMap(({ shipments }) => shipments)),
 );
 
 export const selectOrdersForBuyer = createSelector(

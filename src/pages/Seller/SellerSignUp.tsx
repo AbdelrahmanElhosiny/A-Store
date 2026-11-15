@@ -71,7 +71,7 @@ const SellerSignUp = () => {
           </div>
         </>
       ) : (
-        <Formik initialValues={initialValues} validationSchema={sellerSignUpSchema(isNameTaken, stores.map(({ slug }) => slug))} onSubmit={submit}>
+        <Formik initialValues={initialValues} validationSchema={sellerSignUpSchema(isNameTaken, stores)} onSubmit={submit}>
           <Form noValidate>
             <TextField name="name" label="Name" autoComplete="name" />
             <TextField name="storeName" label="Store name" />

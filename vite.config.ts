@@ -35,8 +35,12 @@ const ROUTE_SOURCES: Record<string, string[]> = {
   [ROUTES.accountProfile]: [...ACCOUNT_SOURCES, "pages/Account/Profile.tsx"],
   [ROUTES.signUp]: ["layout/BuyerLayout.tsx", "pages/SignUp.tsx"],
   [ROUTES.seller]: ["layout/SellerLayout.tsx", "pages/Sell/TrackSold.tsx"],
-  [ROUTES.sellerProducts]: ["layout/SellerLayout.tsx", "pages/Sell/Home.tsx"],
-  [ROUTES.sellerProductNew]: ["layout/SellerLayout.tsx", "pages/Sell/AddItem.tsx"],
+  [ROUTES.sellerProducts]: ["layout/SellerLayout.tsx", "pages/Seller/Products/ProductsPage.tsx"],
+  [ROUTES.sellerProductNew]: ["layout/SellerLayout.tsx", "pages/Seller/Products/ProductFormPage.tsx"],
+  "/seller/products/*": ["layout/SellerLayout.tsx", "pages/Seller/Products/ProductFormPage.tsx"],
+  [ROUTES.sellerOrders]: ["layout/SellerLayout.tsx", "pages/Seller/Orders/SellerOrdersPage.tsx"],
+  "/seller/orders/*": ["layout/SellerLayout.tsx", "pages/Seller/Orders/SellerOrderPage.tsx"],
+  [ROUTES.sellerStore]: ["layout/SellerLayout.tsx", "pages/Seller/StoreSettings.tsx"],
   [ROUTES.sellerSignUp]: ["layout/SellerLayout.tsx", "pages/Seller/SellerSignUp.tsx"],
 };
 

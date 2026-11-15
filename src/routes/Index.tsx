@@ -25,8 +25,9 @@ const load = {
   payments: () => import("../pages/Account/Payments"),
   profile: () => import("../pages/Account/Profile"),
   sellerLayout: () => import("../layout/SellerLayout"),
-  sellHome: () => import("../pages/Sell/Home"),
-  addItem: () => import("../pages/Sell/AddItem"),
+  sellerProducts: () => import("../pages/Seller/Products/ProductsPage"),
+  productForm: () => import("../pages/Seller/Products/ProductFormPage"),
+  storeSettings: () => import("../pages/Seller/StoreSettings"),
   trackSold: () => import("../pages/Sell/TrackSold"),
   signUp: () => import("../pages/SignUp"),
   sellerSignUp: () => import("../pages/Seller/SellerSignUp"),
@@ -53,8 +54,9 @@ const Addresses = lazy(load.addresses);
 const Payments = lazy(load.payments);
 const Profile = lazy(load.profile);
 const SellerLayout = lazy(load.sellerLayout);
-const SellHome = lazy(load.sellHome);
-const AddItem = lazy(load.addItem);
+const SellerProducts = lazy(load.sellerProducts);
+const ProductForm = lazy(load.productForm);
+const StoreSettings = lazy(load.storeSettings);
 const TrackSold = lazy(load.trackSold);
 const SignUp = lazy(load.signUp);
 const SellerSignUp = lazy(load.sellerSignUp);
@@ -86,8 +88,12 @@ const START_CODE: Record<string, (() => Promise<unknown>)[]> = {
   [ROUTES.accountProfile]: [load.buyerLayout, load.requireBuyer, load.accountLayout, load.profile],
   [ROUTES.signUp]: [load.buyerLayout, load.signUp],
   [ROUTES.seller]: [load.sellerLayout, load.trackSold],
-  [ROUTES.sellerProducts]: [load.sellerLayout, load.sellHome],
-  [ROUTES.sellerProductNew]: [load.sellerLayout, load.addItem],
+  [ROUTES.sellerProducts]: [load.sellerLayout, load.sellerProducts],
+  [ROUTES.sellerProductNew]: [load.sellerLayout, load.productForm],
+  "/seller/products/*": [load.sellerLayout, load.productForm],
+  [ROUTES.sellerOrders]: [load.sellerLayout, load.sellerOrders],
+  "/seller/orders/*": [load.sellerLayout, load.sellerOrder],
+  [ROUTES.sellerStore]: [load.sellerLayout, load.storeSettings],
   [ROUTES.sellerSignUp]: [load.sellerLayout, load.sellerSignUp],
 };
 prefetch(START_CODE[startKey(window.location.pathname)] ?? []);
@@ -178,15 +184,15 @@ const RouterIndex = () => {
           />
           <Route
             path={ROUTES.sellerProducts}
-            element={<SellHome />}
+            element={<SellerProducts />}
           />
           <Route
             path={ROUTES.sellerProductNew}
-            element={<AddItem />}
+            element={<ProductForm />}
           />
           <Route
             path={ROUTE_PATTERNS.sellerProduct}
-            element={<ComingSoon title="Product details" phase="Phase E" />}
+            element={<ProductForm />}
           />
           <Route
             path={ROUTES.sellerOrders}
@@ -206,7 +212,7 @@ const RouterIndex = () => {
           />
           <Route
             path={ROUTES.sellerStore}
-            element={<ComingSoon title="Your store" phase="Phase E" />}
+            element={<StoreSettings />}
           />
           <Route path="*" element={<Error404 />} />
         </Route>

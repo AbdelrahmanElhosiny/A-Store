@@ -1,8 +1,12 @@
 import * as yup from "yup";
 import { CATEGORIES } from "../../constant/categories";
-import { slugify } from "../../utils/slugify";
+import { isStoreNameTaken } from "../../utils/slugify";
 
-const sellerSignUpSchema = (isNameTaken: (name: string) => boolean, existingSlugs: string[]) =>
+// stores: every store, by name and address
+const sellerSignUpSchema = (
+  isNameTaken: (name: string) => boolean,
+  stores: { name: string; slug: string }[],
+) =>
   yup.object({
     name: yup.string().trim().required("Enter your name")
       .min(2, "At least 2 characters")
@@ -12,7 +16,7 @@ const sellerSignUpSchema = (isNameTaken: (name: string) => boolean, existingSlug
     storeName: yup.string().trim().required("Enter a store name")
       .min(2, "At least 2 characters")
       .max(32, "32 characters at most")
-      .test("unique", "That store name is taken", (value) => !value || !existingSlugs.includes(slugify(value))),
+      .test("unique", "That store name is taken", (value) => !value || !isStoreNameTaken(value, stores)),
     categoryFocus: yup.string().required("Pick a category")
       .oneOf(CATEGORIES.map(({ id }) => id), "Pick a category"),
     tagline: yup.string().trim().max(60, "60 characters at most"),

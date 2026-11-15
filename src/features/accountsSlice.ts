@@ -2,8 +2,8 @@ import { PayloadAction, createSlice } from "@reduxjs/toolkit";
 import { v4 as uuid } from "uuid";
 import resetDemoData from "../app/resetDemoData";
 import { buildSeed, initialSeed } from "../seed/buildSeed";
-import { mergeCarts } from "./cart";
-import { removeItem } from "./itemSlice";
+import { mergeCarts, removeItemsFromCart } from "./cart";
+import { removeItem, setItemsStatus, updateItem } from "./itemSlice";
 import { logIn } from "./sessionSlice";
 import { NICKNAME_MAX, NewCard, hasCardNumber } from "./cardUtils";
 import {
@@ -219,9 +219,22 @@ const accountsSlice = createSlice({
     builder.addCase(removeItem, (state, { payload }) => {
       state.forEach((account) => {
         if (account.role !== "buyer") return;
-        account.cart = account.cart.filter(({ itemId }) => itemId !== payload);
+        account.cart = removeItemsFromCart(account.cart, [payload]);
         account.wishlist = account.wishlist.filter((itemId) => itemId !== payload);
       });
+    });
+    // An item no longer for sale (a draft, or archived) leaves every cart.
+    // Wishlists keep it: it may come back.
+    const leaveCarts = (state: Account[], ids: string[]) => {
+      state.forEach((account) => {
+        if (account.role === "buyer") account.cart = removeItemsFromCart(account.cart, ids);
+      });
+    };
+    builder.addCase(setItemsStatus, (state, { payload }) => {
+      if (payload.status !== "active") leaveCarts(state, payload.ids);
+    });
+    builder.addCase(updateItem, (state, { payload }) => {
+      if (payload.status !== "active") leaveCarts(state, [payload.id]);
     });
   },
 });

@@ -1,7 +1,8 @@
 import { PayloadAction, createSlice } from "@reduxjs/toolkit";
 import resetDemoData from "../app/resetDemoData";
 import { buildSeed, initialSeed } from "../seed/buildSeed";
-import { removeItem } from "./itemSlice";
+import { removeItemsFromCart } from "./cart";
+import { removeItem, setItemsStatus, updateItem } from "./itemSlice";
 import { CartLine, Role } from "./types";
 
 // Dispatched only by the logInAs thunk (cartActions.ts), which checks the
@@ -47,7 +48,16 @@ const sessionSlice = createSlice({
     builder.addCase(resetDemoData, (_, { payload }) => buildSeed(payload.now).session);
     // a removed item leaves the cart (orders keep their own copy)
     builder.addCase(removeItem, (state, { payload }) => {
-      state.guestCart = state.guestCart.filter(({ itemId }) => itemId !== payload);
+      state.guestCart = removeItemsFromCart(state.guestCart, [payload]);
+    });
+    // so does an item no longer for sale (a draft, or archived)
+    builder.addCase(setItemsStatus, (state, { payload }) => {
+      if (payload.status !== "active")
+        state.guestCart = removeItemsFromCart(state.guestCart, payload.ids);
+    });
+    builder.addCase(updateItem, (state, { payload }) => {
+      if (payload.status !== "active")
+        state.guestCart = removeItemsFromCart(state.guestCart, [payload.id]);
     });
   },
 });

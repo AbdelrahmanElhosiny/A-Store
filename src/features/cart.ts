@@ -115,3 +115,11 @@ export const mergeCarts = (
       );
     return quantity > 0 ? [...merged, { ...guestLine, quantity }] : merged;
   }, account);
+
+// Every line of these items, variants too: they were deleted, archived or
+// put back to draft. The same array when none of them is in the cart.
+export const removeItemsFromCart = (cart: CartLine[], itemIds: string[]): CartLine[] =>
+  cart.some(({ itemId }) => itemIds.includes(itemId))
+    ? cart.filter(({ itemId }) => !itemIds.includes(itemId))
+    : cart;
+
