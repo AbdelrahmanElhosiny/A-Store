@@ -64,6 +64,11 @@ const ProductFields: React.FC<Props> = ({ minStock, isNew, itemId, usedVariantId
           <StockField name="stockNum" label="Stock" min={minStock} />
         </div>
       )}
+      <PriceField
+        name="compareAtPrice"
+        label="Was price (optional)"
+        helperText="Shows the old price struck through. Leave it empty when the product isn't on sale."
+      />
       <div className="row">
         <TextField name="category" label="Category" select>
           {CATEGORIES.map(({ id, label }) => (

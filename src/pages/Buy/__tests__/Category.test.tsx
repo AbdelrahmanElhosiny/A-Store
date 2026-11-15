@@ -141,6 +141,25 @@ it("phone panel counts as you choose", async () => {
   await waitFor(() => expect(within(dialog).getByRole("button", { name: "Show 6 results" })).toBeInTheDocument());
 });
 
+it("wide: On sale checkbox", async () => {
+  setViewportWidth(1280);
+  const user = userEvent.setup();
+  renderAt(ROUTES.category("watches"));
+  await user.click(screen.getByRole("checkbox", { name: "On sale" }));
+  expect(location()).toBe(`${ROUTES.category("watches")}?sale=1`);
+  expect(screen.getByText("2 results")).toBeInTheDocument();
+});
+
+it("phone sheet counts it", async () => {
+  setViewportWidth(360);
+  const user = userEvent.setup();
+  renderAt(ROUTES.category("watches"));
+  await user.click(screen.getByRole("button", { name: "Filter and sort" }));
+  const dialog = await screen.findByRole("dialog", { name: "Filter and sort" });
+  await user.click(within(dialog).getByRole("checkbox", { name: "On sale" }));
+  expect(within(dialog).getByRole("button", { name: "Show 2 results" })).toBeInTheDocument();
+});
+
 it("empty result offers Clear all filters", async () => {
   const user = userEvent.setup();
   renderAt(`${ROUTES.category("phones")}?max=10`);

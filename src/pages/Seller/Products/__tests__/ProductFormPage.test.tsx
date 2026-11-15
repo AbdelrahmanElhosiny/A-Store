@@ -414,3 +414,50 @@ it("options added again after going plain number past the ids orders hold", asyn
   await waitFor(() => expect(location()).toBe(ROUTES.sellerProducts));
   expect(stored(store, STRAP)!.variants!.map(({ id }) => id)).toEqual([`${STRAP}-v4`, `${STRAP}-v5`]);
 });
+
+// -------- deals --------
+const WATCH = "item-tt-field-watch-38-mm";
+const TOTE = "item-cc-canvas-tote";
+
+it("was price must beat the price", async () => {
+  const user = setupUser();
+  renderAt(ROUTES.sellerProduct(WATCH));
+  await screen.findByRole("heading", { name: "Edit product", level: 2 });
+  const was = screen.getByRole("textbox", { name: "Was price (optional)" });
+  expect(was).toHaveValue("119");
+  expect(screen.getByText("Shows the old price struck through. Leave it empty when the product isn't on sale.")).toBeInTheDocument();
+  await user.clear(was);
+  await fill(user, was, "90");
+  await user.tab();
+  expect(await screen.findByText("The was price must be more than the price")).toBeInTheDocument();
+  await user.clear(was);
+  await fill(user, was, "119.999");
+  await user.tab();
+  expect(await screen.findByText("At most 2 decimals")).toBeInTheDocument();
+});
+
+it("empty was price removes the sale", async () => {
+  const user = setupUser();
+  const { store } = renderAt(ROUTES.sellerProduct(WATCH));
+  await screen.findByRole("heading", { name: "Edit product", level: 2 });
+  await user.clear(screen.getByRole("textbox", { name: "Was price (optional)" }));
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(location()).toBe(ROUTES.sellerProducts));
+  expect(stored(store, WATCH)).not.toHaveProperty("compareAtPrice");
+});
+
+it("variant item was price", async () => {
+  const user = setupUser();
+  const { store } = renderWithStore(app, { preloadedState: sellerState("acc-karim", Date.now()), route: ROUTES.sellerProduct(TOTE) });
+  await screen.findByRole("heading", { name: "Edit product", level: 2 });
+  const was = screen.getByRole("textbox", { name: "Was price (optional)" });
+  await user.clear(was);
+  await fill(user, was, "35");
+  await user.tab();
+  expect(await screen.findByText("The was price must be more than every variant's price")).toBeInTheDocument();
+  await user.clear(was);
+  await fill(user, was, "39");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(location()).toBe(ROUTES.sellerProducts));
+  expect(stored(store, TOTE)?.compareAtPrice).toBe(39);
+});

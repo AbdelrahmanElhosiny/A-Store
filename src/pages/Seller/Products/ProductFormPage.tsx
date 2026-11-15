@@ -95,6 +95,7 @@ const ProductForm: React.FC<{ item: Item | null }> = ({ item }) => {
           description: "",
           price: "",
           stockNum: "",
+          compareAtPrice: "",
           image: "",
           category: store.categoryFocus,
           sku: nextSku(store.logoLetter, items.map(({ sku }) => sku)),

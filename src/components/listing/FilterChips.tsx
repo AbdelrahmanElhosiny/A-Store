@@ -58,6 +58,12 @@ const FilterChips: React.FC<Props> = ({ query, storesById, onChange }) => {
       label: "In stock only",
       remove: () => ({ ...query, inStock: false }),
     });
+  if (query.onSale)
+    chips.push({
+      key: "onsale",
+      label: "On sale",
+      remove: () => ({ ...query, onSale: false }),
+    });
   if (query.category)
     chips.push({
       key: "category",

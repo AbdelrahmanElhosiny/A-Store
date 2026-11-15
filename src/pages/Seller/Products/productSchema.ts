@@ -131,6 +131,32 @@ const getItemSchema = (minStock: 0 | 1, skusInUse: Record<string, string> = {}) 
         is: hasOptions,
         then: () => yup.mixed().strip(),
       }),
+      // the was price: above the price, or above every variant's price
+      compareAtPrice: yup
+        .number()
+        .transform(emptyToUndefined)
+        .typeError("Enter a number, like 12.50")
+        .notRequired()
+        .test(
+          "cents",
+          "At most 2 decimals",
+          (value) => value == null || Number.isInteger(+(value * 100).toFixed(6)),
+        )
+        .test("above-price", "", function (value) {
+          if (value == null) return true;
+          const { options, variants, price } = this.parent as FormValues & { price?: unknown };
+          if (hasOptions(options)) {
+            const top = Math.max(0, ...(variants ?? []).map((row) => Number(row.price) || 0));
+            return (
+              value > top ||
+              this.createError({ message: "The was price must be more than every variant's price" })
+            );
+          }
+          return (
+            value > (Number(price) || 0) ||
+            this.createError({ message: "The was price must be more than the price" })
+          );
+        }),
       category: yup
         .string()
         .required("Pick a category")

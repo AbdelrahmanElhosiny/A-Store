@@ -4,6 +4,7 @@ import sumBy from "lodash/sumBy";
 import type { RootState } from "../app/store";
 import { CATEGORIES, CategoryId } from "../constant/categories";
 import { lineKey } from "./cart";
+import { isOnSale, percentOff, priceRange } from "./pricing";
 import {
   Address,
   BuyerAccount,
@@ -136,6 +137,21 @@ export const selectNewArrivals = createSelector([selectShopItems], (items) =>
         b.createdAt - a.createdAt || a.name.localeCompare(b.name, "en"),
     )
     .slice(0, NEW_ARRIVALS),
+);
+
+const DEALS = 8;
+
+// the store home's Deals row: in stock and on sale, biggest percentage first
+export const selectDeals = createSelector([selectShopItems], (items) =>
+  items
+    .filter((item) => item.stockNum > 0 && isOnSale(item))
+    .map((item) => ({
+      item,
+      off: percentOff(priceRange(item).min, item.compareAtPrice as number),
+    }))
+    .sort((a, b) => b.off - a.off || a.item.name.localeCompare(b.item.name, "en"))
+    .slice(0, DEALS)
+    .map(({ item }) => item),
 );
 
 // a store's own list: every status

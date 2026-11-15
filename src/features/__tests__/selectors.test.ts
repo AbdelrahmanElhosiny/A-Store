@@ -5,6 +5,7 @@ import { buildOrder } from "../orderBuild";
 import {
   selectBuyerAccounts,
   selectCategoryCounts,
+  selectDeals,
   selectNewArrivals,
   selectToShipCount,
   selectUnitsSoldByItem,
@@ -173,6 +174,20 @@ describe("shop selectors", () => {
     expect(items).toHaveLength(8);
     items.forEach(({ stockNum }) => expect(stockNum).toBeGreaterThan(0));
     items.slice(1).forEach((item, i) => expect(item.createdAt).toBeLessThanOrEqual(items[i].createdAt));
+  });
+});
+
+describe("selectDeals", () => {
+  it("selectDeals", () => {
+    const state = setupStore(buildSeed(0)).getState();
+    // the Chronograph is sold out, so it isn't in the row
+    expect(selectDeals(state).map(({ name }) => name)).toEqual([
+      "Canvas tote",
+      "Wireless earbuds",
+      "Pour-over coffee set",
+      "Field watch, 38 mm",
+      "Weekender duffel",
+    ]);
   });
 });
 

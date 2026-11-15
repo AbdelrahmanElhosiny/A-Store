@@ -2,6 +2,7 @@ import { afterEach, expect, it } from "vitest";
 import { cleanup, screen, within } from "@testing-library/react";
 import Home from "../Home";
 import { renderWithStore } from "../../../test/renderWithStore";
+import { buildSeed } from "../../../seed/buildSeed";
 
 afterEach(cleanup);
 
@@ -35,4 +36,28 @@ it("store home: hero, categories, stores and new arrivals", () => {
     expect(link).toHaveTextContent(within(card).getByRole("heading", { level: 3 }).textContent!);
   });
   expect(within(arrivals).getByRole("link", { name: "See all" })).toHaveAttribute("href", "/search?sort=newest");
+});
+
+it("Deals row", () => {
+  renderWithStore(<Home />);
+  const deals = screen.getByRole("region", { name: "Deals" });
+  const cards = within(deals).getAllByRole("article");
+  expect(cards).toHaveLength(5);
+  expect(within(cards[0]).getByRole("heading", { level: 3 })).toHaveTextContent("Canvas tote");
+  expect(within(deals).getByRole("link", { name: "See all" })).toHaveAttribute("href", "/search?sale=1");
+});
+
+it("Deals sits after Shop by category", () => {
+  renderWithStore(<Home />);
+  const heading = (name: string) => screen.getByRole("heading", { name, level: 2 });
+  const follows = (a: HTMLElement, b: HTMLElement) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(follows(heading("Shop by category"), heading("Deals"))).toBe(true);
+  expect(follows(heading("Deals"), heading("Our stores"))).toBe(true);
+});
+
+it("no deals, no row", () => {
+  const seed = buildSeed(Date.now());
+  seed.items.forEach((item) => delete item.compareAtPrice);
+  renderWithStore(<Home />, { preloadedState: seed });
+  expect(screen.queryByRole("heading", { name: "Deals" })).toBeNull();
 });

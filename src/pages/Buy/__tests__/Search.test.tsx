@@ -5,6 +5,8 @@ import Search from "../Search";
 import { ROUTES } from "../../../constant/routes";
 import { renderWithStore } from "../../../test/renderWithStore";
 import { setViewportWidth } from "../../../test/viewport";
+import userEvent from "@testing-library/user-event";
+import { LocationProbe } from "../../../test/LocationProbe";
 
 afterEach(cleanup);
 
@@ -32,6 +34,23 @@ it("filters by the header's category", () => {
   renderAt(`${ROUTES.search()}?category=audio`);
   expect(screen.getByText("3 results")).toBeInTheDocument();
   expect(within(chips()!).getByText("Audio")).toBeInTheDocument();
+});
+
+it("on sale filter", async () => {
+  const user = userEvent.setup();
+  renderWithStore(
+    <>
+      <Routes>
+        <Route path={ROUTES.search()} element={<Search />} />
+      </Routes>
+      <LocationProbe />
+    </>,
+    { route: `${ROUTES.search()}?sale=1` },
+  );
+  expect(screen.getByText("6 results")).toBeInTheDocument();
+  expect(within(chips()!).getByText("On sale")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Remove On sale" }));
+  expect(screen.getByTestId("location").textContent).not.toContain("sale");
 });
 
 it("no query lists every product", () => {

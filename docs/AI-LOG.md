@@ -862,3 +862,29 @@ Browser checks not run, at 360 px and 1280 px:
 6. No sideways scroll at 360 px on the picker or the variant rows, in both themes, with the focus ring on the picker's buttons.
 
 **Changed by hand:** —
+
+## 27. Deals: was price, On sale filter, Deals row (Claude Code)
+
+**Prompt:** Implement Phase F part 1, Task 2 (spec task 17): a "was" price with percent off, an On sale filter and a Deals row on the store home.
+
+**Changes**
+- `pricing.ts`: `isOnSale` (the was price is above the item's dearest price) and `percentOff`. `itemPriceProps` adds `compareAtPrice` only when `isOnSale`, so a was price that a quick price edit overtook shows nowhere at once.
+- `PriceTag` shows the struck "Was $119" (with "Was " visually hidden) and a square red badge, "20% off", taken from the price on screen. The card, the product page and the products table already use it through `itemPriceProps`.
+- Listing: `ListingQuery.onSale` and `sale=1` after `instock`. `applyListing` and `facetCounts` apply it last. `clearFilters` drops it and `activeFilterCount` counts it. The filter panel (wide and phone sheet) has an "On sale" checkbox, and the chips an "On sale" chip.
+- `selectDeals`: active, in stock, on sale, biggest percentage first then name, 8 at most. The store home shows a "Deals" row after "Shop by category", with "See all" to `/search?sale=1`, and leaves it out when empty.
+- Product form: "Was price (optional)". It needs at most 2 decimals and must beat the price, or every variant's price when there are options. An empty field deletes `compareAtPrice`.
+- Seed: was prices on six items. `price` is unchanged, so the pinned numbers hold. No `VERSION` bump.
+- Tests: new `pricing.test` and `PriceTag.test`. Added to `listingQuery`, `applyListing`, `selectors`, Home, Search, Category and `ProductFormPage`. The listingQuery literals gained `sale=1`, and Task 1's `itemPriceProps` test now expects the tote's `compareAtPrice`.
+
+**Check:**
+- The new tests failed first: 11 pure tests, then 10 component and page tests.
+- `npm test` passes (679 tests, 78 files), with no raised timeouts. The only stderr is the known Emotion "already loaded" warning.
+- `npm run lint` passes with max-warnings 0, and `npm run build` passes.
+
+Browser checks not run, at 360 px and 1280 px:
+1. The home's Deals row shows 5 cards with struck prices and badges.
+2. "See all" opens 6 results, with the Chronograph shown as sold out.
+3. As Mona, quick-edit Field watch's price to 125: its badge disappears from the shop, and Deals shows 4 cards.
+4. In the phone sheet, the "On sale" count updates as you tick.
+
+**Changed by hand:** —

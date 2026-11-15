@@ -100,6 +100,7 @@ export interface SeedItem {
   // phases pin on the seed hold.
   options?: ProductOption[];
   variants?: Variant[];
+  compareAtPrice?: number; // the "was" price
 }
 
 export const SEED_ITEMS: SeedItem[] = [
@@ -175,6 +176,7 @@ export const SEED_ITEMS: SeedItem[] = [
     image: "field-watch-38-mm",
     sku: "T-002",
     daysAgo: 20,
+    compareAtPrice: 119,
   },
   {
     id: "item-tt-diver-watch-steel",
@@ -213,6 +215,7 @@ export const SEED_ITEMS: SeedItem[] = [
     image: "chronograph-leather-strap",
     sku: "T-005",
     daysAgo: 58,
+    compareAtPrice: 199,
   },
   {
     id: "item-tt-kids-digital-watch",
@@ -271,6 +274,7 @@ export const SEED_ITEMS: SeedItem[] = [
     image: "canvas-tote",
     sku: "C-002",
     daysAgo: 17,
+    compareAtPrice: 39,
     options: [
       { name: "Size", values: ["Standard", "Large"] },
       { name: "Colour", values: ["Natural", "Black"] },
@@ -307,6 +311,7 @@ export const SEED_ITEMS: SeedItem[] = [
     image: "weekender-duffel",
     sku: "C-004",
     daysAgo: 9,
+    compareAtPrice: 149,
   },
   {
     id: "item-cc-laptop-sleeve-14-inch",
@@ -394,6 +399,7 @@ export const SEED_ITEMS: SeedItem[] = [
     image: "wireless-earbuds",
     sku: "P-004",
     daysAgo: 5,
+    compareAtPrice: 79,
   },
   {
     id: "item-ps-clear-phone-case",
@@ -464,6 +470,7 @@ export const SEED_ITEMS: SeedItem[] = [
     image: "pour-over-coffee-set",
     sku: "H-003",
     daysAgo: 42,
+    compareAtPrice: 48,
   },
   {
     id: "item-hl-linen-throw-blanket",

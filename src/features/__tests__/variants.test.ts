@@ -145,10 +145,10 @@ describe("variants", () => {
   it("priceRange and itemPriceProps", () => {
     const tote = byId(TOTE);
     expect(priceRange(tote)).toEqual({ min: 29, max: 35 });
-    expect(itemPriceProps(tote)).toEqual({ price: 29, isFrom: true });
+    expect(itemPriceProps(tote)).toEqual({ price: 29, isFrom: true, compareAtPrice: 39 });
     expect(itemPriceProps(byId(STRAP))).toEqual({ price: 19, isFrom: false });
     const large = tote.variants!.find(({ id }) => id === `${TOTE}-v4`)!;
-    expect(itemPriceProps(tote, large)).toEqual({ price: 35, isFrom: false });
+    expect(itemPriceProps(tote, large)).toEqual({ price: 35, isFrom: false, compareAtPrice: 39 });
     expect(priceRange(byId("item-tt-smart-watch"))).toEqual({ min: 129, max: 129 });
   });
 });

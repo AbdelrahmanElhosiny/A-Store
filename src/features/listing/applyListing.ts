@@ -1,4 +1,5 @@
 import { CATEGORIES, CategoryId } from "../../constant/categories";
+import { isOnSale } from "../pricing";
 import { Item, Store } from "../types";
 import { EMPTY_QUERY, ListingQuery } from "./listingQuery";
 
@@ -33,7 +34,7 @@ const storeIdsOf = (query: ListingQuery, ctx: ListingContext) => {
   );
 };
 
-type FilterId = "q" | "category" | "price" | "stores" | "inStock";
+type FilterId = "q" | "category" | "price" | "stores" | "inStock" | "onSale";
 
 // the filters in order, leaving out `skip` (for a facet's own count)
 const filterItems = (
@@ -58,6 +59,7 @@ const filterItems = (
     if (skip !== "stores" && storeIds.size && !storeIds.has(item.storeId))
       return false;
     if (skip !== "inStock" && query.inStock && item.stockNum <= 0) return false;
+    if (skip !== "onSale" && query.onSale && !isOnSale(item)) return false;
     return true;
   });
 };

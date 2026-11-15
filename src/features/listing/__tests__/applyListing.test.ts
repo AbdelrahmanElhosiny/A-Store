@@ -61,6 +61,12 @@ describe("applyListing", () => {
     expect(run({ category: "bags", min: 30, max: 90, inStock: true })).toHaveLength(3);
   });
 
+  it("on sale", () => {
+    expect(run({ onSale: true })).toHaveLength(6);
+    expect(names(run({ category: "watches", onSale: true }))).toEqual(["Field watch, 38 mm", "Chronograph, leather strap"]);
+    expect(run({ category: "watches", onSale: true, inStock: true })).toHaveLength(1);
+  });
+
   it("filters by store slug", () => {
     expect(run({ category: "accessories", stores: ["carry-co"] })).toHaveLength(2);
     expect(run({ category: "accessories", stores: ["carry-co", "tick-tock"] })).toHaveLength(4);
@@ -78,6 +84,13 @@ describe("applyListing", () => {
     // a store with items after the search stays listed at 0 (shown disabled)
     const all = facetCounts(seed.items, { ...EMPTY_QUERY, category: "accessories" }, ctx).stores;
     expect(all.find(({ store }) => store.slug === "hearth-lane")?.count).toBe(0);
+  });
+
+  it("store facet counts with onSale", () => {
+    const counts = Object.fromEntries(
+      facetCounts(seed.items, { ...EMPTY_QUERY, onSale: true }, ctx).stores.map(({ store, count }) => [store.slug, count]),
+    );
+    expect(counts).toEqual({ "tick-tock": 2, "carry-co": 2, "pocket-signal": 1, "hearth-lane": 1 });
   });
 
   it("store facet lists stores left after q, sorted by name; categories in order without zeros", () => {

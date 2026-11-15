@@ -22,6 +22,7 @@ export interface ListingQuery {
   max: number | null;
   stores: string[]; // store slugs, A to Z
   inStock: boolean;
+  onSale: boolean;
 }
 
 export const EMPTY_QUERY: ListingQuery = {
@@ -32,6 +33,7 @@ export const EMPTY_QUERY: ListingQuery = {
   max: null,
   stores: [],
   inStock: false,
+  onSale: false,
 };
 
 const MAX_Q_LENGTH = 100;
@@ -75,6 +77,7 @@ export const parseListingQuery = (
     max,
     stores: sortedSlugs(stores),
     inStock: params.get("instock") === "1",
+    onSale: params.get("sale") === "1",
   };
 };
 
@@ -91,6 +94,7 @@ export const serializeListingQuery = (query: ListingQuery): string => {
   const stores = sortedSlugs(query.stores.filter((slug) => SLUG.test(slug)));
   if (stores.length) parts.push(`store=${stores.join(",")}`);
   if (query.inStock) parts.push("instock=1");
+  if (query.onSale) parts.push("sale=1");
   return parts.join("&");
 };
 
@@ -106,4 +110,5 @@ export const activeFilterCount = (query: ListingQuery): number =>
   (query.min !== null || query.max !== null ? 1 : 0) +
   query.stores.length +
   (query.inStock ? 1 : 0) +
+  (query.onSale ? 1 : 0) +
   (query.category ? 1 : 0);

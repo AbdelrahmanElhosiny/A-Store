@@ -8,6 +8,7 @@ import { CATEGORIES } from "../../constant/categories";
 import { ROUTES } from "../../constant/routes";
 import {
   selectCategoryCounts,
+  selectDeals,
   selectNewArrivals,
   selectShopItems,
   selectStores,
@@ -41,7 +42,7 @@ const productsLabel = (count: number) =>
 // -----------------
 // JSX
 // -----------------
-// The store home: a banner, the categories, the stores and what's new
+// The store home: a banner, the categories, deals, the stores and what's new
 const Home = () => {
   useDocumentTitle("Shop");
   const items = useAppSelector(selectShopItems);
@@ -50,6 +51,8 @@ const Home = () => {
   const unitsSold = useAppSelector(selectUnitsSoldByItem);
   const categoryCounts = useAppSelector(selectCategoryCounts);
   const newArrivals = useAppSelector(selectNewArrivals);
+  const deals = useAppSelector(selectDeals);
+  const dealsId = useId();
   const categoriesId = useId();
   const storesId = useId();
   const newId = useId();
@@ -119,6 +122,22 @@ const Home = () => {
           ))}
         </ul>
       </section>
+
+      {deals.length > 0 && (
+        <section aria-labelledby={dealsId}>
+          <div className="section-head">
+            <h2 id={dealsId}>Deals</h2>
+            <Link className="see-all" to={`${ROUTES.search()}?sale=1`}>
+              See all
+            </Link>
+          </div>
+          <div className="cards">
+            {deals.map((item) => (
+              <BuyCard key={item.id} item={item} />
+            ))}
+          </div>
+        </section>
+      )}
 
       <section aria-labelledby={storesId}>
         <h2 id={storesId}>Our stores</h2>
@@ -307,7 +326,7 @@ const Holder = styled.div`
     }
   }
 
-  /* -------- new arrivals -------- */
+  /* -------- deals and new arrivals -------- */
   .section-head {
     display: flex;
     align-items: baseline;

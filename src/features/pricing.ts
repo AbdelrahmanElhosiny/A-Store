@@ -9,13 +9,22 @@ export const priceRange = (item: Item): { min: number; max: number } => {
   return { min: Math.min(...prices), max: Math.max(...prices) };
 };
 
+// On sale only while the was price is above the item's dearest price: a later
+// price edit that overtakes it ends the sale everywhere at once.
+export const isOnSale = (item: Item): boolean =>
+  item.compareAtPrice != null && item.compareAtPrice > priceRange(item).max;
+
+export const percentOff = (price: number, compareAtPrice: number): number =>
+  Math.round((1 - price / compareAtPrice) * 100);
+
 // the chosen variant's own price, else the item's lowest ("from" when the
 // variants cost different amounts)
 export const itemPriceProps = (
   item: Item,
   variant?: Variant | null,
 ): { price: number; isFrom: boolean; compareAtPrice?: number } => {
-  if (variant) return { price: variant.price, isFrom: false };
+  const sale = isOnSale(item) ? { compareAtPrice: item.compareAtPrice } : {};
+  if (variant) return { price: variant.price, isFrom: false, ...sale };
   const { min, max } = priceRange(item);
-  return { price: min, isFrom: min < max };
+  return { price: min, isFrom: min < max, ...sale };
 };

@@ -30,6 +30,7 @@ export interface ProductFormFields {
   description: string;
   price: string;
   stockNum: string;
+  compareAtPrice: string; // the "was" price; "" = not on sale
   image: string; // a URL, or a data URL from the picker; "" when there is none
   category: CategoryId | "";
   sku: string;
@@ -44,6 +45,7 @@ export const productFieldNames = (fields: Pick<ProductFormFields, "options" | "v
   "name",
   "description",
   ...(fields.options.length === 0 ? ["price", "stockNum"] : []),
+  "compareAtPrice",
   "category",
   "sku",
   ...fields.options.flatMap((_, i) => [`options[${i}].name`, `options[${i}].values`]),
@@ -107,6 +109,7 @@ export const toFormFields = (item: Item): ProductFormFields => ({
   description: item.description,
   price: hasVariants(item) ? "" : String(item.price),
   stockNum: hasVariants(item) ? "" : String(item.stockNum),
+  compareAtPrice: item.compareAtPrice === undefined ? "" : String(item.compareAtPrice),
   image: item.image ?? "",
   category: item.category,
   sku: item.sku,
@@ -122,7 +125,7 @@ export const toFormFields = (item: Item): ProductFormFields => ({
 });
 
 // The form's fields on top of the rest of the item (or a new item's id,
-// store and date). The "was" price stays as it was. With options, the item's
+// store and date). The "was" price is deleted when its field is empty. With options, the item's
 // price and stock come from its variants; without, it has neither key.
 export const fromFormFields = (
   base: Item | Pick<Item, "id" | "storeId" | "createdAt">,
@@ -139,6 +142,8 @@ export const fromFormFields = (
     sku: fields.sku.trim().toUpperCase(),
     status: fields.status,
   };
+  if (fields.compareAtPrice.trim() !== "") item.compareAtPrice = Number(fields.compareAtPrice);
+  else delete item.compareAtPrice;
   if (fields.image) item.image = fields.image;
   else delete item.image;
   if (fields.options.length > 0) {

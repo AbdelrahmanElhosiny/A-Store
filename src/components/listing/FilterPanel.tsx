@@ -184,6 +184,18 @@ const FilterPanel: React.FC<Props> = ({
           }
           label="In stock only"
         />
+        <FormControlLabel
+          control={
+            <Checkbox
+              size="small"
+              checked={query.onSale}
+              onChange={(event) =>
+                onChange({ ...query, onSale: event.target.checked })
+              }
+            />
+          }
+          label="On sale"
+        />
       </fieldset>
     </Holder>
   );
