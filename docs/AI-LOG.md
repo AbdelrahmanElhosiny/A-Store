@@ -1119,3 +1119,30 @@ Browser checks not run, at 360 px and 1280 px:
 4. Reset demo data brings back the eight seed reviews.
 
 **Changed by hand:** —
+
+## 35. Sales chart: revenue per day on the seller dashboard (Claude Code)
+
+**Prompt:** Implement Phase F part 2, Task 25 (spec task 25): a revenue-per-day chart on the seller dashboard that follows the period, drawn as hand-written SVG with a table fallback, and adds up to the Revenue tile.
+
+**Changes**
+- `src/features/salesChart.ts` (new, pure):
+  - `dayKey` gives a calendar day in a time zone. `revenueByDay` returns one entry per day from `dayKey(from)` to `dayKey(to)`, zeros included, stepping UTC dates so DST can't skip or repeat a day.
+  - Money is `shipmentTotal`, and cancelled and returned shipments are left out (`countsAsSale`), so the bars sum to the Revenue tile.
+  - `salesChartRange`: 7 and 30 days use `periodRange`; All time starts at the first order (7 days with none); Today is `null`. `SALES_CHART_CAPTION` holds the captions.
+- `SalesChart.tsx` (new): a `<figure>` with an `aria-hidden` SVG (`preserveAspectRatio="none"`, 160 px tall, square bars in `color.primary`, a 1-unit `bg2` stub on empty days, a `<title>` per bar), HTML axis and day labels, a `<figcaption>` and a visually hidden Day / Revenue / Orders table.
+- `DashboardPage`: a "Sales by day" section after the figure tiles. On Today it shows "Sales by day show for 7 days, 30 days and All time." instead.
+- Tests: `salesChart.test.ts` (days, sums, exclusions, time zones, DST, Hearth Lane) and three dashboard page tests. The page tests pin sums only, because row counts depend on the machine's time zone.
+
+**Check:**
+- RED: `npx vitest run src/features/__tests__/salesChart.test.ts src/pages/Seller/Dashboard` failed (`salesChart.test.ts` could not import the missing module, and 3 page tests failed on the missing figure).
+- GREEN: the same command, 21 tests pass. `npm test` (861 tests), `npm run lint` (max-warnings 0) and `npm run build` pass.
+
+Browser checks not run, at 360 px and 1280 px, light and dark, as Mona:
+1. 7 days shows 8 bars, today's the tallest but one.
+2. Hovering a bar shows its title.
+3. All time starts at the first order.
+4. Today shows the note.
+5. Cancel A-10013: today's bar drops to $129.
+6. axe on `/seller` reports nothing new.
+
+**Changed by hand:** —

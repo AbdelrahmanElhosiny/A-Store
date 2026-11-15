@@ -8,6 +8,7 @@ import ProductThumb from "../../../components/ProductThumb";
 import { useAppSelector } from "../../../app/hooks";
 import { ROUTES } from "../../../constant/routes";
 import { sellerProductsLink } from "../../../features/products";
+import { SALES_CHART_CAPTION, revenueByDay, salesChartRange } from "../../../features/salesChart";
 import { selectItemsForStore } from "../../../features/selectors";
 import { sellerOrdersLink, toSellerOrderRows } from "../../../features/sellerOrders";
 import {
@@ -29,6 +30,7 @@ import { color } from "../../../styles/tokens";
 import { formatDateTime } from "../../../utils/formatWhen";
 import formatPrice from "../../../utils/formatPrice";
 import ShipmentStatusChip from "../components/ShipmentStatusChip";
+import SalesChart from "./SalesChart";
 
 const RECENT_ORDERS = 5;
 
@@ -66,6 +68,8 @@ const DashboardPage = () => {
   const todo = storeTodo(entries, items, store.lowStockAt, now);
   const { from, to } = periodRange(period, now);
   const figures = storeFigures(entries, from, to);
+  const chartRange = salesChartRange(period, now, entries);
+  const chartDays = chartRange && revenueByDay(entries, chartRange.from, chartRange.to);
   const top = topProducts(entries, from, to);
   const recent = toSellerOrderRows(entries.slice(0, RECENT_ORDERS), now);
   const listed = new Set(items.map(({ id }) => id));
@@ -129,6 +133,15 @@ const DashboardPage = () => {
             </div>
           ))}
         </dl>
+      </section>
+
+      <section aria-labelledby="dash-chart">
+        <h3 id="dash-chart">Sales by day</h3>
+        {chartDays && period !== "today" ? (
+          <SalesChart days={chartDays} caption={SALES_CHART_CAPTION[period]} />
+        ) : (
+          <p className="none">Sales by day show for 7 days, 30 days and All time.</p>
+        )}
       </section>
 
       <div className="lists">

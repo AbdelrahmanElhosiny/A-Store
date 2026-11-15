@@ -169,3 +169,39 @@ it("a store with no products and no orders points to Add product", async () => {
   expect(screen.getByRole("link", { name: "Add product" })).toHaveAttribute("href", ROUTES.sellerProductNew);
   expect(screen.queryByRole("region", { name: "To do" })).toBeNull();
 });
+
+// the chart's figure: its table's rows, and the Revenue column summed
+const chart = () => within(screen.getByRole("figure"));
+const chartRevenue = () => {
+  const rows = chart().getAllByRole("row").slice(1);
+  const sum = rows.reduce(
+    (total, row) => total + Number(within(row).getAllByRole("cell")[0].textContent!.replace(/[^0-9.]/g, "")),
+    0,
+  );
+  return { rows: rows.length, sum };
+};
+
+it("the chart follows the period", async () => {
+  await renderDashboard();
+  const figure = screen.getByRole("figure");
+  expect(chart().getByText("Revenue per day, last 7 days")).toBeInTheDocument();
+  expect(chart().getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Day", "Revenue", "Orders"]);
+  expect(chartRevenue()).toEqual({ rows: 8, sum: 404 });
+  const svg = figure.querySelector("svg")!;
+  expect(svg).toHaveAttribute("aria-hidden", "true");
+  const bars = svg.querySelectorAll("rect[data-day]");
+  expect(bars).toHaveLength(8);
+  bars.forEach((bar) => expect(bar).not.toHaveAttribute("rx"));
+});
+
+it("today shows a note instead of the chart", async () => {
+  await renderDashboard("?period=today");
+  expect(screen.queryByRole("figure")).toBeNull();
+  expect(screen.getByText("Sales by day show for 7 days, 30 days and All time.")).toBeInTheDocument();
+});
+
+it("all time charts from the first order", async () => {
+  await renderDashboard("?period=all");
+  expect(chart().getByText("Revenue per day, all time")).toBeInTheDocument();
+  expect(chartRevenue().sum).toBe(558);
+});
