@@ -61,6 +61,16 @@ export const deliverShipment =
     return true;
   };
 
+// The lines a cancel or an approved return puts back in stock. The variant
+// label travels with them: itemSlice's restock checks it against the item.
+export const restockLinesOf = (shipment: Shipment): RestockLine[] =>
+  shipment.lines.map(({ itemId, variantId, variantLabel, quantity }) => {
+    if (!variantId) return { itemId, quantity };
+    return variantLabel === undefined
+      ? { itemId, variantId, quantity }
+      : { itemId, variantId, variantLabel, quantity };
+  });
+
 // Before it ships. The same action puts the lines back in stock
 // (itemSlice), so this check is what keeps a restock to once.
 export const cancelShipmentAndRestock =
@@ -69,13 +79,7 @@ export const cancelShipmentAndRestock =
     const at = Date.now();
     const shipment = canMove(getState(), ref, ["placed", "packed"], at);
     if (!shipment) return false;
-    const lines: RestockLine[] = shipment.lines.map(({ itemId, variantId, variantLabel, quantity }) => {
-      if (!variantId) return { itemId, quantity };
-      return variantLabel === undefined
-        ? { itemId, variantId, quantity }
-        : { itemId, variantId, variantLabel, quantity };
-    });
-    dispatch(cancelShipment({ ...ref, at, lines }));
+    dispatch(cancelShipment({ ...ref, at, lines: restockLinesOf(shipment) }));
     return true;
   };
 

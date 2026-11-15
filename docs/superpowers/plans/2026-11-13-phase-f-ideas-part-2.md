@@ -292,13 +292,14 @@ export const canRequestReturn: (s: Shipment, now: number) => boolean;       // e
 export const canBuyerCancel: (s: Shipment, now: number) => boolean;         // effective "placed" | "packed"
 
 // src/features/ordersSlice.ts (plain actions; a wrong current status is a no-op)
-cancelShipment(payload: ShipmentRef & { at: number; lines: { itemId: string; variantId?: string; quantity: number }[]; by?: "buyer" | "seller" }) // Phase E's, plus `by` on the event
+cancelShipment(payload: ShipmentRef & { at: number; lines: RestockLine[]; by?: "buyer" | "seller" }) // Phase E's, plus `by` on the event
 markReturnRequested(payload: ShipmentRef & { at: number; reason: ReturnReasonId; note?: string })
 //   allowed when there is no returnRequest and: raw "delivered", or raw "shipped" with deliverAt <= at.
 //   The raw-"shipped" case first appends { status: "delivered", at: deliverAt }.
 //   It then appends { status: "return-requested", at, by: "buyer" } and sets returnRequest = { reason, note?, at }.
-approveReturn(payload: ShipmentRef & { at: number; lines: { itemId: string; variantId?: string; quantity: number }[] }) // return-requested → returned; event by "seller"
+approveReturn(payload: ShipmentRef & { at: number; lines: RestockLine[] }) // return-requested → returned; event by "seller"
 declineReturn(payload: ShipmentRef & { at: number; note: string }) // return-requested → delivered; event { delivered, at, by: "seller" }; returnRequest gains declinedAt and declineNote
+// `RestockLine` is imported from ordersSlice. Build these lines with `restockLinesOf(shipment)` from fulfilmentActions.ts, so the variant-label restock guard from part 1 applies to buyer cancels and approved returns too.
 // itemSlice: approveReturn restocks through the same helper as the cancelShipment case, as part 1 extends it:
 //   adds to the variant (cap 9999), then withVariantTotals(item); a missing item or variant is skipped
 

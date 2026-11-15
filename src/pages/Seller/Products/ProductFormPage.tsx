@@ -105,7 +105,10 @@ const ProductForm: React.FC<{ item: Item | null }> = ({ item }) => {
         },
   );
 
-  const submit = (values: ProductFormFields, { setFieldValue }: FormikHelpers<ProductFormFields>) => {
+  const submit = (
+    values: ProductFormFields,
+    { setFieldValue, setSubmitting }: FormikHelpers<ProductFormFields>,
+  ) => {
     // Enter in an option field saves without leaving it: the rows must
     // follow the options first. When they don't yet, show the new rows
     // instead of saving.
@@ -113,6 +116,7 @@ const ProductForm: React.FC<{ item: Item | null }> = ({ item }) => {
     const idsOf = (list: { id: string }[]) => list.map(({ id }) => id).join(" ");
     if (idsOf(rows) !== idsOf(values.variants)) {
       setFieldValue("variants", rows);
+      setSubmitting(false);
       return;
     }
     const saved = fromFormFields(

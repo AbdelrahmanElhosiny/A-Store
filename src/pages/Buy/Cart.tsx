@@ -96,7 +96,10 @@ const Cart = () => {
                             : ROUTES.product(item.id)
                       }
                     />
-                    <span className="each">{formatPrice(price)} each</span>
+                    {/* a variant that's gone has no price of its own to show */}
+                    {!(row.problem === "inactive" && variantId && !variant) && (
+                      <span className="each">{formatPrice(price)} each</span>
+                    )}
                     {problem && <span className="warning">{problem}</span>}
                   </div>
                   <CartStepper

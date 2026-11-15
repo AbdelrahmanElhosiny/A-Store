@@ -20,6 +20,14 @@ describe("pricing: deals", () => {
     expect(itemPriceProps(below)).not.toHaveProperty("compareAtPrice");
   });
 
+  it("a was price under 1% above the price is not a sale", () => {
+    const watch = byName("Field watch, 38 mm");
+    const barely: Item = { ...watch, price: 100, compareAtPrice: 100.4 };
+    expect(isOnSale(barely)).toBe(false);
+    expect(itemPriceProps(barely)).not.toHaveProperty("compareAtPrice");
+    expect(isOnSale({ ...watch, price: 100, compareAtPrice: 101 })).toBe(true);
+  });
+
   it("variants compare against the highest", () => {
     expect(isOnSale({ ...tote, compareAtPrice: 35 })).toBe(false);
     expect(isOnSale({ ...tote, compareAtPrice: 39 })).toBe(true);

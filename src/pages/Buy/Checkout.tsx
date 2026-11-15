@@ -300,7 +300,9 @@ const CheckoutSteps: React.FC<StepsProps> = ({ buyer, rows, isPlacing, onPlace }
       {/* -------- 3. Review -------- */}
       <section className="step" aria-labelledby={ids.review}>
         <h3 id={ids.review}>3. Review</h3>
-        {groups.map(({ store, rows: storeRows, itemsTotal, deliveryFee }) => (
+        {groups.map(({ store, rows: storeRows, itemsTotal, deliveryFee }) => {
+          const hint = freeDeliveryHint(store, itemsTotal);
+          return (
           <div className="group" key={store.id}>
             <h4>Ships from {store.name}</h4>
             <ul className="lines">
@@ -328,11 +330,10 @@ const CheckoutSteps: React.FC<StepsProps> = ({ buyer, rows, isPlacing, onPlace }
               })}
             </ul>
             <p className="fee">Delivery: {priceOrFree(deliveryFee)}</p>
-            {freeDeliveryHint(store, itemsTotal) && (
-              <p className="fee">{freeDeliveryHint(store, itemsTotal)}</p>
-            )}
+            {hint && <p className="fee">{hint}</p>}
           </div>
-        ))}
+          );
+        })}
 
         {skipped.length > 0 && (
           <div className="skipped">

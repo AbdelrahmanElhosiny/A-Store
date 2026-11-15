@@ -903,7 +903,7 @@ Browser checks not run, at 360 px and 1280 px:
 - Tests: new `delivery.test`. Added to `checkout`, `storeStats`, `buildSeed`, Checkout, Product, StoreSettings and SellerOrderPage.
 
 **Check:**
-- The new pure and page tests failed first, then passed.
+- The new pure and page tests failed first, then passed, except the two that had no RED step: storeStats › "revenue includes the delivery fee" and SellerOrderPage › "delivery row" (the Delivery row existed from Phase E).
 - `npm test`, `npm run lint` (max-warnings 0) and `npm run build` pass, with no raised timeouts.
 
 Browser checks not run, at 360 px:
@@ -929,7 +929,7 @@ Browser checks not run, at 360 px:
 - Tests: new `checkoutActions.test`. Added to `cardUtils`, `payments`, `buildSeed`, Checkout, AddCardForm and Payments. `cardUtils` "the tables" test now expects three test cards.
 
 **Check:**
-- The new tests failed first: 8 pure, reducer and seed tests, plus `checkoutActions.test`, which failed because its module was missing. Then 5 page tests failed (decline flow, declining-card save, help text, Payments chip, and the existing test-Visa button tests, which found two "Use test Visa" buttons).
+- The new tests failed first: 8 pure, reducer and seed tests, plus `checkoutActions.test`, which failed because its module was missing. Then 7 page tests failed (4 new: decline flow, declining-card save, help text, Payments chip; plus 3 existing ones: "names the test numbers", "the name and nickname refuse a card number" and Payments' "adds a card from the dialog", which found several "Use test Visa" buttons).
 - No RED step: the `declines: false` half of the payments test (already passed before the change). Two added tests had no RED either: `checkoutActions` › "cash on delivery works for an older account that lacks it" and "nothing in the cart can be ordered".
 - Checkout › "a second decline moves focus to the alert again" was written after the code. I checked it by keying the focus effect on the declined id instead of the counter: the test then failed, and passed again once restored.
 - `npm test` passes (714 tests, 80 files), with no raised timeouts. The only stderr is the known Emotion "already loaded" warning.
@@ -978,6 +978,7 @@ Browser checks not run, at 360 px and 1280 px:
 - `useRecordView(itemId)`: signed-in buyers only, dispatches in an effect keyed on buyer and item. `Product` calls it inside the active-item view, so a 404 records nothing and guests aren't tracked.
 - `RecentlyViewedRow`: section "Recently viewed" with `BuyCard`s in the same wrapping grid as "New arrivals"; renders nothing when empty. It is the last section on the home and follows "More from <store>" on the product page, leaving out the product on screen.
 - Seed: Ahmed's list is earbuds, duffel, pour-over. No `VERSION` bump.
+- Review fixes: free delivery now compares cents, so $49.999… counts as $50; buyer cancels and returns will reuse the variant-label restock check; no "0% off" badges; a removed variant's cart line hides its price; and smaller form and test fixes.
 
 **Check:**
 - The slice and selector tests failed first (9 of 9, selector and action missing). The page tests "opening a product records it", "StrictMode records once" and "Recently viewed row" failed with the pages unchanged. No RED step for "guests aren't tracked", "a 404 records nothing" and "no row for a guest or an empty list": they assert nothing happens and pass before the code.

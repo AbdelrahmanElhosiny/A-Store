@@ -3,6 +3,7 @@ import { setupStore } from "../../app/store";
 import {
   cancelShipmentAndRestock,
   deliverShipment,
+  restockLinesOf,
   packShipment,
   runAutoShip,
   shipShipment,
@@ -11,6 +12,7 @@ import { removeItem, updateItem } from "../itemSlice";
 import { addOrder } from "../ordersSlice";
 import { logOut } from "../sessionSlice";
 import { effectiveStatus } from "../shipmentStatus";
+import { Shipment } from "../types";
 import { liveOrder, sellerState } from "../../test/sellerState";
 
 const NOW = Date.UTC(2026, 10, 13, 12);
@@ -139,5 +141,26 @@ describe("runAutoShip", () => {
     expect(store.dispatch(runAutoShip(NOW, () => 0))).toBe(1);
     expect(shipmentOf(store, ref)).toMatchObject({ status: "shipped", carrier: "Nile Express", trackingNo: "NE000000000" });
     expect(store.dispatch(runAutoShip(NOW))).toBe(0);
+  });
+});
+
+describe("restockLinesOf", () => {
+  it("keeps variantLabel for variant lines and omits it for plain lines", () => {
+    const shipment = {
+      lines: [
+        { itemId: "a", quantity: 2 },
+        { itemId: "b", variantId: "b-v1", variantLabel: "Large / Black", quantity: 1 },
+        { itemId: "c", variantId: "c-v1", quantity: 3 },
+      ],
+    } as Shipment;
+    const lines = restockLinesOf(shipment);
+    expect(lines).toEqual([
+      { itemId: "a", quantity: 2 },
+      { itemId: "b", variantId: "b-v1", variantLabel: "Large / Black", quantity: 1 },
+      { itemId: "c", variantId: "c-v1", quantity: 3 },
+    ]);
+    expect(lines[0]).not.toHaveProperty("variantId");
+    expect(lines[0]).not.toHaveProperty("variantLabel");
+    expect(lines[2]).not.toHaveProperty("variantLabel");
   });
 });

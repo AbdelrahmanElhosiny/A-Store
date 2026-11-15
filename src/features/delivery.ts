@@ -3,11 +3,14 @@ import { Store } from "./types";
 
 type FeeRule = Pick<Store, "deliveryFee" | "freeDeliveryOver">;
 
+// sums of prices carry float dust (49.99999999999999): compare whole cents
+const toCents = (amount: number): number => Math.round(amount * 100);
+
 // The one delivery rule, for checkout and for the saved order: the store's
 // fee, unless the orderable items total reaches the free-delivery amount
 // (inclusive).
 export const deliveryFeeFor = (store: FeeRule, itemsTotal: number): number =>
-  store.freeDeliveryOver !== null && itemsTotal >= store.freeDeliveryOver
+  store.freeDeliveryOver !== null && toCents(itemsTotal) >= toCents(store.freeDeliveryOver)
     ? 0
     : store.deliveryFee;
 
@@ -25,7 +28,8 @@ export const deliveryText = (store: FeeRule): string => {
 export const freeDeliveryHint = (store: FeeRule, itemsTotal: number): string | null => {
   const { deliveryFee, freeDeliveryOver } = store;
   if (deliveryFee === 0 || freeDeliveryOver === null) return null;
-  return itemsTotal >= freeDeliveryOver
+  const centsLeft = toCents(freeDeliveryOver) - toCents(itemsTotal);
+  return centsLeft <= 0
     ? `Free delivery on orders over ${formatPrice(freeDeliveryOver)}`
-    : `Add ${formatPrice(freeDeliveryOver - itemsTotal)} more for free delivery`;
+    : `Add ${formatPrice(centsLeft / 100)} more for free delivery`;
 };

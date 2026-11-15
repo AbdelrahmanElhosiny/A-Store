@@ -453,6 +453,30 @@ describe("delivery fee per shipment", () => {
     expect(carryRevenue(rendered) - before).toBe(34);
   });
 
+  it("a variant line reads its quantity and takes its own stock", async () => {
+    const user = setupUser();
+    const toteStock = (rendered: Rendered) => {
+      const tote = rendered.store.getState().items.find((item) => item.id === TOTE)!;
+      return {
+        v1: tote.variants!.find((variant) => variant.id === `${TOTE}-v1`)!.stockNum,
+        total: tote.stockNum,
+      };
+    };
+    const rendered = renderCheckout({
+      cart: [
+        { itemId: TOTE, variantId: `${TOTE}-v1`, quantity: 1 },
+        { itemId: TOTE, variantId: `${TOTE}-v4`, quantity: 1 },
+      ],
+    });
+    await openCheckout();
+    expect(step("3. Review").getByText("1 × $35")).toBeInTheDocument();
+    expect(toteStock(rendered)).toEqual({ v1: 10, total: 25 });
+    await user.click(main().getByRole("button", { name: "Place order" }));
+    await waitFor(() => expect(newOrder(rendered)).toBeTruthy());
+    // one of v1 and one of v4 left: the total follows the variants
+    expect(toteStock(rendered)).toEqual({ v1: 9, total: 23 });
+  });
+
   it("free over the threshold", async () => {
     renderCheckout({ cart: [{ itemId: TOTE, variantId: `${TOTE}-v1`, quantity: 2 }] });
     await openCheckout();

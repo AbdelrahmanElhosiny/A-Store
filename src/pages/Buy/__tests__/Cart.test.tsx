@@ -114,6 +114,12 @@ it("variant lines show their label and price", () => {
   expect(screen.getByText("$64")).toBeInTheDocument();
 });
 
+it("a line whose variant is gone shows no price", () => {
+  renderAhmedCart([{ itemId: TOTE, variantId: `${TOTE}-gone`, quantity: 1 }]);
+  expect(screen.getByText("No longer available: won't be ordered")).toBeInTheDocument();
+  expect(screen.queryByText(/each$/)).toBeNull();
+});
+
 it("one variant's stepper doesn't touch the other", async () => {
   const user = userEvent.setup();
   const { store } = renderAhmedCart([

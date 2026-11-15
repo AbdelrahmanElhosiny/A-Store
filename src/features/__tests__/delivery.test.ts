@@ -19,6 +19,14 @@ describe("deliveryFeeFor", () => {
     expect(deliveryFeeFor({ deliveryFee: 6, freeDeliveryOver: null }, 500)).toBe(6);
   });
 
+  it("compares in cents, not floats", () => {
+    const total = 6.52 * 5 + 17.4; // 49.99999999999999
+    expect(total).toBeLessThan(50);
+    expect(deliveryFeeFor(carry, total)).toBe(0);
+    expect(deliveryFeeFor(carry, 49.99)).toBe(5);
+    expect(deliveryFeeFor(carry, 49.994)).toBe(5);
+  });
+
   it("free store", () => {
     expect(deliveryFeeFor({ deliveryFee: 0, freeDeliveryOver: null }, 1)).toBe(0);
   });
@@ -45,6 +53,11 @@ describe("freeDeliveryHint", () => {
     expect(freeDeliveryHint(carry, 50)).toBe("Free delivery on orders over $50");
     expect(freeDeliveryHint(storeNamed("Hearth Lane"), 10)).toBeNull();
     expect(freeDeliveryHint(storeNamed("Tick & Tock"), 10)).toBeNull();
+  });
+
+  it("hint compares in cents too", () => {
+    expect(freeDeliveryHint(carry, 6.52 * 5 + 17.4)).toBe("Free delivery on orders over $50");
+    expect(freeDeliveryHint(carry, 49.99)).toBe("Add $0.01 more for free delivery");
   });
 
   it("hint keeps cents", () => {

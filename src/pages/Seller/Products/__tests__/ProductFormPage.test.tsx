@@ -351,6 +351,25 @@ it("a new product's variant ids use its own id", async () => {
   expect(saved).toMatchObject({ price: 10, stockNum: 4, options: [{ name: "Size", values: ["S", "M"] }] });
 });
 
+const KIDS_WATCH = "item-tt-kids-digital-watch";
+it("Enter in an option field shows the new rows without saving, and a real submit still works", async () => {
+  const user = setupUser();
+  const { store } = renderAt(ROUTES.sellerProduct(KIDS_WATCH));
+  await screen.findByRole("heading", { name: "Edit product", level: 2 });
+  await user.click(screen.getByRole("button", { name: "Add option" }));
+  await fill(user, optionNames()[0], "Size");
+  await user.click(optionValues()[0]);
+  await user.paste("S, M");
+  await user.keyboard("{Enter}");
+  await waitFor(() => expect(rowLabels()).toEqual(["S", "M"]));
+  expect(stored(store, KIDS_WATCH)).not.toHaveProperty("options");
+  expect(location()).toBe(ROUTES.sellerProduct(KIDS_WATCH));
+  expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(location()).toBe(ROUTES.sellerProducts));
+  expect(stored(store, KIDS_WATCH)!.variants).toHaveLength(2);
+});
+
 it("adding and removing an option keeps a plain product's price and stock", async () => {
   const user = setupUser();
   renderAt(ROUTES.sellerProduct("item-tt-smart-watch"));

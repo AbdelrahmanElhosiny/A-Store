@@ -16,8 +16,9 @@ import {
   SellerAccount,
 } from "./types";
 
-// what the address form edits: everything but the id and the default flag
 export const RECENTLY_VIEWED_MAX = 8;
+
+// what the address form edits: everything but the id and the default flag
 
 export type AddressFields = Omit<Address, "id" | "isDefault">;
 const ADDRESS_KEYS: (keyof AddressFields)[] = [
