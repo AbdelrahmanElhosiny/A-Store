@@ -300,4 +300,16 @@ describe("buildSeed", () => {
       .filter(({ variantId }) => variantId);
     expect(withVariant).toHaveLength(3);
   });
+
+  it("store fees", () => {
+    expect(seed.stores.map(({ name, deliveryFee, freeDeliveryOver }) => [name, deliveryFee, freeDeliveryOver])).toEqual([
+      ["Tick & Tock", 0, null],
+      ["Carry Co.", 5, 50],
+      ["Pocket Signal", 7, 100],
+      ["Hearth Lane", 6, null],
+    ]);
+    seed.orders.forEach(({ shipments }) =>
+      shipments.forEach(({ deliveryFee }) => expect(deliveryFee).toBe(0)),
+    );
+  });
 });

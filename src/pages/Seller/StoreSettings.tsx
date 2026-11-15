@@ -25,9 +25,11 @@ interface Fields {
   logoColor: string;
   banner: string; // a data URL from the picker; "" for none
   lowStockAt: string;
+  deliveryFee: string;
+  freeDeliveryOver: string; // "" for no threshold
   autoShip: boolean;
 }
-const FIELD_NAMES = ["name", "tagline", "description", "logoLetter", "logoColor", "lowStockAt"];
+const FIELD_NAMES = ["name", "tagline", "description", "logoLetter", "logoColor", "lowStockAt", "deliveryFee", "freeDeliveryOver"];
 
 // a name for each colour token, for its radio button
 const COLOR_NAMES: Record<string, string> = {
@@ -47,6 +49,8 @@ const toFields = (store: Store): Fields => ({
   logoColor: store.logoColor,
   banner: store.banner ?? "",
   lowStockAt: String(store.lowStockAt),
+  deliveryFee: String(store.deliveryFee),
+  freeDeliveryOver: store.freeDeliveryOver === null ? "" : String(store.freeDeliveryOver),
   autoShip: store.autoShip,
 });
 
@@ -123,6 +127,8 @@ const StoreSettings = () => {
       logoColor: values.logoColor,
       banner: values.banner || undefined,
       lowStockAt: Number(values.lowStockAt),
+      deliveryFee: Number(values.deliveryFee),
+      freeDeliveryOver: values.freeDeliveryOver.trim() === "" ? null : Number(values.freeDeliveryOver),
       autoShip: values.autoShip,
     };
     dispatch(updateStore({ id: store.id, changes }));
@@ -169,6 +175,18 @@ const StoreSettings = () => {
                 label="Low stock at"
                 helperText="Products with this many or fewer left show as low stock."
                 inputProps={{ inputMode: "numeric", autoComplete: "off" }}
+              />
+              <TextField
+                name="deliveryFee"
+                label="Delivery fee"
+                helperText="Charged on each order from this store. 0 for free delivery."
+                inputProps={{ inputMode: "decimal", autoComplete: "off" }}
+              />
+              <TextField
+                name="freeDeliveryOver"
+                label="Free delivery over (optional)"
+                helperText="Leave empty to always charge the fee."
+                inputProps={{ inputMode: "decimal", autoComplete: "off" }}
               />
               <AutoShipField />
             </section>

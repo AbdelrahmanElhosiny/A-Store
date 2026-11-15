@@ -9,6 +9,8 @@ import { buildSeed } from "../../../seed/buildSeed";
 import { LocationProbe } from "../../../test/LocationProbe";
 import { renderWithStore } from "../../../test/renderWithStore";
 import { fill } from "../../../test/fill";
+import { selectShipmentsForStore } from "../../../features/selectors";
+import { storeFigures } from "../../../features/storeStats";
 import { Address, BuyerAccount, CartLine, Item, PaymentMethod } from "../../../features/types";
 
 const WATCH = "item-tt-smart-watch"; // $129, 2 in stock
@@ -369,5 +371,44 @@ describe("empty cart redirects", () => {
   it("when nothing in the cart can be ordered", async () => {
     renderCheckout({ cart: [{ itemId: CHRONOGRAPH, quantity: 1 }] });
     await waitFor(() => expect(location()).toBe(ROUTES.cart));
+  });
+});
+
+describe("delivery fee per shipment", () => {
+  const TOTE = "item-cc-canvas-tote";
+  const group = (store: string) =>
+    within(step("3. Review").getByRole("heading", { name: `Ships from ${store}` }).closest("div")!);
+  const feeCart: CartLine[] = [
+    { itemId: WATCH, quantity: 1 },
+    { itemId: TOTE, variantId: `${TOTE}-v1`, quantity: 1 },
+  ];
+  const carryRevenue = ({ store }: Rendered) =>
+    storeFigures(selectShipmentsForStore(store.getState(), "store-carry-co"), 0, Date.now()).revenue;
+
+  it("delivery fee per shipment", async () => {
+    const user = setupUser();
+    const rendered = renderCheckout({ cart: feeCart });
+    await openCheckout();
+    const before = carryRevenue(rendered);
+    expect(group("Tick & Tock").getByText("Delivery: Free")).toBeInTheDocument();
+    expect(group("Tick & Tock").queryByText(/more for free delivery/)).toBeNull();
+    expect(group("Carry Co.").getByText("Delivery: $5")).toBeInTheDocument();
+    expect(group("Carry Co.").getByText("Add $21 more for free delivery")).toBeInTheDocument();
+    expect(summaryRow("Delivery")).toHaveTextContent("$5");
+    expect(summaryRow("Order total")).toHaveTextContent("$163");
+
+    await user.click(main().getByRole("button", { name: "Place order" }));
+    const order = newOrder(rendered)!;
+    expect(order.shipments.find(({ storeId }) => storeId === "store-carry-co")!.deliveryFee).toBe(5);
+    await waitFor(() => expect(location()).toBe(ROUTES.accountOrder(order.id)));
+    expect(await screen.findByText("$163")).toBeInTheDocument();
+    expect(carryRevenue(rendered) - before).toBe(34);
+  });
+
+  it("free over the threshold", async () => {
+    renderCheckout({ cart: [{ itemId: TOTE, variantId: `${TOTE}-v1`, quantity: 2 }] });
+    await openCheckout();
+    expect(group("Carry Co.").getByText("Delivery: Free")).toBeInTheDocument();
+    expect(group("Carry Co.").getByText("Free delivery on orders over $50")).toBeInTheDocument();
   });
 });

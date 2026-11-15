@@ -13,6 +13,10 @@ export const LOGO_COLORS: string[] = [
 const emptyToUndefined = (value: unknown, original: unknown) =>
   original === "" ? undefined : value;
 
+// whole cents only; an empty field passes (its own rule decides)
+const hasAtMostTwoDecimals = (value: number | undefined) =>
+  value === undefined || Math.abs(Math.round(value * 100) - value * 100) < 1e-6;
+
 // The store settings form. otherStores: every other store, by name and
 // address, so two stores never share either. colors: LOGO_COLORS, plus the store's own
 // colour if it has another one.
@@ -35,6 +39,20 @@ const storeSettingsSchema = (otherStores: { name: string; slug: string }[], colo
       .integer("Enter a whole number")
       .min(0, "Can't be below 0")
       .max(99, "At most 99"),
+    deliveryFee: yup.number()
+      .transform(emptyToUndefined)
+      .typeError("Enter a delivery fee (0 for free)")
+      .required("Enter a delivery fee (0 for free)")
+      .min(0, "Can't be below 0")
+      .max(99, "At most $99")
+      .test("cents", "At most 2 decimals", hasAtMostTwoDecimals),
+    // "" means no threshold: it is stored as null
+    freeDeliveryOver: yup.number()
+      .transform(emptyToUndefined)
+      .typeError("Enter an amount")
+      .moreThan(0, "Must be more than $0")
+      .max(9999, "At most $9,999")
+      .test("cents", "At most 2 decimals", hasAtMostTwoDecimals),
     autoShip: yup.boolean(),
   });
 

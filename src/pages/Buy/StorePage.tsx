@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import styled from "@emotion/styled";
+import LocalShippingOutlinedIcon from "@mui/icons-material/LocalShippingOutlined";
 import { useAppSelector } from "../../app/hooks";
+import { deliveryText } from "../../features/delivery";
 import { selectStoreBySlug, selectStoreItems } from "../../features/selectors";
 import { Store } from "../../features/types";
 import ProductListing from "../../components/listing/ProductListing";
@@ -56,6 +58,10 @@ const StoreView: React.FC<{ store: Store }> = ({ store }) => {
           <h2>{store.name}</h2>
           <p className="tagline">{store.tagline}</p>
           <p className="since">{sinceLabel(store.since)}</p>
+          <p className="delivery">
+            <LocalShippingOutlinedIcon fontSize="small" aria-hidden="true" />
+            <span>{deliveryText(store)}</span>
+          </p>
         </div>
       </header>
 
@@ -131,6 +137,15 @@ const Holder = styled.div`
 
   .tagline {
     color: ${color.fgMuted};
+  }
+
+  .delivery {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    margin: 0;
+    color: ${color.fgMuted};
+    font-size: 0.9rem;
   }
 
   .since {

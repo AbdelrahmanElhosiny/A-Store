@@ -20,6 +20,7 @@ import {
   pickAddress,
   pickPayment,
 } from "../../features/checkout";
+import { freeDeliveryHint } from "../../features/delivery";
 import { placeOrder } from "../../features/orderActions";
 import { selectActiveBuyer, selectStoresById } from "../../features/selectors";
 import { Address, BuyerAccount, PaymentMethod } from "../../features/types";
@@ -266,7 +267,7 @@ const CheckoutSteps: React.FC<StepsProps> = ({ buyer, rows, isPlacing, onPlace }
       {/* -------- 3. Review -------- */}
       <section className="step" aria-labelledby={ids.review}>
         <h3 id={ids.review}>3. Review</h3>
-        {groups.map(({ store, rows: storeRows, deliveryFee }) => (
+        {groups.map(({ store, rows: storeRows, itemsTotal, deliveryFee }) => (
           <div className="group" key={store.id}>
             <h4>Ships from {store.name}</h4>
             <ul className="lines">
@@ -294,6 +295,9 @@ const CheckoutSteps: React.FC<StepsProps> = ({ buyer, rows, isPlacing, onPlace }
               })}
             </ul>
             <p className="fee">Delivery: {priceOrFree(deliveryFee)}</p>
+            {freeDeliveryHint(store, itemsTotal) && (
+              <p className="fee">{freeDeliveryHint(store, itemsTotal)}</p>
+            )}
           </div>
         ))}
 

@@ -6,7 +6,7 @@ import { ROUTES } from "../../../../constant/routes";
 import { markPacked, markShipped } from "../../../../features/ordersSlice";
 import { buildSeed } from "../../../../seed/buildSeed";
 import { renderWithStore } from "../../../../test/renderWithStore";
-import { sellerState } from "../../../../test/sellerState";
+import { liveOrder, sellerState } from "../../../../test/sellerState";
 
 const KIDS = "Kids' digital watch";
 
@@ -174,4 +174,32 @@ it("a stale dialog warns", async () => {
   expect(kidsStock()).toBe(30);
   finishTransitions();
   expect(head().getByText("Shipped")).toBeInTheDocument();
+});
+
+it("delivery row", async () => {
+  const order = liveOrder(Date.now() - 60_000, [
+    {
+      storeId: "store-carry-co",
+      deliveryFee: 5,
+      lines: [
+        {
+          itemId: "item-cc-canvas-tote",
+          name: "Canvas tote",
+          variantId: "item-cc-canvas-tote-v1",
+          variantLabel: "Standard / Natural",
+          price: 29,
+          quantity: 1,
+        },
+      ],
+    },
+  ]);
+  const state = sellerState("acc-karim", Date.now());
+  renderWithStore(<RouterIndex />, {
+    preloadedState: { ...state, orders: [...state.orders!, order] },
+    route: ROUTES.sellerOrder(order.id),
+  });
+  await screen.findByRole("heading", { name: "Order A-10014", level: 2 });
+  const totals = within(screen.getByText("Delivery").closest("dl")!);
+  expect(totals.getByText("Delivery").nextElementSibling).toHaveTextContent("$5");
+  expect(totals.getByText("Total").nextElementSibling).toHaveTextContent("$34");
 });

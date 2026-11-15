@@ -888,3 +888,28 @@ Browser checks not run, at 360 px and 1280 px:
 4. In the phone sheet, the "On sale" count updates as you tick.
 
 **Changed by hand:** —
+
+## 28. Delivery fees per store: settings, checkout per shipment, free-delivery hint (Claude Code)
+
+**Prompt:** Implement Phase F part 1, Task 3 (spec task 18): a delivery fee and a free-delivery amount per store, worked out per shipment at checkout.
+
+**Changes**
+- `delivery.ts`: `deliveryFeeFor` (the fee, or 0 once the orderable items total reaches the free-over amount, inclusive), `deliveryText` ("Free delivery", "Delivery $5, free over $50") and `freeDeliveryHint` ("Add $21 more for free delivery").
+- `buildOrder` and `groupCartByStore` both call `deliveryFeeFor` on the store's orderable items total, so the review and the saved order agree. A line whose store is gone is now left out by `buildOrder` too, as checkout already did.
+- Checkout review: each shipment shows its own "Delivery: $5" or "Free" with the hint under it. The summary adds the fees up. The order page shows "Delivery" on each shipment card. The seller order page already had its Delivery row (Phase E).
+- Product and store pages show `deliveryText` with a truck icon.
+- Store settings: "Delivery fee" (0 to $99, 2 decimals) and "Free delivery over (optional)" ($0.01 to $9,999, empty is stored as `null`), saved through `updateStore`.
+- Seed: fees Tick & Tock 0, Carry Co. $5 free over $50, Pocket Signal $7 free over $100, Hearth Lane $6. Seed orders keep `deliveryFee` 0, so pinned totals and revenue hold. No `VERSION` bump.
+- Tests: new `delivery.test`. Added to `checkout`, `storeStats`, `buildSeed`, Checkout, Product, StoreSettings and SellerOrderPage.
+
+**Check:**
+- The new pure and page tests failed first, then passed.
+- `npm test`, `npm run lint` (max-warnings 0) and `npm run build` pass, with no raised timeouts.
+
+Browser checks not run, at 360 px:
+1. Cart with a tote and a lamp: checkout shows "$5" with the hint for Carry Co. and "$6" for Hearth Lane.
+2. Add a second tote: Carry Co. turns Free.
+3. Place the order: the buyer total matches the two seller order pages added up.
+4. As Laila, set the fee to 0: Hearth Lane's product page reads "Free delivery".
+
+**Changed by hand:** —

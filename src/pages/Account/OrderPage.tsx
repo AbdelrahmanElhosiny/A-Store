@@ -161,6 +161,7 @@ const OrderDetails: React.FC<{ order: Order }> = ({ order }) => {
                     </li>
                   ))}
                 </ul>
+                <p className="fee">Delivery: {priceOrFree(shipment.deliveryFee)}</p>
               </article>
             </li>
           );
@@ -422,6 +423,13 @@ const Holder = styled.section`
   }
   li[aria-current="step"] .step-label {
     color: ${color.fg};
+  }
+
+  .fee {
+    ${font.Regular}
+    margin: 0;
+    font-size: 0.9rem;
+    color: ${color.fgMuted};
   }
 
   /* -------- items in the shipment -------- */

@@ -177,3 +177,11 @@ it("a card with variants links to its options instead of adding", () => {
   );
   expect(within(strap).queryByRole("button", { name: "Add to cart" })).toBeNull();
 });
+
+it("shows what the store charges for delivery", () => {
+  renderAt(ROUTES.product("item-cc-canvas-tote"));
+  expect(screen.getByText("Delivery $5, free over $50")).toBeInTheDocument();
+  cleanup();
+  renderAt(ROUTES.product("item-tt-smart-watch"));
+  expect(screen.getByText("Free delivery")).toBeInTheDocument();
+});

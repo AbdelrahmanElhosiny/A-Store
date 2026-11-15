@@ -20,6 +20,10 @@ export interface SeedStore {
   logoColor: string;
   categoryFocus: CategoryId;
   sinceDaysAgo: number;
+  // what the store charges for delivery, and the items total from which
+  // it is free (null: never)
+  deliveryFee: number;
+  freeDeliveryOver: number | null;
   owner: { id: string; name: string; avatarColor: string };
 }
 
@@ -35,6 +39,8 @@ export const SEED_STORES: SeedStore[] = [
     logoColor: color.yellow,
     categoryFocus: "watches",
     sinceDaysAgo: 400,
+    deliveryFee: 0,
+    freeDeliveryOver: null,
     owner: { id: "acc-mona", name: "Mona", avatarColor: color.yellow },
   },
   {
@@ -49,6 +55,8 @@ export const SEED_STORES: SeedStore[] = [
     logoColor: color.green,
     categoryFocus: "bags",
     sinceDaysAgo: 300,
+    deliveryFee: 5,
+    freeDeliveryOver: 50,
     owner: { id: "acc-karim", name: "Karim", avatarColor: color.green },
   },
   {
@@ -63,6 +71,8 @@ export const SEED_STORES: SeedStore[] = [
     logoColor: color.buy,
     categoryFocus: "phones",
     sinceDaysAgo: 200,
+    deliveryFee: 7,
+    freeDeliveryOver: 100,
     owner: { id: "acc-youssef", name: "Youssef", avatarColor: color.buy },
   },
   {
@@ -75,6 +85,8 @@ export const SEED_STORES: SeedStore[] = [
     logoColor: color.orange,
     categoryFocus: "home-kitchen",
     sinceDaysAgo: 120,
+    deliveryFee: 6,
+    freeDeliveryOver: null,
     owner: { id: "acc-laila", name: "Laila", avatarColor: color.orange },
   },
 ];

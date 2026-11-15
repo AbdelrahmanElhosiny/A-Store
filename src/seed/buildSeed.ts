@@ -95,8 +95,8 @@ export const buildSeed = (now: number): SeedData => {
     categoryFocus: store.categoryFocus,
     lowStockAt: 3,
     autoShip: true,
-    deliveryFee: 0,
-    freeDeliveryOver: null,
+    deliveryFee: store.deliveryFee,
+    freeDeliveryOver: store.freeDeliveryOver,
   }));
 
   // Options and variants are copied: the store freezes what it holds, and

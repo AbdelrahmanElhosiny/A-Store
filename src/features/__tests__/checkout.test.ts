@@ -10,6 +10,7 @@ import {
   pickAddress,
   pickPayment,
 } from "../checkout";
+import { buildOrder } from "../orderBuild";
 import { buildSeed } from "../../seed/buildSeed";
 import { Address, Item, PaymentMethod } from "../types";
 
@@ -34,6 +35,36 @@ describe("groupCartByStore with variants", () => {
     const [group] = groupCartByStore(rows, storesById);
     expect(group.store.name).toBe("Carry Co.");
     expect(group.itemsTotal).toBe(93);
+  });
+});
+
+describe("delivery fees", () => {
+  const WATCH = "item-tt-smart-watch";
+  const TOTE = "item-cc-canvas-tote";
+  const cart = [
+    { itemId: WATCH, quantity: 1 },
+    { itemId: TOTE, variantId: `${TOTE}-v1`, quantity: 1 },
+  ];
+
+  it("groups carry the store fee", () => {
+    const groups = groupCartByStore(joinCart(cart, itemsById), storesById);
+    expect(groups.map(({ store, deliveryFee }) => [store.name, deliveryFee])).toEqual([
+      ["Tick & Tock", 0],
+      ["Carry Co.", 5],
+    ]);
+    expect(checkoutTotals(groups)).toEqual({ units: 2, itemsTotal: 158, delivery: 5, total: 163 });
+  });
+
+  it("a cart row whose store is missing is skipped by checkout and by buildOrder", () => {
+    const without = { ...storesById };
+    delete without["store-carry-co"];
+    const groups = groupCartByStore(joinCart(cart, itemsById), without);
+    expect(groups.map(({ store }) => store.id)).toEqual(["store-tick-tock"]);
+    const order = buildOrder({
+      id: "o1", number: "A-10099", buyerId: "b", now: NOW, cart, itemsById, storesById: without,
+      shipTo: {} as Address, payment: { kind: "cod", label: "Cash on delivery" },
+    });
+    expect(order.shipments.map(({ storeId }) => storeId)).toEqual(["store-tick-tock"]);
   });
 });
 

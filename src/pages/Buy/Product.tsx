@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import styled from "@emotion/styled";
+import LocalShippingOutlinedIcon from "@mui/icons-material/LocalShippingOutlined";
 import { useAppSelector } from "../../app/hooks";
 import { ROUTES } from "../../constant/routes";
 import {
@@ -11,6 +12,7 @@ import {
 } from "../../features/selectors";
 import { applyListing } from "../../features/listing/applyListing";
 import { EMPTY_QUERY } from "../../features/listing/listingQuery";
+import { deliveryText } from "../../features/delivery";
 import { itemPriceProps } from "../../features/pricing";
 import { Item, Variant } from "../../features/types";
 import { defaultVariant, findVariant } from "../../features/variants";
@@ -105,6 +107,12 @@ const ProductView: React.FC<{ item: Item }> = ({ item }) => {
           {store && (
             <p className="seller">
               Sold by <Link to={ROUTES.store(store.slug)}>{store.name}</Link>
+            </p>
+          )}
+          {store && (
+            <p className="delivery">
+              <LocalShippingOutlinedIcon fontSize="small" aria-hidden="true" />
+              <span>{deliveryText(store)}</span>
             </p>
           )}
           {selected && <VariantPicker item={item} selected={selected} onSelect={select} />}
@@ -231,6 +239,15 @@ const Holder = styled.div`
     color: ${color.fgMuted};
     line-height: 1.5;
     overflow-wrap: anywhere;
+  }
+
+  .delivery {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    margin: 0;
+    color: ${color.fgMuted};
+    font-size: 0.9rem;
   }
 
   .seller {

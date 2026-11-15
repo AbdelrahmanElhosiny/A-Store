@@ -2,6 +2,7 @@ import { ValidationError } from "yup";
 import { addressSchema } from "../utils/validation";
 import { CartRow, rowPrice } from "./cart";
 import { isExpired } from "./cardUtils";
+import { deliveryFeeFor } from "./delivery";
 import { Address, PaymentMethod, Store } from "./types";
 
 // What checkout shows and orders, worked out from the cart, the address
@@ -100,10 +101,8 @@ export const groupCartByStore = (
       (sum, row) => sum + rowPrice(row) * row.orderableNum,
       0,
     );
-    const isFree =
-      store.freeDeliveryOver !== null && itemsTotal >= store.freeDeliveryOver;
     return [
-      { store, rows: storeRows, itemsTotal, deliveryFee: isFree ? 0 : store.deliveryFee },
+      { store, rows: storeRows, itemsTotal, deliveryFee: deliveryFeeFor(store, itemsTotal) },
     ];
   });
 };

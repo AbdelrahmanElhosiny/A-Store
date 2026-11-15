@@ -128,3 +128,40 @@ it("the logo letter is one letter or digit, saved upper-case", async () => {
   await waitFor(() => expect(tickTock(store).logoLetter).toBe("K"));
   expect(tickTock(store).logoColor).toBe(color.red);
 });
+
+const carryCo = (store: { getState: () => RootState }) =>
+  store.getState().stores.find(({ id }) => id === "store-carry-co")!;
+
+it("fees save", async () => {
+  const user = setupUser();
+  const { store } = await renderSettings(sellerState("acc-karim", Date.now()));
+  const fee = screen.getByRole("textbox", { name: "Delivery fee" });
+  const over = screen.getByRole("textbox", { name: "Free delivery over (optional)" });
+  expect(fee).toHaveValue("5");
+  expect(over).toHaveValue("50");
+  expect(screen.getByText("Leave empty to always charge the fee.")).toBeInTheDocument();
+  await user.clear(fee);
+  await fill(user, fee, "4.5");
+  await user.clear(over);
+  await save(user);
+  await waitFor(() => expect(carryCo(store)).toMatchObject({ deliveryFee: 4.5, freeDeliveryOver: null }));
+});
+
+it("fee rules", async () => {
+  const user = setupUser();
+  await renderSettings(sellerState("acc-karim", Date.now()));
+  const fee = screen.getByRole("textbox", { name: "Delivery fee" });
+  const over = screen.getByRole("textbox", { name: "Free delivery over (optional)" });
+  await user.clear(fee);
+  await fill(user, fee, "-1");
+  await save(user);
+  expect(await screen.findByText("Can't be below 0")).toBeInTheDocument();
+  await user.clear(fee);
+  await save(user);
+  expect(await screen.findByText("Enter a delivery fee (0 for free)")).toBeInTheDocument();
+  await fill(user, fee, "5");
+  await user.clear(over);
+  await fill(user, over, "0");
+  await save(user);
+  expect(await screen.findByText("Must be more than $0")).toBeInTheDocument();
+});

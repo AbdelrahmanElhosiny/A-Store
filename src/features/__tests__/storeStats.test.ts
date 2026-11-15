@@ -78,6 +78,18 @@ describe("storeFigures", () => {
     });
   });
 
+  it("revenue includes the delivery fee", () => {
+    const order = liveOrder(NOW - 1000, [
+      {
+        storeId: "store-carry-co",
+        deliveryFee: 5,
+        lines: [{ itemId: "item-cc-canvas-tote", name: "Canvas tote", price: 29, quantity: 1 }],
+      },
+    ]);
+    const entries = [{ order, shipment: order.shipments[0] }];
+    expect(storeFigures(entries, 0, NOW).revenue).toBe(34);
+  });
+
   it("counts an order placed on either edge of the range", () => {
     const order = liveOrder(NOW - 1000);
     const entries = [{ order, shipment: order.shipments[0] }];

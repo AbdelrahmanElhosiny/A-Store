@@ -1,4 +1,5 @@
 import { Address, CartLine, Item, Order, OrderLine, Shipment, Store } from "./types";
+import { deliveryFeeFor } from "./delivery";
 import { findVariant, hasVariants, variantLabel } from "./variants";
 
 // "A-10001": seed orders start there, new ones count on from the highest
@@ -15,7 +16,7 @@ export const nextOrderNumber = (orders: Pick<Order, "number">[]) => {
 // One order from a cart: a shipment per store, in the order the cart first
 // mentions each store. Each line keeps a copy of the item as it is now.
 // Only what can be sold is ordered: a line whose item (or variant) is gone
-// or isn't active is left out, and so is a line without a variant on an item
+// or isn't active, or whose store is gone, is left out, and so is a line without a variant on an item
 // that has them (joinCart marks both "inactive"). A line asking for more
 // than the stock (the variant's, for a variant) orders the stock (none
 // left: left out).
@@ -45,6 +46,8 @@ export const buildOrder = ({
   cart.forEach(({ itemId, variantId, quantity: asked }) => {
     const item = itemsById[itemId];
     if (!item || item.status !== "active") return;
+    // a store that's gone ships nothing (checkout leaves it out too)
+    if (!storesById[item.storeId]) return;
     const variant = findVariant(item, variantId);
     if (variantId ? !variant : hasVariants(item)) return;
     const quantity = Math.min(asked, variant ? variant.stockNum : item.stockNum);
@@ -74,16 +77,13 @@ export const buildOrder = ({
         (sum, line) => sum + line.price * line.quantity,
         0,
       );
-      const isFree =
-        !store ||
-        (store.freeDeliveryOver !== null && subtotal >= store.freeDeliveryOver);
       return {
         id: `${id}-${index + 1}`,
         storeId,
         lines,
         status: "placed",
         history: [{ status: "placed", at: now }],
-        deliveryFee: isFree ? 0 : store.deliveryFee,
+        deliveryFee: deliveryFeeFor(store, subtotal),
       };
     },
   );
