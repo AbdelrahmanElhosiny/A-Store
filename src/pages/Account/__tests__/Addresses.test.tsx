@@ -5,6 +5,7 @@ import Addresses from "../Addresses";
 import { ROUTES } from "../../../constant/routes";
 import { buildSeed } from "../../../seed/buildSeed";
 import { renderWithStore } from "../../../test/renderWithStore";
+import { fill } from "../../../test/fill";
 import { BuyerAccount } from "../../../features/types";
 
 // fake timers: closing dialogs animate out without real waits
@@ -74,12 +75,12 @@ it("adds an address as the new default", async () => {
   const rendered = renderAsAhmed();
   await user.click(screen.getByRole("button", { name: "Add an address" }));
   const dialog = within(screen.getByRole("dialog", { name: "Add an address" }));
-  await user.type(await dialog.findByRole("textbox", { name: "Label (Home, Work)" }), "Gym");
-  await user.type(dialog.getByRole("textbox", { name: "Full name" }), "Ahmed Hassan");
-  await user.type(dialog.getByRole("textbox", { name: "Address line 1" }), "3 Club Road");
-  await user.type(dialog.getByRole("textbox", { name: "City" }), "Giza");
-  await user.type(dialog.getByRole("textbox", { name: "ZIP code" }), "12511");
-  await user.type(dialog.getByRole("textbox", { name: "Phone" }), "+20 100 000 0003");
+  await fill(user, await dialog.findByRole("textbox", { name: "Label (Home, Work)" }), "Gym");
+  await fill(user, dialog.getByRole("textbox", { name: "Full name" }), "Ahmed Hassan");
+  await fill(user, dialog.getByRole("textbox", { name: "Address line 1" }), "3 Club Road");
+  await fill(user, dialog.getByRole("textbox", { name: "City" }), "Giza");
+  await fill(user, dialog.getByRole("textbox", { name: "ZIP code" }), "12511");
+  await fill(user, dialog.getByRole("textbox", { name: "Phone" }), "+20 100 000 0003");
   await user.click(dialog.getByRole("checkbox", { name: "Make this my default address" }));
   await user.click(dialog.getByRole("button", { name: "Add address" }));
   await waitFor(() => expect(rendered.store.getState().notification.message).toBe("Address saved"));
@@ -115,6 +116,7 @@ it("Make default moves the default", async () => {
   expect(card("Work").getByText("Default")).toBeInTheDocument();
   expect(card("Home").queryByText("Default")).toBeNull();
   expect(ahmed(rendered).addresses.filter(({ isDefault }) => isDefault).map(({ label }) => label)).toEqual(["Work"]);
+  expect(rendered.store.getState().notification.message).toBe("Default address updated");
 });
 
 it("shows an empty state with no addresses", () => {

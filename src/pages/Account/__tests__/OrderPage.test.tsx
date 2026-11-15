@@ -5,6 +5,7 @@ import OrderPage from "../OrderPage";
 import { ROUTES, ROUTE_PATTERNS } from "../../../constant/routes";
 import { buildSeed } from "../../../seed/buildSeed";
 import { renderWithStore } from "../../../test/renderWithStore";
+import { renameBuyer } from "../../../features/accountsSlice";
 import { Order } from "../../../features/types";
 
 afterEach(() => {
@@ -84,6 +85,31 @@ it("ticks only while a delivery is pending", () => {
   renderOrder("acc-nour", () => parcel, { extra: [parcel] });
   expect(card("Tick & Tock").getByText("On its way")).toBeInTheDocument();
   act(() => { vi.advanceTimersByTime(2000); });
+  expect(card("Tick & Tock").getByText(/^Delivered /)).toBeInTheDocument();
+  expect(currentStep("Tick & Tock")).toHaveTextContent("Delivered");
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+// A render that isn't a tick (here: the buyer's name changes) lands after
+// deliverAt but before the next tick: the clock stops, and must not stop on
+// the stale time.
+it("a stray re-render after deliverAt still reads Delivered", () => {
+  vi.useFakeTimers();
+  const start = Date.now();
+  const seed = buildSeed(start);
+  const base = seed.orders.find((o) => o.number === "A-10009")!; // Nour's, shipped
+  const parcel: Order = {
+    ...base,
+    id: "order-fixture",
+    number: "A-10020",
+    shipments: [{ ...base.shipments[0], deliverAt: start + 1500 }],
+  };
+  const { store } = renderOrder("acc-nour", () => parcel, { extra: [parcel] });
+  act(() => { vi.advanceTimersByTime(1000); });
+  expect(card("Tick & Tock").getByText("On its way")).toBeInTheDocument();
+  // past deliverAt, before the next tick
+  vi.setSystemTime(start + 1600);
+  act(() => { store.dispatch(renameBuyer({ buyerId: "acc-nour", name: "Nour A" })); });
   expect(card("Tick & Tock").getByText(/^Delivered /)).toBeInTheDocument();
   expect(currentStep("Tick & Tock")).toHaveTextContent("Delivered");
   expect(vi.getTimerCount()).toBe(0);

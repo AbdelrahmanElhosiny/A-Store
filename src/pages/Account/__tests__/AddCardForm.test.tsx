@@ -5,6 +5,7 @@ import AddCardForm from "../AddCardForm";
 import { STORAGE_KEY, saveState } from "../../../app/persist";
 import { buildSeed } from "../../../seed/buildSeed";
 import { renderWithStore } from "../../../test/renderWithStore";
+import { fill } from "../../../test/fill";
 import { BuyerAccount } from "../../../features/types";
 
 afterEach(() => {
@@ -155,4 +156,31 @@ it("Cancel calls onCancel", async () => {
   await user.click(screen.getByRole("button", { name: "Cancel" }));
   expect(onCancel).toHaveBeenCalledTimes(1);
   expect(onDone).not.toHaveBeenCalled();
+});
+
+it("the name and nickname refuse a card number", async () => {
+  const user = userEvent.setup();
+  const rendered = renderForm();
+  const before = nour(rendered).paymentMethods;
+  await user.click(screen.getByRole("button", { name: "Use test Visa" }));
+  await fill(user, field("Name on card"), "4242 4242 4242 4242");
+  await fill(user, field("Expiry (MM/YY)"), "12/39");
+  await fill(user, field("Security code"), "123");
+  await fill(user, field("Nickname (optional)"), "4242424242424242");
+  await user.click(save());
+  expect(await screen.findAllByText("Don't put the card number here")).toHaveLength(2);
+  expect(rendered.onDone).not.toHaveBeenCalled();
+  expect(nour(rendered).paymentMethods).toBe(before);
+});
+
+it("the demo help text describes the number field, next to its error", async () => {
+  const user = userEvent.setup();
+  renderForm();
+  const help = /^Demo store: use a test card such as 4242 4242 4242 4242/;
+  expect(field("Card number")).toHaveAccessibleDescription(help);
+  await user.click(save());
+  await screen.findByText("Enter the card number");
+  expect(field("Card number")).toHaveAccessibleDescription(
+    expect.stringMatching(/^Enter the card number Demo store: use a test card/),
+  );
 });

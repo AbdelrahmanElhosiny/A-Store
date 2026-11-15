@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from "vitest";
-import { cleanup, screen, waitFor, waitForElementToBeRemoved, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, waitForElementToBeRemoved, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Route, Routes } from "react-router-dom";
+import { NavigateFunction, Route, Routes, useNavigate } from "react-router-dom";
 import Category from "../Category";
 import { ROUTES, ROUTE_PATTERNS } from "../../../constant/routes";
 import { renderWithStore } from "../../../test/renderWithStore";
@@ -24,12 +24,19 @@ const location = () => screen.getByTestId("location").textContent;
 const chips = () => screen.queryByRole("list", { name: "Active filters" });
 
 it("junk query renders the default listing", () => {
-  renderAt(`${ROUTES.category("watches")}?min=abc&sort=zzz`);
+  renderAt(`${ROUTES.category("watches")}?min=abc&sort=zzz&store=%25%25&instock=yes`);
   expect(screen.getByRole("heading", { name: "Watches", level: 2 })).toBeInTheDocument();
   expect(screen.getByText("6 results")).toBeInTheDocument();
   const [first] = screen.getAllByRole("article");
   expect(within(first).getByRole("heading", { level: 3 })).toHaveTextContent("Kids' digital watch");
   expect(chips()).toBeNull();
+  // every filter at its default: best-selling, any store, in stock or not
+  expect(screen.getByRole("combobox", { name: /^Sort by/ })).toHaveTextContent("Best-selling");
+  expect(screen.getByRole("checkbox", { name: "In stock only" })).not.toBeChecked();
+  within(screen.getByRole("group", { name: "Store" }))
+    .getAllByRole("checkbox")
+    .forEach((box) => expect(box).not.toBeChecked());
+  expect(screen.getByRole("textbox", { name: "Min" })).toHaveValue("");
   expect(document.title).toBe("Watches · A-Store");
   // the picture's link is hidden, not the stock chip on it
   const stock = within(first).getByText("30 in stock");
@@ -146,4 +153,34 @@ it("empty result offers Clear all filters", async () => {
 it("unknown category is a 404", () => {
   renderAt("/c/shoes");
   expect(screen.getByRole("heading", { name: "Page not found" })).toBeInTheDocument();
+});
+
+it("phone: Back with the sheet open closes it", async () => {
+  setViewportWidth(360);
+  const user = userEvent.setup();
+  let navigate: NavigateFunction = () => undefined;
+  const NavigateProbe = () => {
+    navigate = useNavigate();
+    return null;
+  };
+  renderWithStore(
+    <>
+      <Routes>
+        <Route path={ROUTE_PATTERNS.category} element={<Category />} />
+      </Routes>
+      <LocationProbe />
+      <NavigateProbe />
+    </>,
+    { routerEntries: [ROUTES.category("accessories"), `${ROUTES.category("accessories")}?instock=1`] },
+  );
+  await user.click(screen.getByRole("button", { name: "Filter and sort (1)" }));
+  const dialog = await screen.findByRole("dialog", { name: "Filter and sort" });
+  expect(within(dialog).getByRole("checkbox", { name: "In stock only" })).toBeChecked();
+  act(() => navigate(-1));
+  expect(location()).toBe(ROUTES.category("accessories"));
+  await waitForElementToBeRemoved(() => screen.queryByRole("dialog"));
+  // opened again, the sheet starts from the page's filters, not the old draft
+  await user.click(screen.getByRole("button", { name: "Filter and sort" }));
+  const again = await screen.findByRole("dialog", { name: "Filter and sort" });
+  expect(within(again).getByRole("checkbox", { name: "In stock only" })).not.toBeChecked();
 });

@@ -47,6 +47,12 @@ const OrderDetails: React.FC<{ order: Order }> = ({ order }) => {
 
   return (
     <Holder>
+      <header className="head">
+        <h2>Order {order.number}</h2>
+        <span className={`status ${status}`}>{ORDER_STATUS_LABEL[status]}</span>
+        <span className="when">Placed {formatDateTime(order.placedAt)}</span>
+      </header>
+
       {placedNumber === order.number && (
         <div className="placed" role="status">
           <span className="placed-icon" aria-hidden="true">
@@ -58,12 +64,6 @@ const OrderDetails: React.FC<{ order: Order }> = ({ order }) => {
           </div>
         </div>
       )}
-
-      <header className="head">
-        <h2>Order {order.number}</h2>
-        <span className={`status ${status}`}>{ORDER_STATUS_LABEL[status]}</span>
-        <span className="when">Placed {formatDateTime(order.placedAt)}</span>
-      </header>
 
       <div className="facts">
         <section>

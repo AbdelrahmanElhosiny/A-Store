@@ -4,6 +4,7 @@ import styled from "@emotion/styled";
 import { Button, FormControlLabel, Radio, RadioGroup } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import AppDialog from "../../components/AppDialog";
+import DialogLoading from "../../components/DialogLoading";
 import ProductThumb from "../../components/ProductThumb";
 import RequireBuyer from "../../components/RequireBuyer";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
@@ -12,9 +13,9 @@ import { AddressFields, addAddress, updateAddress } from "../../features/account
 import type { CartRow } from "../../features/cart";
 import { formatExpiry, isExpired, paymentLabel } from "../../features/cardUtils";
 import {
+  addressProblem,
   checkoutTotals,
   groupCartByStore,
-  isAddressComplete,
   pickAddress,
   pickPayment,
 } from "../../features/checkout";
@@ -36,6 +37,10 @@ const loadAddressForm = () => import("../Account/AddressForm");
 const loadCardForm = () => import("../Account/AddCardForm");
 const AddressForm = lazy(loadAddressForm);
 const AddCardForm = lazy(loadCardForm);
+// The order's page comes next: with its code fetched before Place order, it
+// shows without waiting for the network (useRouteFocus then focuses its h2).
+const loadOrderPage = () =>
+  Promise.all([import("../Account/AccountLayout"), import("../Account/OrderPage")]);
 
 // "14 Nile Street, Cairo"
 const addressLine = (a: Address) => [a.line1, a.line2, a.city].filter(Boolean).join(", ");
@@ -70,7 +75,7 @@ const CheckoutSteps: React.FC<StepsProps> = ({ buyer, rows, isPlacing, onPlace }
   const ids = { ship: useId(), pay: useId(), review: useId(), skipped: useId() };
   useEffect(() => {
     whenIdle()
-      .then(() => Promise.all([loadAddressForm(), loadCardForm()]))
+      .then(() => Promise.all([loadAddressForm(), loadCardForm(), loadOrderPage()]))
       .catch(() => undefined);
   }, []);
 
@@ -149,21 +154,21 @@ const CheckoutSteps: React.FC<StepsProps> = ({ buyer, rows, isPlacing, onPlace }
             onChange={(event) => setAddressId(event.target.value)}
           >
             {buyer.addresses.map((a) => {
-              const isComplete = isAddressComplete(a);
+              const problem = addressProblem(a);
               return (
                 <div className="option" key={a.id}>
                   <FormControlLabel
                     value={a.id}
-                    disabled={!isComplete}
+                    disabled={problem !== null}
                     control={<Radio />}
                     label={
                       <span className="option-text">
                         <strong>{a.label}</strong>{" "}
                         <span>{addressLine(a)}</span>
-                        {!isComplete && (
+                        {problem && (
                           <>
                             {" "}
-                            <span className="warning">Incomplete: edit to add the city</span>
+                            <span className="warning">Incomplete: {problem}</span>
                           </>
                         )}
                       </span>
@@ -330,7 +335,7 @@ const CheckoutSteps: React.FC<StepsProps> = ({ buyer, rows, isPlacing, onPlace }
         subtitle={dialog?.kind === "edit-address" ? dialog.address.label : null}
         width={560}
       >
-        <Suspense fallback={null}>
+        <Suspense fallback={<DialogLoading />}>
           {dialog?.kind === "edit-address" ? (
             <AddressForm
               key={dialog.address.id}
@@ -356,7 +361,7 @@ const CheckoutSteps: React.FC<StepsProps> = ({ buyer, rows, isPlacing, onPlace }
         title="Add a card"
         width={520}
       >
-        <Suspense fallback={null}>
+        <Suspense fallback={<DialogLoading />}>
           <AddCardForm onDone={handleAddCard} onCancel={close} />
         </Suspense>
       </AppDialog>

@@ -104,6 +104,18 @@ it("renames a card", async () => {
   expect(row("Travel").getByText(/^Visa ending 4242/)).toBeInTheDocument();
 });
 
+it("a nickname with a card number in it isn't saved", async () => {
+  const user = setupUser();
+  const rendered = renderAsNour();
+  await user.click(row(/^Visa ending 4242/).getByRole("button", { name: "Rename" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Rename card" }));
+  await user.type(await dialog.findByRole("textbox", { name: "Nickname" }), "4242 4242 4242 4242");
+  await user.click(dialog.getByRole("button", { name: "Save" }));
+  expect(dialog.getByText("Don't put the card number here")).toBeInTheDocument();
+  expect(card(rendered, "4242").nickname).toBeUndefined();
+  expect(screen.getByRole("dialog", { name: "Rename card" })).toBeInTheDocument();
+});
+
 it("removes the default card and cash on delivery takes over", async () => {
   const user = setupUser();
   const rendered = renderAsNour();

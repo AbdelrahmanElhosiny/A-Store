@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from "vitest";
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 import Cart from "../Cart";
 import { ROUTES } from "../../../constant/routes";
 import { buildSeed } from "../../../seed/buildSeed";
@@ -49,4 +49,21 @@ it("says why a line won't be ordered", () => {
 it("can't check out when nothing can be ordered", () => {
   renderCart([{ itemId: CHRONOGRAPH, quantity: 1 }]);
   expect(screen.getByRole("link", { name: "Checkout" })).toHaveAttribute("aria-disabled", "true");
+});
+
+it("each name links to its product page", () => {
+  renderCart([{ itemId: WATCH, quantity: 1 }, { itemId: CHRONOGRAPH, quantity: 1 }]);
+  expect(screen.getByRole("link", { name: "Smart watch" })).toHaveAttribute("href", ROUTES.product(WATCH));
+  expect(screen.getByRole("link", { name: "Chronograph, leather strap" })).toHaveAttribute("href", ROUTES.product(CHRONOGRAPH));
+});
+
+it("a line no longer for sale can only go down", () => {
+  const { store } = renderCart(
+    [{ itemId: BACKPACK, quantity: 2 }],
+    (items) => items.map((item) => (item.id === BACKPACK ? { ...item, status: "archived" } : item)),
+  );
+  const line = within(screen.getByRole("group", { name: "City backpack in cart" }));
+  expect(line.getByRole("button", { name: "One more" })).toBeDisabled();
+  expect(line.getByRole("button", { name: "One less" })).toBeEnabled();
+  expect(store.getState().session.guestCart).toEqual([{ itemId: BACKPACK, quantity: 2 }]);
 });

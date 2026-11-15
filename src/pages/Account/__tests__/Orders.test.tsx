@@ -1,14 +1,20 @@
-import { afterEach, expect, it } from "vitest";
-import { cleanup, screen, within } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { act, cleanup, screen, within } from "@testing-library/react";
 import Orders from "../Orders";
 import { ROUTES } from "../../../constant/routes";
 import { buildSeed } from "../../../seed/buildSeed";
 import { renderWithStore } from "../../../test/renderWithStore";
-import { BuyerAccount } from "../../../features/types";
+import { renameBuyer } from "../../../features/accountsSlice";
+import { BuyerAccount, Order } from "../../../features/types";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
-const renderAs = (buyerId: string) => {
+type Seed = ReturnType<typeof buildSeed>;
+// extra: fixture orders made from the seed
+const renderAs = (buyerId: string, extra: (seed: Seed) => Order[] = () => []) => {
   const seed = buildSeed(Date.now());
   const ahmed = seed.accounts.find(({ id }) => id === "acc-ahmed") as BuyerAccount;
   // a buyer who has never ordered
@@ -18,6 +24,7 @@ const renderAs = (buyerId: string) => {
     preloadedState: {
       ...seed,
       accounts: [...seed.accounts, newBuyer],
+      orders: [...seed.orders, ...extra(seed)],
       session: { ...seed.session, buyerId },
     },
   });
@@ -61,4 +68,39 @@ it("a new buyer is pointed at the shop", () => {
   renderAs("acc-new");
   expect(screen.getByRole("heading", { name: "No orders yet" })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Browse the shop" })).toHaveAttribute("href", ROUTES.home);
+});
+
+// Nour's A-10009 as a new order whose one parcel arrives in 1.5 s
+const arriving = (seed: Seed): Order[] => {
+  const base = seed.orders.find((o) => o.number === "A-10009")!;
+  return [{
+    ...base,
+    id: "order-fixture",
+    number: "A-10020",
+    placedAt: Date.now(),
+    shipments: [{ ...base.shipments[0], deliverAt: Date.now() + 1500 }],
+  }];
+};
+const fixtureRow = () => rows().find((row) => within(row).queryByText("Order A-10020"))!;
+
+it("the status turns Delivered when the parcel arrives, then the clock stops", () => {
+  vi.useFakeTimers();
+  renderAs("acc-nour", arriving);
+  expect(within(fixtureRow()).getByText("Shipped")).toBeInTheDocument();
+  act(() => { vi.advanceTimersByTime(2000); });
+  expect(within(fixtureRow()).getByText("Delivered")).toBeInTheDocument();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it("a stray re-render after the parcel arrives still reads Delivered", () => {
+  vi.useFakeTimers();
+  const start = Date.now();
+  const { store } = renderAs("acc-nour", arriving);
+  act(() => { vi.advanceTimersByTime(1000); });
+  expect(within(fixtureRow()).getByText("Shipped")).toBeInTheDocument();
+  // past deliverAt, before the next tick
+  vi.setSystemTime(start + 1600);
+  act(() => { store.dispatch(renameBuyer({ buyerId: "acc-nour", name: "Nour A" })); });
+  expect(within(fixtureRow()).getByText("Delivered")).toBeInTheDocument();
+  expect(vi.getTimerCount()).toBe(0);
 });

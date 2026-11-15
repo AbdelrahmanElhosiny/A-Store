@@ -1,15 +1,19 @@
-import { afterEach, expect, it } from "vitest";
-import { cleanup, screen, within } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { act, cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
 import Product from "../Product";
+import { ADDED_MS } from "../../../components/CartControl";
 import { ROUTES, ROUTE_PATTERNS } from "../../../constant/routes";
 import { buildSeed } from "../../../seed/buildSeed";
 import { selectCartCount } from "../../../features/selectors";
 import { ItemStatus } from "../../../features/types";
 import { renderWithStore } from "../../../test/renderWithStore";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const renderAt = (route: string, preloadedState?: ReturnType<typeof buildSeed>) =>
   renderWithStore(
@@ -36,12 +40,16 @@ it("shows the product and who sells it", () => {
 });
 
 it("adds to the cart up to the stock", async () => {
-  const user = userEvent.setup();
+  // fake timers: "Added" shows for ADDED_MS without a real wait
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   const { store } = renderAt(ROUTES.product("item-tt-smart-watch"));
   await user.click(within(main()).getByRole("button", { name: "Add to cart" }));
   expect(selectCartCount(store.getState())).toBe(1);
   // "Added" shows for a moment before the stepper
-  const more = await within(main()).findByRole("button", { name: "One more" }, { timeout: 3000 });
+  expect(within(main()).queryByRole("button", { name: "One more" })).toBeNull();
+  act(() => { vi.advanceTimersByTime(ADDED_MS); });
+  const more = within(main()).getByRole("button", { name: "One more" });
   await user.click(more);
   expect(selectCartCount(store.getState())).toBe(2);
   expect(within(main()).getByRole("button", { name: "One more" })).toBeDisabled();

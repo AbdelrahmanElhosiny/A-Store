@@ -56,6 +56,49 @@ describe("payment methods", () => {
     expect(JSON.stringify(store.getState())).not.toContain("4242424242424242");
   });
 
+  it("a raw action can't store the full number either", () => {
+    const store = makeStore();
+    // dispatched by hand, past prepare and toSavedCard
+    store.dispatch({
+      type: addPaymentMethod.type,
+      payload: {
+        buyerId: NOUR,
+        method: { ...card, id: "pm-raw", kind: "card", isDefault: false, number: "4242424242424242", cvv: "123" },
+        makeDefault: false,
+      },
+    });
+    const added = byLast4(store, "1111");
+    expect(Object.keys(added).sort()).toEqual(
+      ["brand", "expMonth", "expYear", "holder", "id", "isDefault", "kind", "last4"],
+    );
+    expect(JSON.stringify(store.getState())).not.toContain("4242424242424242");
+    expect(JSON.stringify(store.getState())).not.toContain('"cvv"');
+  });
+
+  it("refuses a card number typed into the name or nickname", () => {
+    const store = makeStore();
+    const before = nour(store).paymentMethods;
+    store.dispatch(addPaymentMethod(NOUR, { ...card, holder: "4242424242424242" }));
+    store.dispatch(addPaymentMethod(NOUR, { ...card, nickname: "4242 4242 4242 4242" }));
+    store.dispatch(addPaymentMethod(NOUR, { ...card, nickname: "my 4242-4242-4242-4242" }));
+    // past prepare: the holder in the payload itself
+    store.dispatch({
+      type: addPaymentMethod.type,
+      payload: {
+        buyerId: NOUR,
+        method: { ...card, id: "pm-raw", kind: "card", isDefault: false, holder: "Nour 4242424242424242" },
+        makeDefault: false,
+      },
+    });
+    expect(nour(store).paymentMethods).toBe(before);
+    const id = byLast4(store, "4242").id;
+    store.dispatch(updatePaymentMethod({ buyerId: NOUR, id, changes: { nickname: "4242424242424242" } }));
+    expect(nour(store).paymentMethods).toBe(before);
+    // 12 digits is still a name or a phone number, not a card
+    store.dispatch(addPaymentMethod(NOUR, { ...card, nickname: "Call 0100 000 0042" }));
+    expect(byLast4(store, "1111").nickname).toBe("Call 0100 000 0042");
+  });
+
   it("addPaymentMethod with makeDefault moves the default", () => {
     const store = makeStore();
     store.dispatch(addPaymentMethod(NOUR, { ...card, nickname: "Travel" }, true));

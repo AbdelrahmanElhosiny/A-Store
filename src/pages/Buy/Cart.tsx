@@ -62,6 +62,9 @@ const Cart = () => {
           <AnimatePresence initial={false} mode="popLayout">
             {cartRows.map((row) => {
               const { item, quantity, orderableNum } = row;
+              // no longer for sale: it can go down or out, never up
+              const max =
+                row.problem === "inactive" ? quantity : Math.max(item.stockNum, quantity);
               const problem = problemText(row);
               return (
                 <m.li className="line" key={item.id} {...listItem()}>
@@ -71,7 +74,9 @@ const Cart = () => {
                     image={item.image}
                   />
                   <div className="info">
-                    <h3 className="name">{item.name}</h3>
+                    <h3 className="name">
+                      <Link to={ROUTES.product(item.id)}>{item.name}</Link>
+                    </h3>
                     <span className="each">{formatPrice(item.price)} each</span>
                     {problem && <span className="warning">{problem}</span>}
                   </div>
@@ -79,7 +84,7 @@ const Cart = () => {
                     className="stepper"
                     itemName={item.name}
                     value={quantity}
-                    max={Math.max(item.stockNum, quantity)}
+                    max={max}
                     onChange={(next) => setCartQuantity(item.id, next)}
                   />
                   <span className="line-total">
@@ -174,6 +179,15 @@ const Holder = styled.div`
     font-size: 1.05rem;
     font-weight: 600;
     overflow-wrap: anywhere;
+
+    a {
+      color: inherit;
+      text-decoration: none;
+      &:hover {
+        color: ${color.primary};
+        text-decoration: underline;
+      }
+    }
   }
 
   .each {

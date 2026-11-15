@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Form, Formik, FormikConfig } from "formik";
 import * as yup from "yup";
@@ -5,6 +6,7 @@ import styled from "@emotion/styled";
 import { Button } from "@mui/material";
 import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
 import ShoppingCartOutlinedIcon from "@mui/icons-material/ShoppingCartOutlined";
+import FocusFirstError from "../components/form/FocusFirstError";
 import TextFiled from "../components/form/TextField";
 import AccountPicker from "../components/AccountPicker";
 import EmptyState from "../components/EmptyState";
@@ -30,6 +32,11 @@ const initialValues: SignUpFields = {
   zipCode: "",
   phoneNum: "",
 };
+
+// the order the fields appear in, for focus after a failed submit
+const FIELD_ORDER: (keyof SignUpFields)[] = [
+  "userName", "address", "optAddress", "city", "zipCode", "phoneNum",
+];
 
 // the name must be new, so the schema is built with the current accounts
 const getValidationSchema = (isNameTaken: (userName: string) => boolean) =>
@@ -59,6 +66,7 @@ const SignUp = () => {
   const { homePath, signUpPath } = useSide();
   const navigate = useNavigate();
   const location = useLocation();
+  const formRef = useRef<HTMLFormElement>(null);
 
   // back to the page they came from, or this side's home
   const from = (location.state as { from?: string } | null)?.from;
@@ -108,7 +116,8 @@ const SignUp = () => {
 
       <div className="columns">
         <Formik {...FormProps}>
-          <Form className="form" noValidate>
+          <Form className="form" noValidate ref={formRef}>
+            <FocusFirstError formRef={formRef} names={FIELD_ORDER} />
             {carryText && (
               <p className="carry">
                 <ShoppingCartOutlinedIcon aria-hidden="true" />

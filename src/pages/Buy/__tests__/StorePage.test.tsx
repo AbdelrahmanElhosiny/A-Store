@@ -1,20 +1,29 @@
 import { afterEach, expect, it } from "vitest";
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { Route, Routes } from "react-router-dom";
 import StorePage from "../StorePage";
 import { ROUTES, ROUTE_PATTERNS } from "../../../constant/routes";
+import { buildSeed } from "../../../seed/buildSeed";
 import { renderWithStore } from "../../../test/renderWithStore";
 import { setViewportWidth } from "../../../test/viewport";
 
 afterEach(cleanup);
 
-const renderAt = (route: string) =>
+const renderAt = (route: string, preloadedState?: ReturnType<typeof buildSeed>) =>
   renderWithStore(
     <Routes>
       <Route path={`/${ROUTE_PATTERNS.store}`} element={<StorePage />} />
     </Routes>,
-    { route },
+    { route, preloadedState },
   );
+// the seed with a banner picture on Tick & Tock
+const withBanner = () => {
+  const seed = buildSeed(Date.now());
+  seed.stores = seed.stores.map((store) =>
+    store.slug === "tick-tock" ? { ...store, banner: "/banner-tick-tock.webp" } : store,
+  );
+  return seed;
+};
 
 it("shows the store and its products, without a store filter", () => {
   setViewportWidth(1280);
@@ -33,4 +42,20 @@ it("shows the store and its products, without a store filter", () => {
 it("unknown store is a 404", () => {
   renderAt(ROUTES.store("nope"));
   expect(screen.getByRole("heading", { name: "Page not found" })).toBeInTheDocument();
+});
+
+it("no banner picture: a band in the store's colour with its letter", () => {
+  const { container } = renderAt(ROUTES.store("tick-tock"));
+  expect(container.querySelector("img.banner")).toBeNull();
+  expect(container.querySelector(".band .letter")).toHaveTextContent("T");
+});
+
+it("shows the banner picture, and the band if it fails to load", () => {
+  const { container } = renderAt(ROUTES.store("tick-tock"), withBanner());
+  const banner = container.querySelector("img.banner");
+  expect(banner).toHaveAttribute("src", "/banner-tick-tock.webp");
+  expect(container.querySelector(".band")).toBeNull();
+  fireEvent.error(banner!);
+  expect(container.querySelector("img.banner")).toBeNull();
+  expect(container.querySelector(".band .letter")).toHaveTextContent("T");
 });

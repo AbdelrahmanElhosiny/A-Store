@@ -8,7 +8,8 @@ import { removeAddress } from "../../../features/accountsSlice";
 import { buildSeed } from "../../../seed/buildSeed";
 import { LocationProbe } from "../../../test/LocationProbe";
 import { renderWithStore } from "../../../test/renderWithStore";
-import { BuyerAccount, CartLine, Item, PaymentMethod } from "../../../features/types";
+import { fill } from "../../../test/fill";
+import { Address, BuyerAccount, CartLine, Item, PaymentMethod } from "../../../features/types";
 
 const WATCH = "item-tt-smart-watch"; // $129, 2 in stock
 const BACKPACK = "item-cc-city-backpack"; // $65, 8 in stock
@@ -29,9 +30,17 @@ const NavigateProbe = () => {
 };
 const app = <><RouterIndex /><LocationProbe /><NavigateProbe /></>;
 
-// fake timers: dialogs animate in and out without real waits
+// Fake timers: dialogs animate in and out without real waits. Animation
+// frames too: with jsdom's own, the route focus frame never fired in a later
+// test once an earlier one had gone back to real timers.
 beforeEach(() => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.useFakeTimers({
+    shouldAdvanceTime: true,
+    toFake: [
+      "setTimeout", "clearTimeout", "setImmediate", "clearImmediate", "setInterval", "clearInterval",
+      "Date", "requestAnimationFrame", "cancelAnimationFrame",
+    ],
+  });
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
 });
 afterEach(() => {
@@ -47,12 +56,18 @@ const renderCheckout = ({
   buyerId = "acc-ahmed" as string | null,
   cart = CART,
   changeMethods = (methods: PaymentMethod[]) => methods,
+  changeAddresses = (addresses: Address[]) => addresses,
   changeItems = (items: Item[]) => items,
 } = {}) => {
   const seed = buildSeed(Date.now());
   const accounts = seed.accounts.map((account) =>
     account.id === buyerId && account.role === "buyer"
-      ? { ...account, cart, paymentMethods: changeMethods(account.paymentMethods) }
+      ? {
+        ...account,
+        cart,
+        addresses: changeAddresses(account.addresses),
+        paymentMethods: changeMethods(account.paymentMethods),
+      }
       : account);
   return renderWithStore(app, {
     routerEntries: [ROUTES.cart, ROUTES.checkout],
@@ -126,12 +141,12 @@ describe("Change and Add new", () => {
     await openCheckout();
     await user.click(step("1. Ship to").getByRole("button", { name: "Add a new address" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Add a new address" }));
-    await user.type(await dialog.findByRole("textbox", { name: "Label (Home, Work)" }), "Gym");
-    await user.type(dialog.getByRole("textbox", { name: "Full name" }), "Ahmed Hassan");
-    await user.type(dialog.getByRole("textbox", { name: "Address line 1" }), "3 Tahrir Square");
-    await user.type(dialog.getByRole("textbox", { name: "City" }), "Cairo");
-    await user.type(dialog.getByRole("textbox", { name: "ZIP code" }), "11512");
-    await user.type(dialog.getByRole("textbox", { name: "Phone" }), "+20 100 000 0009");
+    await fill(user, await dialog.findByRole("textbox", { name: "Label (Home, Work)" }), "Gym");
+    await fill(user, dialog.getByRole("textbox", { name: "Full name" }), "Ahmed Hassan");
+    await fill(user, dialog.getByRole("textbox", { name: "Address line 1" }), "3 Tahrir Square");
+    await fill(user, dialog.getByRole("textbox", { name: "City" }), "Cairo");
+    await fill(user, dialog.getByRole("textbox", { name: "ZIP code" }), "11512");
+    await fill(user, dialog.getByRole("textbox", { name: "Phone" }), "+20 100 000 0009");
     await user.click(dialog.getByRole("button", { name: "Add address" }));
     await finishTransitions();
     expect(ahmed(rendered).addresses.map(({ label }) => label)).toEqual(["Home", "Work", "Gym"]);
@@ -157,6 +172,30 @@ describe("Change and Add new", () => {
     expect(step("1. Ship to").getByRole("radio", { name: /^Work/ })).toHaveAccessibleName(
       expect.stringContaining("Smart Village, Building B2, Cairo"),
     );
+  });
+
+  it("an incomplete address can't be picked, and says what to fix", async () => {
+    const user = setupUser();
+    // two problems: the first field in the form is the one named
+    renderCheckout({
+      changeAddresses: (addresses) =>
+        addresses.map((a) => (a.label === "Work" ? { ...a, line1: "", phoneNum: "12" } : a)),
+    });
+    await openCheckout();
+    await user.click(step("1. Ship to").getByRole("button", { name: "Change" }));
+    const work = step("1. Ship to").getByRole("radio", { name: /^Work/ });
+    expect(work).toBeDisabled();
+    expect(work).toHaveAccessibleName(expect.stringContaining("Incomplete: Enter a delivery address"));
+    expect(step("1. Ship to").getByRole("radio", { name: /^Home/ })).toBeChecked();
+  });
+
+  it("with no usable address, Place order waits for one", async () => {
+    renderCheckout({
+      changeAddresses: (addresses) => addresses.map((a) => ({ ...a, city: "" })),
+    });
+    await openCheckout();
+    expect(current("1. Ship to").getByText("Add an address to place the order.")).toBeInTheDocument();
+    expect(main().getByRole("button", { name: "Place order" })).toBeDisabled();
   });
 
   it("an expired card can't be picked", async () => {
@@ -190,10 +229,10 @@ describe("Change and Add new", () => {
     await openCheckout();
     await user.click(step("2. Pay with").getByRole("button", { name: "Add a card" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Add a card" }));
-    await user.type(await dialog.findByRole("textbox", { name: "Card number" }), "5555555555554444");
-    await user.type(dialog.getByRole("textbox", { name: "Name on card" }), "Ahmed Hassan");
-    await user.type(dialog.getByRole("textbox", { name: "Expiry (MM/YY)" }), "1239");
-    await user.type(dialog.getByRole("textbox", { name: "Security code" }), "123");
+    await fill(user, await dialog.findByRole("textbox", { name: "Card number" }), "5555555555554444");
+    await fill(user, dialog.getByRole("textbox", { name: "Name on card" }), "Ahmed Hassan");
+    await fill(user, dialog.getByRole("textbox", { name: "Expiry (MM/YY)" }), "1239");
+    await fill(user, dialog.getByRole("textbox", { name: "Security code" }), "123");
     await user.click(dialog.getByRole("button", { name: "Save card" }));
     await finishTransitions();
     expect(ahmed(rendered).paymentMethods.map(({ last4 }) => last4 ?? "cod")).toEqual(["4242", "cod", "4444"]);
@@ -201,13 +240,21 @@ describe("Change and Add new", () => {
   });
 });
 
-it("place order", async () => {
+// The first test here to open an order page, so its lazy routes suspend on
+// the way: focus must wait for the order page, not land on the hidden
+// checkout heading. (It doesn't check the checkout's prefetch itself.)
+it("place order, and focus lands on the new order", async () => {
   const user = setupUser();
   const rendered = renderCheckout();
   await openCheckout();
+  // what the page fetched once idle has arrived
+  await act(() => vi.dynamicImportSettled());
   await user.click(main().getByRole("button", { name: "Place order" }));
   const order = newOrder(rendered)!;
   await waitFor(() => expect(location()).toBe(ROUTES.accountOrder(order.id)));
+  await waitFor(() =>
+    expect(main().getByRole("heading", { name: "Order A-10014", level: 2 })).toHaveFocus(),
+  );
   expect(await main().findByText("Order A-10014 placed")).toBeInTheDocument();
   expect(ahmed(rendered).cart).toEqual([]);
   expect(stockOf(rendered, WATCH)).toBe(1);

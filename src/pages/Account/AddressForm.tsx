@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import styled from "@emotion/styled";
 import { Form, Formik } from "formik";
 import { Button, Checkbox, FormControlLabel } from "@mui/material";
+import FocusFirstError from "../../components/form/FocusFirstError";
 import TextFiled from "../../components/form/TextField";
 import type { AddressFields } from "../../features/accountsSlice";
 import { media } from "../../styles/breakpoints";
@@ -14,6 +15,11 @@ interface Props {
   onSubmit: (values: AddressFields, makeDefault: boolean) => void;
   onCancel: () => void;
 }
+
+// the order the fields appear in, for focus after a failed submit
+const FIELD_ORDER: (keyof AddressFields)[] = [
+  "label", "name", "line1", "line2", "city", "zipCode", "phoneNum",
+];
 
 const EMPTY: AddressFields = {
   label: "",
@@ -46,6 +52,7 @@ const AddressForm: React.FC<Props> = ({
   onCancel,
 }) => {
   const [makeDefault, setMakeDefault] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
   // seed addresses have no line2: keep every input controlled
   const initialValues = { ...EMPTY, ...initial, line2: initial?.line2 ?? "" };
 
@@ -55,7 +62,8 @@ const AddressForm: React.FC<Props> = ({
       validationSchema={addressSchema}
       onSubmit={(values) => onSubmit(trimmed(values), makeDefault)}
     >
-      <Holder noValidate>
+      <Holder noValidate ref={formRef}>
+        <FocusFirstError formRef={formRef} names={FIELD_ORDER} />
         <TextFiled name="label" label="Label (Home, Work)" />
         <TextFiled name="name" label="Full name" autoComplete="name" />
         <TextFiled name="line1" label="Address line 1" autoComplete="address-line1" />

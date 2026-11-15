@@ -47,3 +47,13 @@ it("saves a new name", async () => {
   await waitFor(() => expect(store.getState().notification.message).toBe("Profile saved"));
   expect(store.getState().accounts.find(({ id }) => id === "acc-ahmed")?.name).toBe("Ahmed H");
 });
+
+it("a failed submit focuses the name", async () => {
+  const user = userEvent.setup();
+  renderAsAhmed();
+  const name = screen.getByRole("textbox", { name: "Name" });
+  await user.clear(name);
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  expect(await screen.findByText("Enter a name")).toBeInTheDocument();
+  await waitFor(() => expect(name).toHaveFocus());
+});

@@ -533,7 +533,8 @@ Browser checks not run, at 360 px and 1280 px:
 - Tests:
   - `renderWithStore` gains `routerEntries`.
   - `slices.test.ts`: "guest can't place an order" replaces the guest-order test. The sold-out test orders as Ahmed, and a new test caps a preloaded smart watch ×3 at 2, keeps the Chronograph and numbers the order A-10014.
-  - `redirects.test.tsx` drops the checkout and order placeholder rows, and checks `/account/orders` and an order page in the account nav. The saved-data reload test moved to `modeSessions.test.tsx` without its 15 s timeout. Earlier tests in the same file slowed it. In its own file it takes about 1.2 s in the full suite.
+  - `redirects.test.tsx` drops the checkout and order placeholder rows, and checks `/account/orders` and an order page in the account nav. The saved-data reload test moved to `modeSessions.test.tsx` without its 15 s timeout. It takes about 1 s alone and took 2.6 s in the full suite.
+- Review fixes: the full test suite is green again with no raised timeouts, the delivery clock can no longer freeze, forms focus the first invalid field, lazy dialogs show a loading line, focus lands on the new order after checkout, card names and nicknames refuse long digit runs, and smaller cart, store-page and preload fixes.
 
 **Check:**
 - The new pure tests, the checkout and cart tests, and the order list and order page tests failed before the code existed. The exception is the smart watch cap test in `slices.test.ts`, which passed from the start because Phase A's `placeOrder` already capped at the stock.

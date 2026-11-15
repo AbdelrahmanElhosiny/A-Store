@@ -32,6 +32,15 @@ export const TEST_CARDS: { brand: CardBrand; number: string }[] = [
 
 const MAX_DIGITS = 19;
 
+// a card's nickname, in the form, the rename box and the saved card
+export const NICKNAME_MAX = 24;
+
+// 13 digits or more in a row, single spaces or dashes allowed between them:
+// the shortest card number. The name on the card and the nickname are
+// saved, so a number typed there by mistake must not be.
+const CARD_NUMBER_RUN = /\d(?:[ -]?\d){12,}/;
+export const hasCardNumber = (text: string): boolean => CARD_NUMBER_RUN.test(text);
+
 const digitsOf = (number: string) => number.replace(/\D/g, "");
 
 // by the leading digits: Visa 4; Mastercard 51–55 and 2221–2720; Amex 34, 37
@@ -127,7 +136,7 @@ export const toSavedCard = (values: CardFormValues): NewCard => {
     expYear: expiry.year,
     holder: values.holder.trim(),
   };
-  const nickname = values.nickname.trim().slice(0, 24);
+  const nickname = values.nickname.trim().slice(0, NICKNAME_MAX);
   if (nickname) card.nickname = nickname;
   return card;
 };

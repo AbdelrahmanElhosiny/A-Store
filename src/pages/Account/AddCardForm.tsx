@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useId, useRef } from "react";
 import styled from "@emotion/styled";
 import { Form, Formik, FormikErrors } from "formik";
 import { Button, Checkbox, FormControlLabel, InputAdornment } from "@mui/material";
@@ -11,9 +11,11 @@ import {
   CARD_LENGTHS,
   CVV_LENGTH,
   CardFormValues,
+  NICKNAME_MAX,
   TEST_CARDS,
   detectBrand,
   formatCardNumber,
+  hasCardNumber,
   isExpired,
   luhnValid,
   parseExpiry,
@@ -40,7 +42,7 @@ const EMPTY: CardFormValues = {
 // the order the fields appear in, for focus after a failed submit
 const FIELD_ORDER: (keyof CardFormValues)[] = ["number", "holder", "expiry", "cvv", "nickname"];
 const HOLDER_MAX = 40;
-const NICKNAME_MAX = 24;
+const NOT_THE_NUMBER = "Don't put the card number here";
 const MAX_YEARS_AHEAD = 20;
 
 // "1239" shows as "12/39": the slash goes in by itself
@@ -62,6 +64,7 @@ const validate = (values: CardFormValues): FormikErrors<CardFormValues> => {
   const holder = values.holder.trim();
   if (holder.length < 2 || holder.length > HOLDER_MAX)
     errors.holder = "Enter the name on the card";
+  else if (hasCardNumber(holder)) errors.holder = NOT_THE_NUMBER;
 
   const expiry = parseExpiry(values.expiry);
   const now = Date.now();
@@ -78,6 +81,7 @@ const validate = (values: CardFormValues): FormikErrors<CardFormValues> => {
 
   if (values.nickname.trim().length > NICKNAME_MAX)
     errors.nickname = `Use at most ${NICKNAME_MAX} characters`;
+  else if (hasCardNumber(values.nickname)) errors.nickname = NOT_THE_NUMBER;
   return errors;
 };
 
@@ -88,6 +92,8 @@ const AddCardForm: React.FC<Props> = ({ onDone, onCancel }) => {
   const dispatch = useAppDispatch();
   const buyer = useAppSelector(selectActiveBuyer);
   const formRef = useRef<HTMLFormElement>(null);
+  const numberId = useId();
+  const helpId = useId();
   if (!buyer) return null;
   const buyerId = buyer.id;
 
@@ -103,15 +109,19 @@ const AddCardForm: React.FC<Props> = ({ onDone, onCancel }) => {
         onDone(action.payload.method.id);
       }}
     >
-      {({ values, setFieldValue, handleChange }) => {
+      {({ values, errors, touched, setFieldValue, handleChange }) => {
         const brand = detectBrand(values.number);
+        // the field's error (MUI's helper text) first, then the demo help
+        const numberHelp =
+          touched.number && errors.number ? `${numberId}-helper-text ${helpId}` : helpId;
         return (
           <Holder noValidate ref={formRef}>
             <FocusFirstError formRef={formRef} names={FIELD_ORDER} />
             <TextFiled
+              id={numberId}
               name="number"
               label="Card number"
-              inputProps={{ inputMode: "numeric" }}
+              inputProps={{ inputMode: "numeric", "aria-describedby": numberHelp }}
               // so browsers don't offer the visitor's real saved cards
               autoComplete="off"
               onChange={(event) =>
@@ -128,7 +138,7 @@ const AddCardForm: React.FC<Props> = ({ onDone, onCancel }) => {
               }}
             />
             <div className="help">
-              <p>
+              <p id={helpId}>
                 Demo store: use a test card such as {TEST_CARDS[0].number} (Visa) or{" "}
                 {TEST_CARDS[1].number} (Mastercard). Never a real card.
               </p>

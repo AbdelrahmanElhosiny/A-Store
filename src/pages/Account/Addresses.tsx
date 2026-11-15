@@ -4,6 +4,7 @@ import { Button } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import LocationOnOutlinedIcon from "@mui/icons-material/LocationOnOutlined";
 import AppDialog from "../../components/AppDialog";
+import DialogLoading from "../../components/DialogLoading";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import EmptyState from "../../components/EmptyState";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
@@ -67,6 +68,10 @@ const Addresses = () => {
     close();
     showNotification({ message: "Address saved" });
   };
+  const handleMakeDefault = (id: string) => {
+    dispatch(setDefaultAddress({ buyerId, id }));
+    showNotification({ message: "Default address updated" });
+  };
   const handleRemove = (id: string) => () => {
     dispatch(removeAddress({ buyerId, id }));
     showNotification({ message: "Address removed" });
@@ -129,9 +134,7 @@ const Addresses = () => {
                 {!address.isDefault && (
                   <Button
                     size="small"
-                    onClick={() =>
-                      dispatch(setDefaultAddress({ buyerId, id: address.id }))
-                    }
+                    onClick={() => handleMakeDefault(address.id)}
                   >
                     Make default
                   </Button>
@@ -149,7 +152,7 @@ const Addresses = () => {
         subtitle={dialog?.kind === "edit" ? dialog.address.label : null}
         width={560}
       >
-        <Suspense fallback={null}>
+        <Suspense fallback={<DialogLoading />}>
           {dialog?.kind === "edit" ? (
             <AddressForm
               key={dialog.address.id}

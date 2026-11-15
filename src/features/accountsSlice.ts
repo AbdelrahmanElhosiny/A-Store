@@ -5,7 +5,7 @@ import { buildSeed, initialSeed } from "../seed/buildSeed";
 import { mergeCarts } from "./cart";
 import { removeItem } from "./itemSlice";
 import { logIn } from "./sessionSlice";
-import type { NewCard } from "./cardUtils";
+import { NICKNAME_MAX, NewCard, hasCardNumber } from "./cardUtils";
 import {
   Account,
   Address,
@@ -33,7 +33,6 @@ const dropEmptyLine2 = (address: Address) => {
 
 // cash on delivery: every buyer has it, and it can't be removed or renamed
 const COD_ID = "cod";
-const NICKNAME_MAX = 24;
 
 // A saved card, field by field: whatever else the caller passed (a full
 // number, a CVV) is dropped here, not stored.
@@ -153,9 +152,11 @@ const accountsSlice = createSlice({
         const { buyerId, method, makeDefault } = action.payload;
         const buyer = findBuyer(state, buyerId);
         if (!buyer || method.kind !== "card") return;
-        if (makeDefault) buyer.paymentMethods.forEach((other) => { other.isDefault = false; });
         // copied again: the reducer never trusts the payload's extra keys
         const added = toMethod(method as NewCard, method.id);
+        // a card number typed into the name or nickname is never saved
+        if (hasCardNumber(added.holder ?? "") || hasCardNumber(added.nickname ?? "")) return;
+        if (makeDefault) buyer.paymentMethods.forEach((other) => { other.isDefault = false; });
         added.isDefault = makeDefault;
         buyer.paymentMethods.push(added);
       },
@@ -171,6 +172,7 @@ const accountsSlice = createSlice({
       const method = findBuyer(state, buyerId)?.paymentMethods.find((m) => m.id === id);
       if (!method) return;
       const nickname = changes.nickname.trim().slice(0, NICKNAME_MAX);
+      if (hasCardNumber(nickname)) return;
       if (nickname) method.nickname = nickname;
       else delete method.nickname;
     },

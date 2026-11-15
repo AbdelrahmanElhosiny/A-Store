@@ -79,6 +79,7 @@ const START_CODE: Record<string, (() => Promise<unknown>)[]> = {
   "/account/orders/*": [load.buyerLayout, load.requireBuyer, load.accountLayout, load.orderPage],
   [ROUTES.accountAddresses]: [load.buyerLayout, load.requireBuyer, load.accountLayout, load.addresses],
   [ROUTES.accountPayments]: [load.buyerLayout, load.requireBuyer, load.accountLayout, load.payments],
+  [ROUTES.accountProfile]: [load.buyerLayout, load.requireBuyer, load.accountLayout, load.profile],
   [ROUTES.signUp]: [load.buyerLayout, load.signUp],
   [ROUTES.seller]: [load.sellerLayout, load.trackSold],
   [ROUTES.sellerProducts]: [load.sellerLayout, load.sellHome],

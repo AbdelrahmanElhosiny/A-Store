@@ -1,4 +1,5 @@
-import { Suspense, lazy, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import { useLocation } from "react-router-dom";
 import styled from "@emotion/styled";
 import { Button } from "@mui/material";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
@@ -64,6 +65,10 @@ const ProductListing: React.FC<Props> = ({
   const isPhone = useIsPhone();
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [draft, setDraft] = useState<ListingQuery>(urlQuery);
+  // Back (or any other move) with the sheet open closes it, so its draft
+  // never outlives the address it started from
+  const { key: locationKey } = useLocation();
+  useEffect(() => setIsSheetOpen(false), [locationKey]);
 
   const ctx: ListingContext = useMemo(
     () => ({ storesById, unitsSold }),

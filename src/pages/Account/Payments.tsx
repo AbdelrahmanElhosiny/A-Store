@@ -3,6 +3,7 @@ import styled from "@emotion/styled";
 import { Button } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import AppDialog from "../../components/AppDialog";
+import DialogLoading from "../../components/DialogLoading";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import {
@@ -172,7 +173,7 @@ const Payments = () => {
         title="Add a card"
         width={520}
       >
-        <Suspense fallback={null}>
+        <Suspense fallback={<DialogLoading />}>
           <AddCardForm onDone={handleAdded} onCancel={close} />
         </Suspense>
       </AppDialog>
@@ -184,7 +185,7 @@ const Payments = () => {
         subtitle={dialog?.kind === "rename" ? paymentLabel(dialog.method) : null}
         width={420}
       >
-        <Suspense fallback={null}>
+        <Suspense fallback={<DialogLoading />}>
           {dialog?.kind === "rename" && (
             <RenameCardForm
               key={dialog.method.id}

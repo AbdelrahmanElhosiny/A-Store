@@ -12,7 +12,7 @@ import CartStepper from "./CartStepper";
 import { color } from "../styles/tokens";
 
 // how long "Added" shows (it fades out at the end) before the stepper
-const ADDED_MS = 1200;
+export const ADDED_MS = 1200;
 
 interface Props {
   item: Item;

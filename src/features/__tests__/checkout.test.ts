@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import keyBy from "lodash/keyBy";
 import { joinCart } from "../cart";
 import {
+  addressProblem,
   checkoutTotals,
   groupCartByStore,
   isAddressComplete,
@@ -75,6 +76,13 @@ describe("addresses", () => {
   it("an address without a city is incomplete", () => {
     expect(isAddressComplete(home)).toBe(true);
     expect(isAddressComplete(address("old", { city: "" }))).toBe(false);
+  });
+
+  it("names the first field in the form that needs fixing", () => {
+    expect(addressProblem(home)).toBeNull();
+    expect(addressProblem(address("old", { city: "" }))).toBe("Enter a city");
+    expect(addressProblem(address("two", { zipCode: "!!", phoneNum: "12" }))).toBe("Enter a valid ZIP code");
+    expect(addressProblem(address("both", { line1: "", phoneNum: "" }))).toBe("Enter a delivery address");
   });
 
   it("picks the chosen address", () => {

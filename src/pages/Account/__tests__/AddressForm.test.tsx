@@ -3,6 +3,7 @@ import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import AddressForm from "../AddressForm";
 import { renderWithStore } from "../../../test/renderWithStore";
+import { fill } from "../../../test/fill";
 
 afterEach(cleanup);
 
@@ -51,12 +52,12 @@ it("hands over trimmed values, and Cancel cancels", async () => {
   const user = userEvent.setup();
   const { onSubmit, onCancel } = renderForm();
   expect(screen.queryByRole("checkbox")).toBeNull();
-  await user.type(screen.getByRole("textbox", { name: "Label (Home, Work)" }), " Gym ");
-  await user.type(screen.getByRole("textbox", { name: "Full name" }), "Sara Ali");
-  await user.type(screen.getByRole("textbox", { name: "Address line 1" }), "3 Club Road ");
-  await user.type(screen.getByRole("textbox", { name: "City" }), "Giza");
-  await user.type(screen.getByRole("textbox", { name: "ZIP code" }), "12511");
-  await user.type(screen.getByRole("textbox", { name: "Phone" }), "0100 000 0003");
+  await fill(user, screen.getByRole("textbox", { name: "Label (Home, Work)" }), " Gym ");
+  await fill(user, screen.getByRole("textbox", { name: "Full name" }), "Sara Ali");
+  await fill(user, screen.getByRole("textbox", { name: "Address line 1" }), "3 Club Road ");
+  await fill(user, screen.getByRole("textbox", { name: "City" }), "Giza");
+  await fill(user, screen.getByRole("textbox", { name: "ZIP code" }), "12511");
+  await fill(user, screen.getByRole("textbox", { name: "Phone" }), "0100 000 0003");
   await user.click(screen.getByRole("button", { name: "Save address" }));
   await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
   expect(onSubmit).toHaveBeenCalledWith(
@@ -65,4 +66,13 @@ it("hands over trimmed values, and Cancel cancels", async () => {
   );
   await user.click(screen.getByRole("button", { name: "Cancel" }));
   expect(onCancel).toHaveBeenCalledOnce();
+});
+
+it("a failed submit focuses the first field in error", async () => {
+  const user = userEvent.setup();
+  renderForm();
+  // the first field is fine: focus skips it
+  await fill(user, screen.getByRole("textbox", { name: "Label (Home, Work)" }), "Gym");
+  await user.click(screen.getByRole("button", { name: "Save address" }));
+  await waitFor(() => expect(screen.getByRole("textbox", { name: "Full name" })).toHaveFocus());
 });

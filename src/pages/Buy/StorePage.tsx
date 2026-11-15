@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useParams } from "react-router-dom";
 import styled from "@emotion/styled";
 import { useAppSelector } from "../../app/hooks";
@@ -23,11 +24,13 @@ const sinceLabel = (since: number) =>
 const StoreView: React.FC<{ store: Store }> = ({ store }) => {
   useDocumentTitle(store.name);
   const items = useAppSelector((state) => selectStoreItems(state, store.id));
+  // a banner that fails to load gives way to the logo band
+  const [bannerFailed, setBannerFailed] = useState(false);
 
   return (
     <Holder>
       <header className="store-head">
-        {store.banner ? (
+        {store.banner && !bannerFailed ? (
           <img
             className="banner"
             src={store.banner}
@@ -37,9 +40,10 @@ const StoreView: React.FC<{ store: Store }> = ({ store }) => {
             // lowercase: React 18 doesn't know fetchPriority yet
             {...{ fetchpriority: "high" }}
             draggable={false}
+            onError={() => setBannerFailed(true)}
           />
         ) : (
-          // no picture: a band in the store's colour with its letter
+          // no picture (or it failed): a band in the store's colour with its letter
           <div
             className="banner band"
             aria-hidden="true"
@@ -64,7 +68,8 @@ const StoreView: React.FC<{ store: Store }> = ({ store }) => {
 const StorePage = () => {
   const { slug = "" } = useParams();
   const store = useAppSelector((state) => selectStoreBySlug(state, slug));
-  return store ? <StoreView store={store} /> : <Error404 />;
+  // keyed: another store starts with its own banner
+  return store ? <StoreView key={store.id} store={store} /> : <Error404 />;
 };
 
 // -----------------

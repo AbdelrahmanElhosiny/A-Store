@@ -1,3 +1,4 @@
+import { ValidationError } from "yup";
 import { addressSchema } from "../utils/validation";
 import type { CartRow } from "./cart";
 import { isExpired } from "./cardUtils";
@@ -9,6 +10,25 @@ import { Address, PaymentMethod, Store } from "./types";
 // Addresses saved before sign-up asked for a city have city "": they need
 // an edit before anything can ship there.
 export const isAddressComplete = (a: Address): boolean => addressSchema.isValidSync(a);
+
+// the address form's fields, top to bottom
+const FORM_ORDER = ["label", "name", "line1", "line2", "city", "zipCode", "phoneNum"];
+
+// What to fix first: the message of the first field in the form that fails,
+// e.g. "Enter a city". null for a complete address.
+export const addressProblem = (a: Address): string | null => {
+  try {
+    addressSchema.validateSync(a, { abortEarly: false });
+    return null;
+  } catch (error) {
+    if (!(error instanceof ValidationError)) throw error;
+    const { inner, message } = error;
+    // by the form's order: yup's own order isn't the form's. A field can
+    // fail more than one rule: its first one ("Enter …") counts.
+    const field = FORM_ORDER.find((key) => inner.some(({ path }) => path === key));
+    return inner.find(({ path }) => path === field)?.message ?? message;
+  }
+};
 
 // Cash on delivery always works; a card only until it expires.
 export const isUsablePayment = (m: PaymentMethod, now: number): boolean =>
