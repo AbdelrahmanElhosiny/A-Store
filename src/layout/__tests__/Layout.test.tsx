@@ -103,3 +103,23 @@ it("the lazy footer reset dialog still opens and cancels", async () => {
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(reset).toHaveFocus();
 });
+
+const touring = () => {
+  const seed = buildSeed(0);
+  seed.session.tour = { status: "active", startedAt: Date.now() - 60_000 };
+  return seed;
+};
+it("makes room under the footer for the tour panel on wide screens only", async () => {
+  const wide = renderWithStore(layout("buy"), { preloadedState: touring() });
+  await screen.findByRole("complementary", { name: "Guided tour" });
+  expect(document.querySelector(".buy.touring")).not.toBeNull();
+  wide.unmount();
+  renderWithStore(layout("buy"));
+  expect(document.querySelector(".touring")).toBeNull();
+});
+it("leaves the phone layout alone while touring", async () => {
+  setViewportWidth(360);
+  renderWithStore(layout("buy"), { preloadedState: touring() });
+  await screen.findByRole("complementary", { name: "Guided tour" });
+  expect(document.querySelector(".touring")).toBeNull();
+});

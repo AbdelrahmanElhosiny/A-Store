@@ -72,7 +72,7 @@ export const tourProgress = (
 
   const own: Record<TourStepId, boolean> = {
     buy: order !== null,
-    switch: sellerId === TOUR_SELLER_ID && onSellerPage,
+    switch: order !== null && sellerId === TOUR_SELLER_ID && onSellerPage,
     ship: isShipped,
     back: isShipped && !onSellerPage && buyerId === order?.buyerId,
     arrive:

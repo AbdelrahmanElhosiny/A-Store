@@ -101,10 +101,14 @@ describe("notificationsFor", () => {
       kind: "buyer-cancelled", text: "A-10013 was cancelled by the buyer", href: "/seller/orders/order-A-10013",
     });
     expect(texts("acc-ahmed", buyerCancel)).toHaveLength(8);
+    expect(listFor("acc-ahmed", buyerCancel).filter(({ kind }) => kind === "store-cancelled")).toEqual([]);
 
     const sellerCancel = ordersReducer(seed.orders, cancelShipment({ ...A13, at: NOW - HOUR_MS, lines: [], by: "seller" }));
     expect(texts("acc-mona", sellerCancel)).toEqual(texts("acc-mona"));
-    expect(texts("acc-ahmed", sellerCancel)).toEqual(texts("acc-ahmed"));
+    const told = listFor("acc-ahmed", sellerCancel).filter(({ kind }) => kind === "store-cancelled");
+    expect(told).toHaveLength(1);
+    expect(told[0]).toMatchObject({ href: "/account/orders/order-A-10013", isUnread: true });
+    expect(told[0].text).toMatch(/^Tick & Tock cancelled .+/);
   });
 
   it("more lines", () => {

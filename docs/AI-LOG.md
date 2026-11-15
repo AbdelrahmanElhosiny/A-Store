@@ -1029,7 +1029,7 @@ Browser checks not run, at 360 px as Ahmed:
   - `firstDeliveredAt`: a decline neither moves "Delivered <time>" nor reopens the window.
   - `returnClosesAt`, `canRequestReturn` and `canBuyerCancel`.
 - Thunks:
-  - `buyerCancelShipment` and `requestShipmentReturn` (the buyer's own order only; the note is trimmed, and an empty one is left out).
+  - `buyerCancelShipment` and `requestShipmentReturn` (the buyer's own order only; the note is trimmed, an empty one is left out, and one over 200 characters is refused with nothing dispatched).
   - `approveShipmentReturn` and `declineShipmentReturn` (the active store only; the note must be 5 to 200 characters after trimming).
   - The cancel and approve lines come from `restockLinesOf`. The seller's cancel now logs `by: "seller"`.
 - `countsAsSale` (false for cancelled and returned) replaces the "not cancelled" checks in `countUnitsSold` (so `selectUnitsSoldByItem` and `unitsSoldByItem`) and in `storeStats`' `sold()` (so `storeFigures`, `topProducts` and the customers' totals and top items). The buyer's `orderTotals` still drops only cancelled shipments.
@@ -1155,7 +1155,7 @@ Browser checks not run, at 360 px and 1280 px, light and dark, as Mona:
 - `src/features/notifications.ts` (new, pure): `notificationsFor` reads each shipment's `effectiveHistory`, so a timer delivery shows once it lands and never before. It returns the newest 20, newest first, ties by id. `unreadCount` counts events strictly after `notificationsSeenAt`.
   - Buyers: shipped, delivered, return approved (`returned`) and return declined (a `delivered` right after `return-requested`).
   - Sellers, for their own store's shipments: "New order" (the first event), "Return requested", and a cancel with `by: "buyer"`. Seller texts name the order number only.
-  - Packed, seller cancels and the buyer's own placing are not events.
+  - Packed, the buyer's own cancel and the buyer's own placing are not events for the buyer. A store cancel (`by` not "buyer", including older cancels with none) tells the buyer "<store> cancelled <items>" (review fix; the seed has no cancelled shipments, so its unread counts don't move).
 - `accountsSlice`: `markNotificationsSeen({ accountId, at })` moves `notificationsSeenAt` forward only. An unknown id leaves the state as it was.
 - `NotificationBell.tsx` (new): renders only while the mode has a signed-in account. It has a square badge ("9+" above 9) and the label "Notifications, N unread".
   - It runs `useNow` only while a buyer's parcel is on a timer.
@@ -1191,7 +1191,7 @@ Browser checks not run, at 360 px and 1280 px:
 - `sessionSlice`: `startTour({ at })`, `endTour({ completed })` (done, or removed), `hideTourCard()` and `showTourCard()` (removes a hidden or done tour, leaves an active one). The time comes in the payload.
 - `src/features/tour.ts` (new, pure): `tourProgress(state, pathname, now)` returns `null` unless a tour is active.
   - The tour order is the newest order placed since the tour started with a Tick & Tock shipment that `countsAsSale`. Any buyer's counts.
-  - Five checks: buy, switch (Mona on a seller page), ship (shipped or later, read with `effectiveStatus`), back (the order's buyer in buyer mode), arrive (delivered and on that order's page).
+  - Five checks: buy, switch (Mona on a seller page, and an order exists, so a visitor already on the seller side doesn't tick Buy), ship (shipped or later, read with `effectiveStatus`), back (the order's buyer in buyer mode), arrive (delivered and on that order's page).
   - A step is done when its own check or any later one passes. The ship and arrive texts name the order number, and say "the order" before there is one, with no link.
 - `runAutoShip` passes Tick & Tock with `autoShip: false` to `autoShipStep` while a tour is active, so Auto-ship can't ship the tour order first.
 - `ROUTES.tour = "/?tour=1"`.
@@ -1201,7 +1201,7 @@ Browser checks not run, at 360 px and 1280 px:
   - Starting moves focus to the panel. Hiding moves it to `main`.
 - `TourPanel` (new): `<aside aria-label="Guided tour">`, rendered by `Layout` after the footer only while a tour is active, with the mode's class.
   - It shows "Tour: step N of 5", the steps (a check and "(done)" for screen readers, `aria-current="step"` on the current one), the hint and link, the Auto-ship note and "End tour". When complete, it shows the finish text and "Close".
-  - Wide: fixed at bottom and right 16 px, 320 px wide, radius 0, `--shadow-2`.
+  - Wide: fixed at bottom and right 16 px, 320 px wide, radius 0, `--shadow-2`. While it shows, `Layout` adds a `touring` class (wide only) with 336 px of bottom padding, so the footer scrolls clear of it (review fix).
   - Phones: a collapsed button "Tour, step N of 5" at right 16 px and bottom 80 px, clear of the sticky "Filter and sort". It opens into a full-width panel along the bottom.
   - Once the tour is complete, the finish text stays until Close, even after the visitor leaves the order page or switches modes.
     - The latch is kept in module memory, keyed by the tour's `startedAt`, because switching modes swaps the layout and the panel with it.

@@ -9,6 +9,8 @@ import { selectActiveBuyer, selectAllOrders, selectCart, selectItemsById } from 
 import { effectiveStatus, orderSummaryStatus } from "./shipmentStatus";
 import { Order, ReturnReasonId, Shipment } from "./types";
 
+const RETURN_NOTE_MAX = 200;
+
 // Buy again is offered once an order is over, or a shipment is no longer on its way
 export const canBuyAgain = (o: Order, now: number): boolean => {
   const status = orderSummaryStatus(o, now);
@@ -76,7 +78,7 @@ export const buyerCancelShipment =
   };
 
 // The one return request for a delivered shipment, within its window. The
-// note is trimmed, and an empty one left out.
+// note is trimmed, an empty one left out, and one over 200 characters refused.
 export const requestShipmentReturn =
   (ref: ShipmentRef, request: { reason: ReturnReasonId; note: string }): AppThunk<boolean> =>
   (dispatch, getState) => {
@@ -84,6 +86,7 @@ export const requestShipmentReturn =
     const shipment = ownShipment(getState(), ref);
     if (!shipment || !canRequestReturn(shipment, at)) return false;
     const note = request.note.trim();
+    if (note.length > RETURN_NOTE_MAX) return false;
     dispatch(markReturnRequested({ ...ref, at, reason: request.reason, ...(note ? { note } : {}) }));
     return true;
   };

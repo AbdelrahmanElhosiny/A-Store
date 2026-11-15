@@ -13,7 +13,8 @@ export type NotificationKind =
   | "return-declined"
   | "new-order"
   | "return-requested"
-  | "buyer-cancelled";
+  | "buyer-cancelled"
+  | "store-cancelled";
 
 export interface AppNotification {
   id: string; // `${shipment.id}:${kind}:${at}`
@@ -31,6 +32,7 @@ export const NOTIFICATIONS_MAX = 20;
 const buyerKind = (event: StatusEvent, previous?: StatusEvent): NotificationKind | null => {
   if (event.status === "shipped") return "shipped";
   if (event.status === "returned") return "return-approved";
+  if (event.status === "cancelled") return event.by === "buyer" ? null : "store-cancelled";
   if (event.status !== "delivered") return null;
   return previous?.status === "return-requested" ? "return-declined" : "delivered";
 };
@@ -54,6 +56,7 @@ const textOf = (kind: NotificationKind, order: Order, shipment: Shipment, store:
     case "delivered": return `Your ${first} was delivered`;
     case "return-approved": return `${store} approved your return of ${first}`;
     case "return-declined": return `${store} declined your return of ${first}`;
+    case "store-cancelled": return `${store} cancelled ${first}`;
     case "new-order": return `New order ${order.number}`;
     case "return-requested": return `Return requested on ${order.number}`;
     case "buyer-cancelled": return `${order.number} was cancelled by the buyer`;

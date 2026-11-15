@@ -80,6 +80,10 @@ describe("tourProgress", () => {
     expect(at("acc-mona", "/")).toBe(false);
     expect(at("acc-mona", "/seller")).toBe(true);
     expect(at("acc-karim", "/seller")).toBe(false);
+    // no order yet: being on the seller page must not tick Buy
+    const early = tourProgress(stateWith([], { sellerId: "acc-mona" }), "/seller", NOW)!;
+    expect(doneOf(early)).toMatchObject({ buy: false, switch: false });
+    expect(early.current).toBe("buy");
   });
 
   it("ship counts however the order was shipped", () => {

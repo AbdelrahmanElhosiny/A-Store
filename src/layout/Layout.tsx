@@ -39,7 +39,7 @@ const Layout: React.FC<LayoutProps> = ({ NavBar, MainComponent, Theme, Sidebar }
     // animations live here, not around the whole app: the home page has
     // none, so it doesn't download the animation code
     <MotionProvider>
-      <Holder className={`${Theme}`}>
+      <Holder className={`${Theme}${isTouring && !isPhone ? " touring" : ""}`}>
         <a href="#main" className="skip-link">
           Skip to content
         </a>
@@ -134,6 +134,12 @@ const Holder = styled.div`
   flex-direction: column;
   min-height: 100vh;
   min-height: 100dvh;
+
+  /* the wide tour panel is fixed over the bottom-right corner: leave room
+     under the footer so it can scroll clear (panel ~300px + 16px + gap = 336px) */
+  &.touring {
+    padding-bottom: calc(var(--space-xxl) * 7);
+  }
 
   .nav-bar {
     position: sticky;

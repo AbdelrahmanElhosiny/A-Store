@@ -75,7 +75,7 @@ const CustomerDetails: React.FC<{ profile: CustomerProfile }> = ({ profile }) =>
         <section className="box" aria-labelledby="customer-top">
           <h3 id="customer-top">Buys most</h3>
           {profile.topItems.length === 0 ? (
-            <p className="note">Nothing yet: every order was cancelled.</p>
+            <p className="note">Nothing yet: every order was cancelled or returned.</p>
           ) : (
             <ul className="top">
               {profile.topItems.map((item) => (

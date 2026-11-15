@@ -254,6 +254,15 @@ describe("buyer cancels and returns", () => {
     expect(shipmentOf(store, A7).returnRequest).toEqual({ reason: "changed-mind", at: NOW });
   });
 
+  it("a note over 200 characters is refused, 200 is kept", () => {
+    const store = makeBoth();
+    const A7 = refOf(store, "A-10007", "store-carry-co");
+    const before = store.getState();
+    expect(store.dispatch(requestShipmentReturn(A7, { reason: "damaged", note: `  ${"x".repeat(201)} ` }))).toBe(false);
+    expect(store.getState()).toBe(before);
+    expect(store.dispatch(requestShipmentReturn(A7, { reason: "damaged", note: "x".repeat(200) }))).toBe(true);
+  });
+
   it("approving twice restocks once", () => {
     const store = makeBoth();
     const A7 = refOf(store, "A-10007", "store-carry-co");
