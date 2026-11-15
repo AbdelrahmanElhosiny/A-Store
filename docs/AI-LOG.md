@@ -707,3 +707,41 @@ Browser checks not run, as Mona at 360 px and 1280 px:
 5. No sideways scroll at 360 px or between 768 and 1100 px. Check both themes, and focus after the row menu and the dialogs.
 
 **Changed by hand:** —
+
+## 24. Seller dashboard: to-do, figures by period, recent orders, top products (Claude Code)
+
+**Prompt:** Phase E, task 3 (spec task 14): replace the old Sold items page at `/seller` with a dashboard. It leads with what needs doing (orders to pack, to ship and late, products low on stock or sold out), each count a link to the list it counts. Then the store's revenue, orders, units sold and average order for today, 7 days, 30 days or all time, chosen in the address. Then the latest orders and the best sellers. A store with nothing in it yet points to Add product. Revenue includes the store's delivery fee and leaves out cancelled shipments; units sold use the products table's rule.
+
+**Changes**
+- `features/storeStats.ts` (pure):
+  - `DAY_MS`, `PERIODS` (Today, 7 days, 30 days, All time), `parsePeriod` (`?period=`; missing or unknown is 7 days) and `periodRange`. Today starts at the visitor's midnight, 7 and 30 days count back from now, and All time starts at 0. Every range ends now.
+  - `storeFigures`: shipments placed in the range, both ends included, and not cancelled. Revenue is `shipmentTotal` (lines plus delivery fee), units go through `countUnitsSold`, and the average is 0 with no orders.
+  - `topProducts`: most units, then most revenue, then name; 5 by default. The name and picture are the newest order's.
+  - `storeTodo`: To pack, To ship and Late come from `toSellerOrderRows`, so they match the orders page's tabs and Late filter. Low on stock and Sold out use `stockLevel` and the store's threshold, on active products only.
+- `pages/Seller/Dashboard/DashboardPage.tsx`:
+  - The h2 is the store name, and the tab title is "Dashboard". The clock ticks every second, so an order turns late while the page is open.
+  - To do: five link tiles ("To pack 2" and so on). The orders ones go through `sellerOrdersLink` (Late is All with `late=1`), and the stock ones through `sellerProductsLink` with Active. A zero count is muted, and Late turns red above 0.
+  - Sales: a group of four pressed-state buttons writes `?period=`. 7 days, the default, leaves the address plain. Four tiles: Revenue, Orders, Units sold and Average order.
+  - Recent orders: the five newest shipments, each with its number (a link to its order), total, buyer, time and status chip (with Late). "All orders" opens the All tab.
+  - Top products for the chosen period, with picture, units and revenue. A product still in the store links to its page.
+  - A store with no products and no orders shows "Your store is ready" with an Add product button.
+  - Gruvbox tokens, square corners and the sell accent. The tiles and lists wrap down to one column, and below `media.phone` each recent order stacks.
+- Removed: `pages/Sell/TrackSold.tsx`, `useSell.ts` and the `pages/Sell/` folder.
+- Routes and preload: the seller index route renders the dashboard. `START_CODE`, `ROUTE_SOURCES` and the idle prefetch load it instead of `TrackSold`.
+- Tests:
+  - New: `storeStats.test.ts`, with the brief's seed figures, plus the delivery fee, the range's edges, the period list and `parsePeriod`. Also `DashboardPage.test.tsx`, at a fixed local time of 15:30. It covers the to-do links, the periods and the address, an unknown period, recent orders, a new order raising To pack with Late a minute later, and the empty store.
+  - `ownership.test.tsx` moved to `pages/Seller/__tests__/`. Its TrackSold test now checks Hearth Lane's dashboard: All time figures, its four orders, and no other store's products.
+
+**Check:**
+- Both new test files failed first: `storeStats` couldn't be resolved, and the 6 page tests found no store-name heading.
+- `npm test` passes (562 tests, 71 files), with no raised timeouts. The only stderr is the known Emotion "already loaded" warning.
+- `npm run lint` passes with max-warnings 0, and `npm run build` passes. The grep for `pages/Sell/`, `TrackSold` and `useSell` finds nothing.
+- The `/seller` start-page preload is 47.4 KiB gzip, up from 42.2 for the old page. The dashboard chunk is 3.4 KiB, and the status chip and the products module come with it.
+
+Browser checks not run, as Mona at 360 px and 1280 px:
+1. Each To do link lands on its filtered list.
+2. A new Tick & Tock order raises To pack, and Late follows 60 s later.
+3. Cancelling an order lowers Revenue.
+4. No sideways scroll at 360 px. Check both themes and the period buttons' focus ring.
+
+**Changed by hand:** —

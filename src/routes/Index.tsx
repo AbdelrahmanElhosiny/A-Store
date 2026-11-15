@@ -28,7 +28,7 @@ const load = {
   sellerProducts: () => import("../pages/Seller/Products/ProductsPage"),
   productForm: () => import("../pages/Seller/Products/ProductFormPage"),
   storeSettings: () => import("../pages/Seller/StoreSettings"),
-  trackSold: () => import("../pages/Sell/TrackSold"),
+  dashboard: () => import("../pages/Seller/Dashboard/DashboardPage"),
   signUp: () => import("../pages/SignUp"),
   sellerSignUp: () => import("../pages/Seller/SellerSignUp"),
   sellerOrders: () => import("../pages/Seller/Orders/SellerOrdersPage"),
@@ -57,7 +57,7 @@ const SellerLayout = lazy(load.sellerLayout);
 const SellerProducts = lazy(load.sellerProducts);
 const ProductForm = lazy(load.productForm);
 const StoreSettings = lazy(load.storeSettings);
-const TrackSold = lazy(load.trackSold);
+const Dashboard = lazy(load.dashboard);
 const SignUp = lazy(load.signUp);
 const SellerSignUp = lazy(load.sellerSignUp);
 const SellerOrders = lazy(load.sellerOrders);
@@ -87,7 +87,7 @@ const START_CODE: Record<string, (() => Promise<unknown>)[]> = {
   [ROUTES.accountPayments]: [load.buyerLayout, load.requireBuyer, load.accountLayout, load.payments],
   [ROUTES.accountProfile]: [load.buyerLayout, load.requireBuyer, load.accountLayout, load.profile],
   [ROUTES.signUp]: [load.buyerLayout, load.signUp],
-  [ROUTES.seller]: [load.sellerLayout, load.trackSold],
+  [ROUTES.seller]: [load.sellerLayout, load.dashboard],
   [ROUTES.sellerProducts]: [load.sellerLayout, load.sellerProducts],
   [ROUTES.sellerProductNew]: [load.sellerLayout, load.productForm],
   "/seller/products/*": [load.sellerLayout, load.productForm],
@@ -104,7 +104,7 @@ const RouterIndex = () => {
   // Once idle, fetch the buyer home and seller dashboard for the next visit.
   useEffect(() => {
     whenIdle().then(() =>
-      prefetch([load.buyerLayout, load.buyHome, load.sellerLayout, load.trackSold]),
+      prefetch([load.buyerLayout, load.buyHome, load.sellerLayout, load.dashboard]),
     );
   }, []);
 
@@ -177,7 +177,7 @@ const RouterIndex = () => {
           <Route path="*" element={<Error404 />} />
         </Route>
         <Route path={ROUTES.seller} element={<SellerLayout />}>
-          <Route index element={<TrackSold />} />
+          <Route index element={<Dashboard />} />
           <Route
             path={ROUTES.sellerSignUp}
             element={<SellerSignUp />}
