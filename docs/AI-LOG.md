@@ -1181,3 +1181,58 @@ Browser checks not run, at 360 px and 1280 px:
 4. At 360 px, nothing scrolls sideways with the bell in the row.
 
 **Changed by hand:** —
+
+## 37. Guided demo tour: "Try the whole flow" (Claude Code)
+
+**Prompt:** Implement Phase F part 2, Task 27 (spec task 27): a guided demo tour. A card on the store home invites the visitor to buy from Tick & Tock, ship it as the store and watch it arrive. A panel follows the steps in both modes, detected from the state and the page, and never acts for the visitor.
+
+**Changes**
+- `SessionState.tour?: TourState` (new type in `types.ts`): `{ status: "active", startedAt }`, `"done"` or `"hidden"`. Absent means never started. It is saved with the session, needs no `VERSION` bump, and Reset demo data drops it with the rest of the session.
+- `sessionSlice`: `startTour({ at })`, `endTour({ completed })` (done, or removed), `hideTourCard()` and `showTourCard()` (removes a hidden or done tour, leaves an active one). The time comes in the payload.
+- `src/features/tour.ts` (new, pure): `tourProgress(state, pathname, now)` returns `null` unless a tour is active.
+  - The tour order is the newest order placed since the tour started with a Tick & Tock shipment that `countsAsSale`. Any buyer's counts.
+  - Five checks: buy, switch (Mona on a seller page), ship (shipped or later, read with `effectiveStatus`), back (the order's buyer in buyer mode), arrive (delivered and on that order's page).
+  - A step is done when its own check or any later one passes. The ship and arrive texts name the order number, and say "the order" before there is one, with no link.
+- `runAutoShip` passes Tick & Tock with `autoShip: false` to `autoShipStep` while a tour is active, so Auto-ship can't ship the tour order first.
+- `ROUTES.tour = "/?tour=1"`.
+- `TourCard` (new): a section after the hero on `Home`, with `bg1`, a 4 px left bar in the mode colour, radius 0 and `--shadow-1`.
+  - Before a tour: the intro, the 5 steps, "Start the tour" and "Hide the tour".
+  - After one: "You've seen the whole flow." with "Run it again".
+  - Starting moves focus to the panel. Hiding moves it to `main`.
+- `TourPanel` (new): `<aside aria-label="Guided tour">`, rendered by `Layout` after the footer only while a tour is active, with the mode's class.
+  - It shows "Tour: step N of 5", the steps (a check and "(done)" for screen readers, `aria-current="step"` on the current one), the hint and link, the Auto-ship note and "End tour". When complete, it shows the finish text and "Close".
+  - Wide: fixed at bottom and right 16 px, 320 px wide, radius 0, `--shadow-2`.
+  - Phones: a collapsed button "Tour, step N of 5" at right 16 px and bottom 80 px, clear of the sticky "Filter and sort". It opens into a full-width panel along the bottom.
+  - Once the tour is complete, the finish text stays until Close, even after the visitor leaves the order page or switches modes.
+    - The latch is kept in module memory, keyed by the tour's `startedAt`, because switching modes swaps the layout and the panel with it.
+    - It isn't saved, so a reload drops it. A new tour starts unfinished.
+  - `useNow(true)` drives the arrive step. `tourProgress` is memoised on the session, orders, path and clock.
+- `Home` reads `?tour=1`: it dispatches `showTourCard()`, removes the param with `replace`, and focuses the card's h2 in the next render. Phase D's `useRouteFocus` records its starting focus before that, so its no-steal guard keeps the card's heading.
+- `Layout` footer: "Try the whole flow" is the first link in the Help column, and is also in the buyer phone row. The seller footer doesn't have it.
+- Tests:
+  - `tour.test.ts` (9) is new.
+  - Added: `session.test.ts` (4), `fulfilmentActions.test.ts` (1), `persist.test.ts` (2) and `Layout.test.tsx` (2).
+  - New: `TourCard.test.tsx` (11, three of them from another page through `RouterIndex`) and `TourPanel.test.tsx` (8).
+
+**Check:**
+- RED: `npx vitest run src/features src/app` failed.
+  - `tour.test.ts` could not import the missing module.
+  - The 4 new session tests failed: the action creators didn't exist.
+  - The Auto-ship test returned 2 instead of 1.
+  - The two persist tests passed already: the session is saved as a whole, so a tour round-trips without code.
+- RED: `npx vitest run src/components/tour src/layout src/pages/Buy/__tests__/Home.test.tsx` failed 17 tests. Two tests passed already, because they only assert that nothing renders: "an active or hidden tour has no card" and "no tour, no panel".
+- GREEN: both commands pass.
+- As a check, focusing the card's h2 in the same effect that reads `?tour=1` fails the "from another page" tests: `useRouteFocus` moves focus to the hero's heading. This proves those tests catch the race.
+- RED (review fix): "the finish text stays until Close, in either mode" failed. Off the order page, the panel went back to a step instead of the finish text. "a new tour starts unfinished" passed before the latch existed and guards its reset.
+- `.gitignore` gains `*.tsbuildinfo`.
+- `npm test` (915 tests), `npm run lint` (max-warnings 0) and `npm run build` pass. The only stderr is the known Emotion "already loaded" warning.
+
+Browser checks not run, at 360 px and 1280 px, from Reset demo data:
+1. Start the tour.
+2. Log in as Ahmed, buy a Tick & Tock watch, and wait 60 s: it stays Placed.
+3. Switch to selling, pick Tick & Tock, then pack and ship it.
+4. Switch to shopping and open the order: it arrives about 30 s later, and the panel shows the finish text.
+5. Close the panel and hide the card. The footer's "Try the whole flow" brings it back.
+6. Nothing scrolls sideways at 360 px, with the panel open or collapsed.
+
+**Changed by hand:** —

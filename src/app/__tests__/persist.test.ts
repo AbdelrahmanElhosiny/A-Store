@@ -122,6 +122,22 @@ describe("saved data", () => {
     expect(loadState()).toEqual({ state: undefined, droppedOld: true });
   });
 
+  it("a save without session.tour loads", () => {
+    const seed = buildSeed(0);
+    expect("tour" in seed.session).toBe(false);
+    saveState(seed);
+    const loaded = loadState();
+    expect(loaded.droppedOld).toBe(false);
+    expect(loaded.state?.session.tour).toBeUndefined();
+  });
+
+  it("an active tour round-trips", () => {
+    const seed = buildSeed(0);
+    const session = { ...seed.session, tour: { status: "active" as const, startedAt: 7 } };
+    saveState({ ...seed, session });
+    expect(loadState()).toEqual({ state: { ...seed, session }, droppedOld: false });
+  });
+
   it("starts fresh with nothing saved", () =>
     expect(loadState()).toEqual({ state: undefined, droppedOld: false }));
 });

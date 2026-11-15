@@ -13,6 +13,8 @@ import Toaster from "../components/Toaster";
 import ErrorFallback from "../components/ErrorFallback";
 import PageTransition from "../components/PageTransition";
 import MotionProvider from "../components/MotionProvider";
+import TourPanel from "../components/tour/TourPanel";
+import { useAppSelector } from "../app/hooks";
 
 const ResetDemoDialog = lazy(() => import("../components/ResetDemoDialog"));
 
@@ -30,6 +32,8 @@ const Layout: React.FC<LayoutProps> = ({ NavBar, MainComponent, Theme, Sidebar }
   const { pathname } = useLocation();
   const isPhone = useIsPhone();
   const wideBuyer = Theme === "buy" && !isPhone;
+  // mounted only while a tour runs, so its clock doesn't tick otherwise
+  const isTouring = useAppSelector((state) => state.session.tour?.status === "active");
 
   return (
     // animations live here, not around the whole app: the home page has
@@ -73,6 +77,7 @@ const Layout: React.FC<LayoutProps> = ({ NavBar, MainComponent, Theme, Sidebar }
             <section>
               <h2 className="footer-heading">Help</h2>
               <div className="links-holder">
+                <Link className="link" to={ROUTES.tour}>Try the whole flow</Link>
                 <Link className="link" to={ROUTES.accountOrders}>Your orders</Link>
                 <Link className="link" to={ROUTES.seller}>Sell on A-Store</Link>
                 <a className="link" href={EXTERNAL_LINK.AI_LOG}>How this demo was built</a>
@@ -85,6 +90,12 @@ const Layout: React.FC<LayoutProps> = ({ NavBar, MainComponent, Theme, Sidebar }
             A-Store <span className="note">· rebuilt with AI</span>
           </div>
           <div className="links-holder">
+            {/* wide screens have it under Help */}
+            {Theme === "buy" && isPhone && (
+              <Link className="link" to={ROUTES.tour}>
+                Try the whole flow
+              </Link>
+            )}
             <a href={EXTERNAL_LINK.REPO} className="link">
               Source
             </a>
@@ -104,6 +115,7 @@ const Layout: React.FC<LayoutProps> = ({ NavBar, MainComponent, Theme, Sidebar }
           </div>
           </section>
         </footer>
+        {isTouring && <TourPanel />}
         {isResetOpen && <Suspense fallback={null}><ResetDemoDialog
           isOpen={isResetOpen}
           onClose={() => setIsResetOpen(false)}

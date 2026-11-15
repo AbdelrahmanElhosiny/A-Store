@@ -51,6 +51,26 @@ it("footer columns in buyer mode", () => {
   ["Source", "Classic version", "What AI changed"].forEach((name) => expect(footer.getByRole("link", { name })).toBeInTheDocument());
   expect(footer.getByRole("button", { name: "Reset demo data" })).toBeInTheDocument();
 });
+it("Help starts with the guided tour", () => {
+  renderWithStore(layout("buy"));
+  const help = within(within(screen.getByRole("contentinfo")).getByRole("heading", { name: "Help" }).parentElement!);
+  expect(help.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+    ["Try the whole flow", "/?tour=1"],
+    ["Your orders", "/account/orders"],
+    ["Sell on A-Store", "/seller"],
+    ["How this demo was built", EXTERNAL_LINK.AI_LOG],
+  ]);
+  expect(within(screen.getByRole("contentinfo")).getAllByRole("link", { name: "Try the whole flow" })).toHaveLength(1);
+});
+it("the phone footer row has the tour in buyer mode only", () => {
+  setViewportWidth(360);
+  const buyer = renderWithStore(layout("buy"));
+  const footer = within(screen.getByRole("contentinfo"));
+  expect(footer.getByRole("link", { name: "Try the whole flow" })).toHaveAttribute("href", ROUTES.tour);
+  buyer.unmount();
+  renderWithStore(layout("sell"), { route: ROUTES.seller, preloadedState: signedIn() });
+  expect(within(screen.getByRole("contentinfo")).queryByRole("link", { name: "Try the whole flow" })).toBeNull();
+});
 it("seller footer stays one row", () => {
   renderWithStore(layout("sell"), { route: ROUTES.seller, preloadedState: signedIn() });
   expect(screen.queryByRole("heading", { name: "Shop by category" })).toBeNull();

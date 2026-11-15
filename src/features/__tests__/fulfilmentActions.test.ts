@@ -13,7 +13,7 @@ import {
 } from "../fulfilmentActions";
 import { removeItem, updateItem } from "../itemSlice";
 import { addOrder } from "../ordersSlice";
-import { logOut } from "../sessionSlice";
+import { endTour, logOut } from "../sessionSlice";
 import { effectiveStatus } from "../shipmentStatus";
 import { Shipment } from "../types";
 import { liveOrder, sellerState } from "../../test/sellerState";
@@ -144,6 +144,29 @@ describe("runAutoShip", () => {
     expect(store.dispatch(runAutoShip(NOW, () => 0))).toBe(1);
     expect(shipmentOf(store, ref)).toMatchObject({ status: "shipped", carrier: "Nile Express", trackingNo: "NE000000000" });
     expect(store.dispatch(runAutoShip(NOW))).toBe(0);
+  });
+
+  it("the tour keeps Auto-ship off Tick & Tock", () => {
+    const seed = sellerState(null, NOW);
+    const store = setupStore({ ...seed, session: { ...seed.session!, tour: { status: "active", startedAt: NOW - 60_000 } } });
+    const tickTock = liveOrder(NOW - 50_000, [{}], { id: "order-tt" });
+    const carryCo = liveOrder(
+      NOW - 50_000,
+      [{ storeId: "store-carry-co", lines: [{ itemId: "item-cc-city-backpack", name: "City backpack", price: 65, quantity: 1 }] }],
+      { id: "order-cc", number: "A-10015" },
+    );
+    store.dispatch(addOrder(tickTock));
+    store.dispatch(addOrder(carryCo));
+    const tt = { orderId: tickTock.id, shipmentId: tickTock.shipments[0].id };
+    const cc = { orderId: carryCo.id, shipmentId: carryCo.shipments[0].id };
+
+    expect(store.dispatch(runAutoShip(NOW))).toBe(1);
+    expect(shipmentOf(store, cc).status).toBe("shipped");
+    expect(shipmentOf(store, tt).status).toBe("placed");
+
+    store.dispatch(endTour({ completed: false }));
+    expect(store.dispatch(runAutoShip(NOW))).toBe(1);
+    expect(shipmentOf(store, tt).status).toBe("shipped");
   });
 });
 

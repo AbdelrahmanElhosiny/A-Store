@@ -26,6 +26,8 @@ export const ROUTES = {
   sellerCustomers: "/seller/customers",
   sellerCustomer: (buyerId: string) => `/seller/customers/${buyerId}`,
   sellerStore: "/seller/store",
+  // the store home with the guided tour's card brought back
+  tour: "/?tour=1",
 } as const;
 
 // Relative paths for dynamic children in the route tree.

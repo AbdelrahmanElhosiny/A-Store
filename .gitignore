@@ -25,3 +25,6 @@ dist-ssr
 
 # Claude Code
 .claude/
+
+# TypeScript build info (tsc -b)
+*.tsbuildinfo
