@@ -115,4 +115,13 @@ if (loaded.droppedOld) {
 // don't lose the last half second of changes when the tab closes
 window.addEventListener("pagehide", () => save.flush());
 
+// Auto-ship (demo) ticks for this store only, never inside setupStore. Its
+// code loads on its own, off the first paint; tests import this module for
+// setupStore, so the app's own tick stays off there.
+if (import.meta.env.MODE !== "test") {
+  import("./autoShip")
+    .then(({ startAutoShip }) => startAutoShip(store))
+    .catch(() => undefined);
+}
+
 export default store;

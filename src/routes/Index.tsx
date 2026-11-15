@@ -30,6 +30,8 @@ const load = {
   trackSold: () => import("../pages/Sell/TrackSold"),
   signUp: () => import("../pages/SignUp"),
   sellerSignUp: () => import("../pages/Seller/SellerSignUp"),
+  sellerOrders: () => import("../pages/Seller/Orders/SellerOrdersPage"),
+  sellerOrder: () => import("../pages/Seller/Orders/SellerOrderPage"),
   comingSoon: () => import("../pages/ComingSoon"),
   error404: () => import("../pages/Error404"),
 };
@@ -56,6 +58,8 @@ const AddItem = lazy(load.addItem);
 const TrackSold = lazy(load.trackSold);
 const SignUp = lazy(load.signUp);
 const SellerSignUp = lazy(load.sellerSignUp);
+const SellerOrders = lazy(load.sellerOrders);
+const SellerOrder = lazy(load.sellerOrder);
 const ComingSoon = lazy(load.comingSoon);
 const Error404 = lazy(load.error404);
 
@@ -186,11 +190,11 @@ const RouterIndex = () => {
           />
           <Route
             path={ROUTES.sellerOrders}
-            element={<ComingSoon title="Orders" phase="Phase E" />}
+            element={<SellerOrders />}
           />
           <Route
             path={ROUTE_PATTERNS.sellerOrder}
-            element={<ComingSoon title="Order details" phase="Phase E" />}
+            element={<SellerOrder />}
           />
           <Route
             path={ROUTES.sellerCustomers}

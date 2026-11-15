@@ -23,8 +23,6 @@ describe("route coverage", () => {
   it.each([
     [ROUTES.accountSaved, "Saved items", "Phase F"],
     [ROUTES.sellerProduct("unknown-item"), "Product details", "Phase E"],
-    [ROUTES.sellerOrders, "Orders", "Phase E"],
-    [ROUTES.sellerOrder("order-1"), "Order details", "Phase E"],
     [ROUTES.sellerCustomers, "Customers", "Phase E"],
     [ROUTES.sellerCustomer("acc-ahmed"), "Customer details", "Phase E"],
     [ROUTES.sellerStore, "Your store", "Phase E"],
@@ -33,6 +31,18 @@ describe("route coverage", () => {
     renderWithStore(app, { route, preloadedState: { ...seed, session: { ...seed.session, buyerId: "acc-ahmed", sellerId: "acc-mona" } } });
     expect(await screen.findByRole("heading", { name: title, level: 2 })).toBeInTheDocument();
     expect(screen.getByText(`Arrives in ${phase}.`)).toBeInTheDocument();
+  });
+
+  it.each([
+    [ROUTES.sellerOrders, "Orders"],
+    [ROUTES.sellerOrder(orderIdOf("A-10013")), "Order A-10013"],
+    [ROUTES.sellerOrder("order-1"), "Page not found"],
+  ])("renders the seller page at %s", async (route, title) => {
+    const seed = buildSeed(Date.now());
+    renderWithStore(app, { route, preloadedState: { ...seed, session: { ...seed.session, sellerId: "acc-mona" } } });
+    const heading = await screen.findByRole("heading", { name: title, level: 2 });
+    expect(heading.closest(".sell")).not.toBeNull();
+    expect(screen.queryByText(/^Arrives in Phase/)).toBeNull();
   });
 
   it.each([

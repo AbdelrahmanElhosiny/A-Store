@@ -554,3 +554,70 @@ Browser checks not run, at 360 px and 1280 px:
 - No sideways scroll at 360 px; both themes; focus after the dialogs; the status line labels at phone width.
 
 **Changed by hand:** —
+
+## 22. Seller orders: tabs, order page, shipping actions, Auto-ship (demo) (Claude Code)
+
+**Prompt:** Phase E, task 1 (spec task 12): replace the seller's Orders and Order details placeholders. The list has a tab per status with a count, search by order number or buyer, and a "late" flag after 60 s. The order page shows only this store's shipment and the actions that fit its status: Mark packed, Mark shipped (carrier and tracking number), Mark delivered, and Cancel with the stock put back. Auto-ship (demo) moves other stores' new orders along every 20 s, catching up after the tab was closed. Every move is guarded, so a race or a stale page changes nothing. Also carry over two Phase D fixes: route focus must not steal focus moved during a lazy load, and cart lines no longer for sale name the item without a link.
+
+**Changes**
+- `ordersSlice`: `markPacked`, `markShipped` (sets the carrier, tracking number and `deliverAt` 30 s on), `markDelivered` (at the earlier of now and `deliverAt`), `cancelShipment` and `autoShipApply`. Each one applies only from its own starting status, so anything else is a no-op. Times come in the payload.
+- `itemSlice`: on `cancelShipment`, each line's quantity goes back on the item's total and on its variant, the opposite of `decreaseStock`, up to 9,999. Archived items are restocked. Deleted ones are skipped.
+- `features/fulfilment.ts` (pure):
+  - `CARRIERS` (Nile Express, Delta Post) and `generateTrackingNo`: the prefix and 9 digits.
+  - `effectiveHistory` adds the "delivered" event once `deliverAt` passes.
+  - `autoShipStep` steps from the last event and backfills each step at its own time. It skips seed orders, stores with Auto-ship off, and the signed-in seller's store.
+- `features/fulfilmentActions.ts`:
+  - `packShipment`, `shipShipment`, `deliverShipment` and `cancelShipmentAndRestock` read the clock and check that the shipment belongs to the active store and is, as read now, where the move starts. Otherwise they return `false` and dispatch nothing.
+  - This check is the only gate on a restock, so a cancel restocks once.
+  - `runAutoShip` dispatches only when something moved.
+- `app/autoShip.ts`: `startAutoShip` runs straight away, then every second, and returns a stop function. `store.ts` starts it for the app's store only, next to the `pagehide` flush. It loads in its own chunk, and it stays off under Vitest, because every test imports `store.ts` for `setupStore`.
+- `features/sellerOrders.ts` (pure):
+  - The six tabs and `SELLER_STATUS_LABEL`.
+  - `shipmentTotal` and `shipmentUnits`, the one money rule here.
+  - `isLate`, `toSellerOrderRows` (the buyer is the ship-to name), `parseOrdersQuery`, `filterOrderRows` and `countByTab`. The counts apply after the search and the late filter.
+  - `sellerOrdersLink` leaves out what the query would assume anyway. A search lands on All, so `?q=` alone means All, and any other tab is written out.
+- `features/products.ts`: the part of Task 2's module the orders search needs: `ProductFilters`, `stockLevel`, `filterProducts` (name or SKU) and `sellerProductsLink`.
+- `hooks/useSellerStore.ts`: `useSellerStore` and `useStoreShipments`, which are all a seller page reads of the orders.
+- `pages/Seller/components/ShipmentStatusChip.tsx`: the status in seller words, plus a red "Late" chip.
+- `pages/Seller/Orders/SellerOrdersPage.tsx` (`/seller/orders`):
+  - The tabs write `?tab=`. The search field writes `?q=` in place and follows the header's search.
+  - A "Late only" chip with an × appears for `?late=1`.
+  - A search shows "N products match “q”", linking to the products list.
+  - The table has Order, Buyer, Placed, Items, Total and Status columns. Below 600 px each row becomes a labelled block.
+  - The empty state says why the list is empty.
+- `pages/Seller/Orders/SellerOrderPage.tsx` (`/seller/orders/:orderId`):
+  - Another store's order is the seller 404.
+  - It shows the status (with "Late"), the date, the buyer (a link to their customer page), the ship-to address and phone, the payment label, and this shipment's lines and total.
+  - The status history comes with times, then the carrier and tracking number, and "Arrives about …" while the parcel is on its way.
+  - The actions follow the status as read now. After a move, focus goes to the next step, or to the heading when nothing is left.
+  - A move that returns `false` toasts "This order has moved on since you opened it."
+  - The cancel `ConfirmDialog` ("Keep order") and the ship dialog are mounted outside the status checks. A dialog left open after a move therefore warns instead of acting.
+- `ShipDialog.tsx` (Formik + Yup):
+  - A carrier radio group, with a generated tracking number for each opening.
+  - Switching the carrier swaps the prefix while the number still starts with the old one.
+  - The number is trimmed and upper-cased, and must be 6 to 20 letters and digits.
+- Routes: both pages are lazy and replace their `ComingSoon` routes.
+- Phase D carry-overs:
+  - `useRouteFocus` records the focused element when the route changes. It doesn't focus the heading if focus has moved since to anything but the body, `<main>` or that element.
+  - In `Cart`, a line that's no longer for sale names the item as plain text, since its product page is a 404.
+- Tests:
+  - New: `ordersSlice`, `fulfilment`, `fulfilmentActions`, `sellerOrders` and a small `products` test, plus `autoShip`, the two page tests and a `useRouteFocus` test.
+  - `test/sellerState.ts` provides `sellerState` and a `liveOrder` fixture.
+  - `routeCoverage` drops the two order placeholder rows and checks the real pages and a 404 instead.
+  - `Cart` gains the plain-name test.
+
+**Check:**
+- The new slice, pure, thunk, tick and page tests failed before their code existed. So did the new `Cart` test and the `useRouteFocus` "doesn't steal focus" test, which was run against the old hook. The products test was written after `products.ts`.
+- With the page's focus step removed, the two focus checks in `SellerOrderPage.test.tsx` failed.
+- `npm test` passes (503 tests, 65 files), with no raised timeouts. The only stderr is the known Emotion "already loaded" warning.
+- `npm run lint` passes with max-warnings 0, and `npm run build` passes.
+- The main chunk grows from 49.12 to 50.06 KiB gzip, mostly the new reducers. Auto-ship's own chunk is 0.25 KiB. Loading it eagerly would have added 2.85 KiB.
+
+Browser checks not run, at 360 px and 1280 px:
+1. Buy a watch as Ahmed. Sign in as Karim, wait 45 s, then switch to Tick & Tock: the order is Shipped, with backfilled times.
+2. Buy again and switch to Tick & Tock at once: the order stays in To pack.
+3. Ship it. The buyer's order page shows Delivered about 30 s later.
+4. Close the tab for 2 minutes and reopen it: the other store's new order has caught up.
+5. No sideways scroll at 360 px (the tabs scroll on their own, and rows stack). Both themes, and focus after each action and dialog.
+
+**Changed by hand:** —

@@ -23,6 +23,8 @@ const useRouteFocus = () => {
     // (a path check, not a "first render" flag, so StrictMode can't trip it)
     if (isStartPage(pathname)) return;
     window.scrollTo(0, 0);
+    // what had focus when the page changed (often the link that was clicked)
+    const start = document.activeElement;
     let frame = 0;
     let frames = 0;
     const focusHeading = () => {
@@ -38,6 +40,9 @@ const useRouteFocus = () => {
         main?.querySelector<HTMLElement>("h1, h2") ??
         document.querySelector<HTMLElement>("h1");
       if (!heading) return;
+      // the visitor moved focus while the page loaded (a field, a menu): keep it
+      const active = document.activeElement;
+      if (active && active !== document.body && active !== main && active !== start) return;
       heading.tabIndex = -1;
       heading.focus({ preventScroll: true });
     };

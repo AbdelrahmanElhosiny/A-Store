@@ -1,0 +1,93 @@
+import type { AppThunk, RootState } from "../app/store";
+import { CarrierName, autoShipStep } from "./fulfilment";
+import {
+  ShipmentRef,
+  autoShipApply,
+  cancelShipment,
+  markDelivered,
+  markPacked,
+  markShipped,
+} from "./ordersSlice";
+import { selectActiveStore, selectShipmentsForStore } from "./selectors";
+import { effectiveStatus } from "./shipmentStatus";
+import { Shipment, ShipmentStatus } from "./types";
+
+// The only way the seller centre moves a shipment. Each thunk reads the
+// clock, then checks that the shipment is the signed-in seller's and that
+// it is (as read now) where the move starts. false: nothing was dispatched
+// (another store's shipment, or it moved on: Auto-ship, a stale page).
+
+const ownShipment = (state: RootState, { orderId, shipmentId }: ShipmentRef): Shipment | null => {
+  const store = selectActiveStore(state);
+  if (!store) return null;
+  return (
+    selectShipmentsForStore(state, store.id).find(
+      ({ order, shipment }) => order.id === orderId && shipment.id === shipmentId,
+    )?.shipment ?? null
+  );
+};
+
+const canMove = (state: RootState, ref: ShipmentRef, from: ShipmentStatus[], now: number) => {
+  const shipment = ownShipment(state, ref);
+  return shipment && from.includes(effectiveStatus(shipment, now)) ? shipment : null;
+};
+
+export const packShipment =
+  (ref: ShipmentRef): AppThunk<boolean> =>
+  (dispatch, getState) => {
+    const at = Date.now();
+    if (!canMove(getState(), ref, ["placed"], at)) return false;
+    dispatch(markPacked({ ...ref, at }));
+    return true;
+  };
+
+export const shipShipment =
+  (ref: ShipmentRef, carrier: CarrierName, trackingNo: string): AppThunk<boolean> =>
+  (dispatch, getState) => {
+    const at = Date.now();
+    if (!canMove(getState(), ref, ["packed"], at)) return false;
+    dispatch(markShipped({ ...ref, at, carrier, trackingNo }));
+    return true;
+  };
+
+// only while it's on its way: once deliverAt passes, the clock delivered it
+export const deliverShipment =
+  (ref: ShipmentRef): AppThunk<boolean> =>
+  (dispatch, getState) => {
+    const at = Date.now();
+    if (!canMove(getState(), ref, ["shipped"], at)) return false;
+    dispatch(markDelivered({ ...ref, at }));
+    return true;
+  };
+
+// Before it ships. The same action puts the lines back in stock
+// (itemSlice), so this check is what keeps a restock to once.
+export const cancelShipmentAndRestock =
+  (ref: ShipmentRef): AppThunk<boolean> =>
+  (dispatch, getState) => {
+    const at = Date.now();
+    const shipment = canMove(getState(), ref, ["placed", "packed"], at);
+    if (!shipment) return false;
+    const lines = shipment.lines.map(({ itemId, variantId, quantity }) =>
+      variantId ? { itemId, variantId, quantity } : { itemId, quantity },
+    );
+    dispatch(cancelShipment({ ...ref, at, lines }));
+    return true;
+  };
+
+// One Auto-ship tick: the signed-in seller's store (in either mode) is left
+// for them to ship by hand. Returns how many shipments moved.
+export const runAutoShip =
+  (now: number, random?: () => number): AppThunk<number> =>
+  (dispatch, getState) => {
+    const state = getState();
+    const changes = autoShipStep(
+      state.orders,
+      state.stores,
+      selectActiveStore(state)?.id ?? null,
+      now,
+      random,
+    );
+    if (changes.length > 0) dispatch(autoShipApply(changes));
+    return changes.length;
+  };

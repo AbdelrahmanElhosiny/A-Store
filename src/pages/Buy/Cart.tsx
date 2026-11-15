@@ -74,8 +74,13 @@ const Cart = () => {
                     image={item.image}
                   />
                   <div className="info">
+                    {/* an item no longer for sale has no product page to open */}
                     <h3 className="name">
-                      <Link to={ROUTES.product(item.id)}>{item.name}</Link>
+                      {row.problem === "inactive" ? (
+                        item.name
+                      ) : (
+                        <Link to={ROUTES.product(item.id)}>{item.name}</Link>
+                      )}
                     </h3>
                     <span className="each">{formatPrice(item.price)} each</span>
                     {problem && <span className="warning">{problem}</span>}

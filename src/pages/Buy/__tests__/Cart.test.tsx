@@ -57,6 +57,17 @@ it("each name links to its product page", () => {
   expect(screen.getByRole("link", { name: "Chronograph, leather strap" })).toHaveAttribute("href", ROUTES.product(CHRONOGRAPH));
 });
 
+// its product page is a 404 for archived and draft items
+it("a line no longer for sale names the item without a link", () => {
+  renderCart(
+    [{ itemId: WATCH, quantity: 1 }, { itemId: BACKPACK, quantity: 1 }],
+    (items) => items.map((item) => (item.id === BACKPACK ? { ...item, status: "archived" } : item)),
+  );
+  expect(screen.getByRole("heading", { name: "City backpack", level: 3 })).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "City backpack" })).toBeNull();
+  expect(screen.getByRole("link", { name: "Smart watch" })).toHaveAttribute("href", ROUTES.product(WATCH));
+});
+
 it("a line no longer for sale can only go down", () => {
   const { store } = renderCart(
     [{ itemId: BACKPACK, quantity: 2 }],
