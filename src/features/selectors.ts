@@ -259,3 +259,19 @@ export const selectSavedItems = createSelector(
 
 export const selectSavedCount = (state: RootState): number =>
   selectSavedItems(state).length;
+
+// The active buyer's recently viewed items, newest first. Archived and draft
+// items keep their id in the list but don't show; unknown ids are dropped.
+export const selectRecentlyViewedAll = createSelector(
+  [
+    (state: RootState) => selectActiveBuyer(state)?.recentlyViewed ?? NO_IDS,
+    selectItemsById,
+  ],
+  (ids, byId): Item[] =>
+    ids.flatMap((id) => (byId[id]?.status === "active" ? [byId[id]] : [])),
+);
+
+export const selectRecentlyViewed = (state: RootState, excludeId?: string): Item[] => {
+  const all = selectRecentlyViewedAll(state);
+  return excludeId ? all.filter(({ id }) => id !== excludeId) : all;
+};

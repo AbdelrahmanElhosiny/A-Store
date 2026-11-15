@@ -18,6 +18,7 @@ import {
 import { applyListing } from "../../features/listing/applyListing";
 import { EMPTY_QUERY } from "../../features/listing/listingQuery";
 import BuyCard from "../../components/BuyCard";
+import RecentlyViewedRow from "../../components/RecentlyViewedRow";
 import StoreCard from "../../components/StoreCard";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
 import { media } from "../../styles/breakpoints";
@@ -166,6 +167,8 @@ const Home = () => {
           ))}
         </div>
       </section>
+
+      <RecentlyViewedRow />
     </Holder>
   );
 };

@@ -967,3 +967,27 @@ Browser checks not run, at 360 px and 1280 px:
 4. At 360 px nothing in row 1 is pushed off-screen (row 1 is unchanged there); at 1024 px the "Saved" text hides with "Cart".
 
 **Changed by hand:** —
+
+## 31. Recently viewed: last 8 products on the home and the product page (Claude Code)
+
+**Prompt:** Implement Phase F part 1, Task 6 (spec task 21): a "Recently viewed" row of the last 8 products opened, on the store home and the product page.
+
+**Changes**
+- `accountsSlice`: `RECENTLY_VIEWED_MAX` (8) and `recordView` (new or repeat goes to the front, keeps 8; already first or not a buyer returns the same state, so no extra save). The `removeItem` case now strips the id from `recentlyViewed` too.
+- `selectors`: `selectRecentlyViewed(state, excludeId?)` in list order, active items only, unknown ids and `excludeId` dropped, `[]` for a guest. `selectRecentlyViewedAll` is the memoized list the row reads.
+- `useRecordView(itemId)`: signed-in buyers only, dispatches in an effect keyed on buyer and item. `Product` calls it inside the active-item view, so a 404 records nothing and guests aren't tracked.
+- `RecentlyViewedRow`: section "Recently viewed" with `BuyCard`s in the same wrapping grid as "New arrivals"; renders nothing when empty. It is the last section on the home and follows "More from <store>" on the product page, leaving out the product on screen.
+- Seed: Ahmed's list is earbuds, duffel, pour-over. No `VERSION` bump.
+
+**Check:**
+- The slice and selector tests failed first (9 of 9, selector and action missing). The page tests "opening a product records it", "StrictMode records once" and "Recently viewed row" failed with the pages unchanged. No RED step for "guests aren't tracked", "a 404 records nothing" and "no row for a guest or an empty list": they assert nothing happens and pass before the code.
+- `npm test`, `npm run lint` (max-warnings 0) and `npm run build` pass, with no raised timeouts. The only stderr is the known Emotion "already loaded" warning.
+
+Browser checks not run, at 360 px and 1280 px, as Omar:
+1. Open four products, then go home: the row lists them newest first.
+2. Open one again: it moves to the front, and the product page leaves itself out.
+3. Refresh: the row is still there.
+4. As a guest: no row.
+5. As Mona, archive one: it leaves Omar's row.
+
+**Changed by hand:** —

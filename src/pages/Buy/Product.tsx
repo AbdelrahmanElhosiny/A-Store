@@ -19,9 +19,11 @@ import { defaultVariant, findVariant } from "../../features/variants";
 import BuyCard from "../../components/BuyCard";
 import CartControl from "../../components/CartControl";
 import PriceTag from "../../components/PriceTag";
+import RecentlyViewedRow from "../../components/RecentlyViewedRow";
 import SaveButton from "../../components/SaveButton";
 import VariantPicker from "../../components/VariantPicker";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
+import useRecordView from "../../hooks/useRecordView";
 import stockInfo from "../../utils/stockInfo";
 import { media } from "../../styles/breakpoints";
 import font from "../../styles/font";
@@ -38,6 +40,7 @@ const MORE_FROM_STORE = 4;
 const ProductView: React.FC<{ item: Item }> = ({ item }) => {
   const { name, description, stockNum, image } = item;
   useDocumentTitle(name);
+  useRecordView(item.id);
   const storesById = useAppSelector(selectStoresById);
   const unitsSold = useAppSelector(selectUnitsSoldByItem);
   const storeItems = useAppSelector((state) =>
@@ -135,6 +138,8 @@ const ProductView: React.FC<{ item: Item }> = ({ item }) => {
           </div>
         </section>
       )}
+
+      <RecentlyViewedRow excludeId={item.id} />
     </Holder>
   );
 };

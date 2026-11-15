@@ -17,6 +17,8 @@ import {
 } from "./types";
 
 // what the address form edits: everything but the id and the default flag
+export const RECENTLY_VIEWED_MAX = 8;
+
 export type AddressFields = Omit<Address, "id" | "isDefault">;
 const ADDRESS_KEYS: (keyof AddressFields)[] = [
   "label", "name", "line1", "line2", "city", "zipCode", "phoneNum",
@@ -92,6 +94,18 @@ const accountsSlice = createSlice({
       buyer.wishlist = buyer.wishlist.includes(itemId)
         ? buyer.wishlist.filter((id) => id !== itemId)
         : [itemId, ...buyer.wishlist];
+    },
+
+    // recordView: the item goes to the front; the list keeps the last
+    // RECENTLY_VIEWED_MAX. Already first: nothing changes (same state).
+    recordView: (state, action: PayloadAction<{ buyerId: string; itemId: string }>) => {
+      const { buyerId, itemId } = action.payload;
+      const buyer = findBuyer(state, buyerId);
+      if (!buyer || buyer.recentlyViewed[0] === itemId) return;
+      buyer.recentlyViewed = [
+        itemId,
+        ...buyer.recentlyViewed.filter((id) => id !== itemId),
+      ].slice(0, RECENTLY_VIEWED_MAX);
     },
 
     // addAddress: the first address is always the default
@@ -228,12 +242,13 @@ const accountsSlice = createSlice({
       if (account?.role !== "buyer") return;
       account.cart = mergeCarts(account.cart, payload.guestCart, payload.stockById);
     });
-    // a removed item leaves every cart and wishlist (orders keep their copy)
+    // a removed item leaves every cart, wishlist and viewed list (orders keep their copy)
     builder.addCase(removeItem, (state, { payload }) => {
       state.forEach((account) => {
         if (account.role !== "buyer") return;
         account.cart = removeItemsFromCart(account.cart, [payload]);
         account.wishlist = account.wishlist.filter((itemId) => itemId !== payload);
+        account.recentlyViewed = account.recentlyViewed.filter((itemId) => itemId !== payload);
       });
     });
     // An item no longer for sale (a draft, or archived) leaves every cart.
@@ -263,6 +278,7 @@ export const {
   addSeller,
   setBuyerCart,
   toggleWishlist,
+  recordView,
   addAddress,
   updateAddress,
   removeAddress,

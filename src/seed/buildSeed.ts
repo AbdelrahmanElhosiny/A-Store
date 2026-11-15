@@ -79,7 +79,7 @@ export const buildSeed = (now: number): SeedData => {
       ],
       cart: [],
       wishlist: [...(buyer.wishlist ?? [])],
-      recentlyViewed: [],
+      recentlyViewed: [...(buyer.recentlyViewed ?? [])],
     };
   });
 

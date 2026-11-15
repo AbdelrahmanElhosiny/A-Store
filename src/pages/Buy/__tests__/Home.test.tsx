@@ -61,3 +61,28 @@ it("no deals, no row", () => {
   renderWithStore(<Home />, { preloadedState: seed });
   expect(screen.queryByRole("heading", { name: "Deals" })).toBeNull();
 });
+
+const asBuyer = (buyerId: string | null) => {
+  const seed = buildSeed(Date.now());
+  return { ...seed, session: { ...seed.session, buyerId } };
+};
+
+it("Recently viewed row", () => {
+  renderWithStore(<Home />, { preloadedState: asBuyer("acc-ahmed") });
+  const row = screen.getByRole("region", { name: "Recently viewed" });
+  const cards = within(row).getAllByRole("article");
+  expect(cards).toHaveLength(3);
+  expect(within(cards[0]).getByRole("heading", { level: 3 })).toHaveTextContent("Wireless earbuds");
+  const sections = Array.from(document.querySelectorAll("section"));
+  expect(sections[sections.length - 1]).toBe(row);
+  const arrivals = screen.getByRole("region", { name: "New arrivals" });
+  expect(arrivals.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it("no row for a guest or an empty list", () => {
+  const { unmount } = renderWithStore(<Home />, { preloadedState: asBuyer(null) });
+  expect(screen.queryByRole("heading", { name: "Recently viewed" })).not.toBeInTheDocument();
+  unmount();
+  renderWithStore(<Home />, { preloadedState: asBuyer("acc-omar") });
+  expect(screen.queryByRole("heading", { name: "Recently viewed" })).not.toBeInTheDocument();
+});

@@ -553,6 +553,7 @@ export interface SeedBuyer {
   // cash on delivery is the default when there are no cards to prefer
   codIsDefault: boolean;
   wishlist?: string[]; // item ids, newest first
+  recentlyViewed?: string[]; // item ids, newest first
 }
 
 export const SEED_BUYERS: SeedBuyer[] = [
@@ -581,6 +582,11 @@ export const SEED_BUYERS: SeedBuyer[] = [
     ],
     codIsDefault: false,
     wishlist: ["item-tt-diver-watch-steel", "item-hl-linen-throw-blanket"],
+    recentlyViewed: [
+      "item-ps-wireless-earbuds",
+      "item-cc-weekender-duffel",
+      "item-hl-pour-over-coffee-set",
+    ],
   },
   {
     id: "acc-omar",

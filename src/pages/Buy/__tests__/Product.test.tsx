@@ -1,3 +1,4 @@
+import React from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { act, cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -7,7 +8,7 @@ import { ADDED_MS } from "../../../components/CartControl";
 import { ROUTES, ROUTE_PATTERNS } from "../../../constant/routes";
 import { buildSeed } from "../../../seed/buildSeed";
 import { selectCartCount } from "../../../features/selectors";
-import { ItemStatus } from "../../../features/types";
+import { BuyerAccount, ItemStatus } from "../../../features/types";
 import { renderWithStore } from "../../../test/renderWithStore";
 import { LocationProbe } from "../../../test/LocationProbe";
 
@@ -184,4 +185,51 @@ it("shows what the store charges for delivery", () => {
   cleanup();
   renderAt(ROUTES.product("item-tt-smart-watch"));
   expect(screen.getByText("Free delivery")).toBeInTheDocument();
+});
+
+// ---- recently viewed ----
+const AHMED = "acc-ahmed";
+const asBuyer = (buyerId: string | null) => {
+  const seed = buildSeed(Date.now());
+  return { ...seed, session: { ...seed.session, buyerId } };
+};
+const ahmedList = (store: { getState: () => ReturnType<typeof buildSeed> }) =>
+  (store.getState().accounts.find(({ id }) => id === AHMED) as BuyerAccount).recentlyViewed;
+
+it("opening a product records it", () => {
+  const { store } = renderAt(ROUTES.product("item-tt-smart-watch"), asBuyer(AHMED));
+  expect(ahmedList(store)[0]).toBe("item-tt-smart-watch");
+  const row = screen.getByRole("region", { name: "Recently viewed" });
+  expect(within(row).getAllByRole("article")).toHaveLength(3);
+  ["Wireless earbuds", "Weekender duffel", "Pour-over coffee set"].forEach((name) =>
+    expect(within(row).getByRole("heading", { name, level: 3 })).toBeInTheDocument(),
+  );
+  expect(within(row).queryByRole("heading", { name: "Smart watch" })).not.toBeInTheDocument();
+  const more = screen.getByRole("region", { name: "More from Tick & Tock" });
+  expect(more.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it("guests aren't tracked", () => {
+  const preloaded = asBuyer(null);
+  const { store } = renderAt(ROUTES.product("item-tt-smart-watch"), preloaded);
+  expect(screen.queryByRole("heading", { name: "Recently viewed" })).not.toBeInTheDocument();
+  expect(store.getState().accounts).toBe(preloaded.accounts);
+});
+
+it("a 404 records nothing", () => {
+  const preloaded = asBuyer(AHMED);
+  const { store } = renderAt(ROUTES.product("nope"), preloaded);
+  expect(store.getState().accounts).toBe(preloaded.accounts);
+});
+
+it("StrictMode records once", () => {
+  const { store } = renderWithStore(
+    <React.StrictMode>
+      <Routes>
+        <Route path={`/${ROUTE_PATTERNS.product}`} element={<Product />} />
+      </Routes>
+    </React.StrictMode>,
+    { route: ROUTES.product("item-tt-smart-watch"), preloadedState: asBuyer(AHMED) },
+  );
+  expect(ahmedList(store).filter((id) => id === "item-tt-smart-watch")).toHaveLength(1);
 });
