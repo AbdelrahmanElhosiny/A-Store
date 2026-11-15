@@ -3,6 +3,7 @@ import { buildSeed } from "../buildSeed";
 import { SEED_IMAGES } from "../images";
 import { BuyerAccount, SellerAccount } from "../../features/types";
 import { withVariantTotals } from "../../features/variants";
+import { notificationsFor, unreadCount } from "../../features/notifications";
 
 describe("buildSeed", () => {
   const seed = buildSeed(0);
@@ -371,5 +372,19 @@ describe("buildSeed", () => {
     const lamp = dated.reviews.find(({ id }) => id === "rev-A-10006-hl-2")!;
     expect(lamp.itemId).toBe("item-hl-desk-lamp");
     expect(lamp.reply?.text).toBe("Sorry about that, Nour. A quarter turn on the hinge screw stops the drift.");
+  });
+
+  it("notifications start with a few unread", () => {
+    const now = Date.UTC(2026, 10, 13, 12);
+    const dated = buildSeed(now);
+    const counts = Object.fromEntries(dated.accounts.map((account) => [
+      account.id, unreadCount(notificationsFor(account, dated.orders, dated.stores, now)),
+    ]));
+    expect(counts).toEqual({
+      "acc-ahmed": 2, "acc-omar": 3, "acc-nour": 1,
+      "acc-mona": 2, "acc-karim": 1, "acc-youssef": 1, "acc-laila": 1,
+    });
+    dated.accounts.forEach((account) =>
+      expect(account.notificationsSeenAt).toBe(now - (account.role === "buyer" ? 7 * 86_400_000 : 36 * 3_600_000)));
   });
 });

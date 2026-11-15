@@ -226,6 +226,13 @@ const accountsSlice = createSlice({
       });
     },
 
+    // markNotificationsSeen: opening the bell; the time only moves forward
+    markNotificationsSeen: (state, action: PayloadAction<{ accountId: string; at: number }>) => {
+      const { accountId, at } = action.payload;
+      const account = state.find(({ id }) => id === accountId);
+      if (account && at > account.notificationsSeenAt) account.notificationsSeenAt = at;
+    },
+
     // renameBuyer: the profile page checks the name is free
     renameBuyer: (state, action: PayloadAction<{ buyerId: string; name: string }>) => {
       const buyer = findBuyer(state, action.payload.buyerId);
@@ -289,5 +296,6 @@ export const {
   removePaymentMethod,
   setDefaultPaymentMethod,
   renameBuyer,
+  markNotificationsSeen,
 } = accountsSlice.actions;
 export default accountsSlice.reducer;

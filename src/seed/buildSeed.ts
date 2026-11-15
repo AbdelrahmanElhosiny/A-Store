@@ -37,7 +37,8 @@ export const buildSeed = (now: number): SeedData => {
     name: store.owner.name,
     avatarColor: store.owner.avatarColor,
     createdAt: now - store.sinceDaysAgo * DAY_MS,
-    notificationsSeenAt: now,
+    // a first visit shows the last day and a half's orders as new
+    notificationsSeenAt: now - 1.5 * DAY_MS,
     storeId: store.id,
   }));
 
@@ -68,7 +69,8 @@ export const buildSeed = (now: number): SeedData => {
       name: buyer.name,
       avatarColor: buyer.avatarColor,
       createdAt: now - 60 * DAY_MS,
-      notificationsSeenAt: now,
+      // a first visit shows the last week's deliveries as new
+      notificationsSeenAt: now - 7 * DAY_MS,
       addresses: buyer.addresses.map(({ label, ...address }, index) => ({
         id: `addr-${firstName}-${label.toLowerCase()}`,
         label,

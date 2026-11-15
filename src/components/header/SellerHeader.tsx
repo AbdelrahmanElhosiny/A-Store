@@ -12,6 +12,7 @@ import useIsPhone from "../../hooks/useIsPhone";
 import ModeSwitch from "../ModeSwitch";
 import HeaderSearch from "./HeaderSearch";
 import AccountMenu from "./AccountMenu";
+import NotificationBell from "./NotificationBell";
 import { HeaderBar, truncate } from "./headerStyles";
 import useHeaderLogin, { HeaderLoginDialog } from "./useHeaderLogin";
 import useHeaderMenu, { HeaderMenuDrawer, HeaderResetDialog } from "./useHeaderMenu";
@@ -28,6 +29,7 @@ const SellerHeader: React.FC = () => {
       <Link className="logo" to={ROUTES.seller} aria-label="A-Store seller centre home"><SVG.Icons.logo />{!isPhone && "Seller centre"}</Link>
       {!isPhone && store && <span className="truncate" title={store.name}>{store.name}</span>}
       {!isPhone && store ? <HeaderSearch mode="seller" /> : <span className="spacer" />}
+      <NotificationBell />
       <ModeSwitch compact={isPhone} />
       <AccountMenu compact onLogIn={openLogin} getLogoutTarget={isPhone ? () => menu.menuButtonRef.current : undefined} />
     </Holder>

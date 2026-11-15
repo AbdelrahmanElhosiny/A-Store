@@ -1146,3 +1146,38 @@ Browser checks not run, at 360 px and 1280 px, light and dark, as Mona:
 6. axe on `/seller` reports nothing new.
 
 **Changed by hand:** —
+
+## 36. Notifications bell for buyers and sellers (Claude Code)
+
+**Prompt:** Implement Phase F part 2, Task 26 (spec task 26): a notifications bell in both headers, derived from order history, with an unread count per account that opening the bell clears.
+
+**Changes**
+- `src/features/notifications.ts` (new, pure): `notificationsFor` reads each shipment's `effectiveHistory`, so a timer delivery shows once it lands and never before. It returns the newest 20, newest first, ties by id. `unreadCount` counts events strictly after `notificationsSeenAt`.
+  - Buyers: shipped, delivered, return approved (`returned`) and return declined (a `delivered` right after `return-requested`).
+  - Sellers, for their own store's shipments: "New order" (the first event), "Return requested", and a cancel with `by: "buyer"`. Seller texts name the order number only.
+  - Packed, seller cancels and the buyer's own placing are not events.
+- `accountsSlice`: `markNotificationsSeen({ accountId, at })` moves `notificationsSeenAt` forward only. An unknown id leaves the state as it was.
+- `NotificationBell.tsx` (new): renders only while the mode has a signed-in account. It has a square badge ("9+" above 9) and the label "Notifications, N unread".
+  - It runs `useNow` only while a buyer's parcel is on a timer.
+  - Opening it dispatches `markNotificationsSeen` with `Date.now()` and keeps the old seen time, so those items stay "New" until the menu closes.
+- `NotificationList.tsx` (new, lazy, prefetched with `whenIdle`): an MUI `Menu` whose paper carries the mode class, with radius 0, `--shadow-2`, 60vh and `min(360px, 92vw)`.
+  - Each item links to its order and shows its time.
+  - With nothing to show, it has a disabled "No notifications yet" item.
+  - Focus goes back to the bell by hand (`useReturnFocus`), as in the account menu.
+- `BuyerHeader` and `SellerHeader`: the bell sits just left of the mode switch at both widths.
+- Seed: buyers' `notificationsSeenAt` is now − 7 days and sellers' now − 36 h. A first visit shows Ahmed 2 unread, Omar 3, Nour 1, Mona 2, Karim 1, Youssef 1 and Laila 1.
+- Tests: `notifications.test.ts` (10), one added to `buildSeed.test.ts`, and `NotificationBell.test.tsx` (6).
+
+**Check:**
+- RED: `npx vitest run src/features src/seed` failed: `notifications.test.ts` and `buildSeed.test.ts` could not import the missing module. `npx vitest run src/components/header/__tests__/NotificationBell.test.tsx` failed 5 of 6. The guest test passed, as it only asserts that no bell exists.
+- GREEN: both commands pass. As a check, a bell whose clock always runs fails the "count rises" test, which proves that test catches a clock that never stops.
+- `npm test` (878 tests), `npm run lint` (max-warnings 0) and `npm run build` pass. The only stderr is the known Emotion "already loaded" warning.
+- Chunk check on the built `index.html`: none of the 41 files `/` modulepreloads contains `MuiMenu`, `MuiPopover` or `MuiModal`, and `NotificationList` is its own chunk (2.28 kB, 1.20 kB gzip).
+
+Browser checks not run, at 360 px and 1280 px:
+1. As Ahmed: 2 unread. Open the bell, close it, refresh: still read.
+2. Buy as Ahmed, then switch to Tick & Tock: Mona's bell says "New order A-10014".
+3. Ship it, then switch back: Ahmed's bell gains "shipped", and about 30 s later "was delivered".
+4. At 360 px, nothing scrolls sideways with the bell in the row.
+
+**Changed by hand:** —

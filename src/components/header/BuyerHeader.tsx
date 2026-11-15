@@ -13,6 +13,7 @@ import useIsPhone from "../../hooks/useIsPhone";
 import ModeSwitch from "../ModeSwitch";
 import HeaderSearch from "./HeaderSearch";
 import AccountMenu from "./AccountMenu";
+import NotificationBell from "./NotificationBell";
 import CategoryRow from "./CategoryRow";
 import { HeaderBar, PhoneSearchRow } from "./headerStyles";
 import useHeaderLogin, { HeaderLoginDialog } from "./useHeaderLogin";
@@ -31,6 +32,7 @@ const BuyerHeader: React.FC = () => {
         aria-expanded={menu.isMenuOpen} aria-controls="site-menu" onClick={menu.openMenu}><MenuIcon /></IconButton>}
       <Link className="logo" to={homePath} aria-label="A-Store home"><SVG.Icons.logo /></Link>
       {isPhone ? <span className="spacer" /> : <HeaderSearch mode="buyer" />}
+      <NotificationBell />
       <ModeSwitch compact={isPhone} />
       <AccountMenu compact={isPhone} onLogIn={openLogin} getLogoutTarget={isPhone ? () => menu.menuButtonRef.current : undefined} />
       {!isPhone && <Link className="cart saved" to={ROUTES.accountSaved}
