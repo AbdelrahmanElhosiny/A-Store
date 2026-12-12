@@ -1,5 +1,6 @@
 import { PayloadAction, createSlice } from "@reduxjs/toolkit";
 import resetDemoData from "../app/resetDemoData";
+import { hydrateFromStorage } from "../app/hydrate";
 import { buildSeed, initialSeed } from "../seed/buildSeed";
 import { dropStaleVariantLines, removeItemsFromCart } from "./cart";
 import { removeItem, setItemsStatus, updateItem } from "./itemSlice";
@@ -65,6 +66,7 @@ const sessionSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder.addCase(resetDemoData, (_, { payload }) => buildSeed(payload.now).session);
+    builder.addCase(hydrateFromStorage, (_, { payload }) => payload.session);
     // a removed item leaves the cart (orders keep their own copy)
     builder.addCase(removeItem, (state, { payload }) => {
       state.guestCart = removeItemsFromCart(state.guestCart, [payload]);

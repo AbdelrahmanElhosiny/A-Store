@@ -1,6 +1,7 @@
 import { PayloadAction, createSlice } from "@reduxjs/toolkit";
 import { v4 as uuid } from "uuid";
 import resetDemoData from "../app/resetDemoData";
+import { hydrateFromStorage } from "../app/hydrate";
 import { buildSeed, initialSeed } from "../seed/buildSeed";
 import { dropStaleVariantLines, mergeCarts, removeItemsFromCart } from "./cart";
 import { removeItem, setItemsStatus, updateItem } from "./itemSlice";
@@ -242,6 +243,7 @@ const accountsSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder.addCase(resetDemoData, (_, { payload }) => buildSeed(payload.now).accounts);
+    builder.addCase(hydrateFromStorage, (_, { payload }) => payload.accounts);
     // what the guest had in the cart moves to the account, so nothing is
     // lost by logging in halfway through shopping
     builder.addCase(logIn, (state, { payload }) => {

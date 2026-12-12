@@ -1,5 +1,6 @@
 import { PayloadAction, createSlice } from "@reduxjs/toolkit";
 import resetDemoData from "../app/resetDemoData";
+import { hydrateFromStorage } from "../app/hydrate";
 import { buildSeed, initialSeed } from "../seed/buildSeed";
 
 import type { Store } from "./types";
@@ -20,6 +21,7 @@ const storesSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder.addCase(resetDemoData, (_, { payload }) => buildSeed(payload.now).stores);
+    builder.addCase(hydrateFromStorage, (_, { payload }) => payload.stores);
   },
 });
 

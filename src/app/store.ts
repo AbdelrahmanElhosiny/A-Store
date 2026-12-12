@@ -18,6 +18,8 @@ import notificationSlice, {
 } from "../features/notificationSlice";
 import { PersistedState, clearState, loadState, saveState } from "./persist";
 import resetDemoData from "./resetDemoData";
+import { startCrossTabSync } from "./crossTab";
+import { hydrateFromStorage } from "./hydrate";
 
 const rootReducer = combineReducers({
   accounts: accountsSlice,
@@ -85,8 +87,10 @@ persistListener.startListening({
   predicate: (action, current, previous) => {
     const now = current as RootState;
     const before = previous as RootState;
+    // another tab's save is already in storage: saving it back would loop
     return (
       !resetDemoData.match(action) &&
+      !hydrateFromStorage.match(action) &&
       PERSISTED_KEYS.some((key) => now[key] !== before[key])
     );
   },
@@ -117,6 +121,9 @@ if (loaded.droppedOld) {
 
 // don't lose the last half second of changes when the tab closes
 window.addEventListener("pagehide", () => save.flush());
+
+// another tab's save loads into this one, so two open tabs stay in step
+startCrossTabSync(store);
 
 // Auto-ship (demo) ticks for this store only, never inside setupStore. Its
 // code loads on its own, off the first paint; tests import this module for

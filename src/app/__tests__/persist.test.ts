@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { STORAGE_KEY, loadState, saveState } from "../persist";
+import { STORAGE_KEY, loadState, parseSaved, saveState } from "../persist";
 import { buildSeed } from "../../seed/buildSeed";
 import { SEED_IMAGES } from "../../seed/images";
 
@@ -136,6 +136,42 @@ describe("saved data", () => {
     const session = { ...seed.session, tour: { status: "active" as const, startedAt: 7 } };
     saveState({ ...seed, session });
     expect(loadState()).toEqual({ state: { ...seed, session }, droppedOld: false });
+  });
+
+  it("a malformed tour is dropped, and the rest of the save kept", () => {
+    const seed = buildSeed(0);
+    const session = { ...seed.session, buyerId: "acc-ahmed" };
+    saveState({ ...seed, session });
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}");
+    for (const tour of [
+      { status: "active" },
+      { status: "active", startedAt: "7" },
+      { status: "paused" },
+      "done",
+      null,
+      [],
+    ]) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...saved, session: { ...saved.session, tour } }));
+      expect(loadState()).toEqual({ state: { ...seed, session }, droppedOld: false });
+    }
+  });
+
+  it("a hidden or done tour round-trips", () => {
+    const seed = buildSeed(0);
+    for (const tour of [{ status: "hidden" as const }, { status: "done" as const }]) {
+      const session = { ...seed.session, tour };
+      saveState({ ...seed, session });
+      expect(loadState()).toEqual({ state: { ...seed, session }, droppedOld: false });
+    }
+  });
+
+  it("parseSaved reads a save, or returns undefined for broken or old data", () => {
+    const seed = buildSeed(0);
+    saveState(seed);
+    expect(parseSaved(localStorage.getItem(STORAGE_KEY) ?? "")).toEqual(seed);
+    expect(parseSaved("{")).toBeUndefined();
+    expect(parseSaved('{"version":1}')).toBeUndefined();
+    expect(parseSaved("null")).toBeUndefined();
   });
 
   it("starts fresh with nothing saved", () =>

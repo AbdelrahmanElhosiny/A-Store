@@ -1,5 +1,6 @@
 import { PayloadAction, createSlice } from "@reduxjs/toolkit";
 import resetDemoData from "../app/resetDemoData";
+import { hydrateFromStorage } from "../app/hydrate";
 import { buildSeed, initialSeed } from "../seed/buildSeed";
 import type { AutoShipChange, CarrierName } from "./fulfilment";
 import { reviewAdded } from "./reviewsSlice";
@@ -153,6 +154,7 @@ const ordersSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder.addCase(resetDemoData, (_, { payload }) => buildSeed(payload.now).orders);
+    builder.addCase(hydrateFromStorage, (_, { payload }) => payload.orders);
     // A review covers every line of its item in the shipment (each variant).
     // The reviews slice is the source of truth; reviewId is the future
     // backend's link, and a line that already has one keeps it.

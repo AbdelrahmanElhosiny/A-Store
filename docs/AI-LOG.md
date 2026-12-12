@@ -1236,3 +1236,35 @@ Browser checks not run, at 360 px and 1280 px, from Reset demo data:
 6. Nothing scrolls sideways at 360 px, with the panel open or collapsed.
 
 **Changed by hand:** —
+
+## 38. Two tabs stay in step (Claude Code)
+
+**Prompt:** Implement Phase G, Task 1: two-tab safety. Each open tab saves to the same localStorage key and runs its own Auto-ship timer. Load another tab's save into this tab, and run Auto-ship only in the visible tab.
+
+**Changes**
+- `src/app/persist.ts`: `parseSaved(raw)` (new, exported) turns a saved string into the six persisted slices, or `undefined` when it's broken or from an older version. `loadState` now uses it, so the checks live in one place.
+  - A malformed `session.tour` (not `{ status: "active", startedAt: number }`, `{ status: "done" }` or `{ status: "hidden" }`) is dropped, and the rest of the save is kept.
+- `src/app/hydrate.ts` (new): `hydrateFromStorage(state)`, type `app/hydrateFromStorage`.
+- `accountsSlice`, `sessionSlice`, `storesSlice`, `itemSlice`, `ordersSlice` and `reviewsSlice` replace their state with the payload's on `hydrateFromStorage`. `reviews` falls back to `[]`. `notification` doesn't listen, so a showing message stays.
+- `src/app/crossTab.ts` (new): `startCrossTabSync(store)` listens for `storage` on `window` and returns the unsubscribe.
+  - It ignores other keys and saves `parseSaved` rejects, and dispatches `hydrateFromStorage` for a valid one.
+  - A `null` value (Reset demo data in another tab) is ignored too. That tab already cleared storage, and this tab's next change saves its own state again, which is fine for a demo. The README note is left to Task 2, which writes the README.
+- `src/app/store.ts`: the app's store calls `startCrossTabSync(store)` once. The persist listener skips `hydrateFromStorage`, so two tabs never save back and forth.
+- `src/app/autoShip.ts`: a tick returns early unless `document.visibilityState` is "visible". A hidden tab gets the visible tab's moves through storage, and catches up, with backfilled times, when shown again.
+- Tests: `crossTab.test.ts` (6) is new. Added: `autoShip.test.ts` (1) and `persist.test.ts` (3).
+  - "hydrate does not save" uses a fresh copy of the app's store (`vi.resetModules`), the only store that saves, with `saveState` watched through `vi.mock`.
+
+**Check:**
+- RED: `npx vitest run src/app/__tests__` failed. `crossTab.test.ts` could not import the missing module. "pauses while hidden" read `shipped` where it expected `placed`. The malformed-tour test kept the bad tour, and `parseSaved` was not a function.
+- RED: with everything but the listener's `hydrateFromStorage` check in place, "hydrate does not save" failed with 1 call to `saveState`. This proves the test catches the save loop.
+- GREEN: `npx vitest run src/app/__tests__` passes (25 tests).
+- `npm test` (928 tests), `npm run lint` (max-warnings 0) and `npm run build` pass. The only stderr is the known Emotion "already loaded" warning.
+
+Browser checks not run, with two windows side by side:
+1. Open the app in two windows side by side.
+2. Place an order as Ahmed in A.
+3. B's Orders page shows it without a refresh.
+4. In B, switch to Tick & Tock and mark it packed. A's order page shows "Being packed by Tick & Tock".
+5. Leave A in front and B hidden for a minute. Only one tab moves Auto-ship orders, and nothing jumps back.
+
+**Changed by hand:** —

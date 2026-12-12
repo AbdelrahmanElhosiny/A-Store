@@ -1,5 +1,6 @@
 import { SEED_IMAGES } from "../seed/images";
 import { SeedData } from "../seed/buildSeed";
+import type { TourState } from "../features/types";
 
 // The data slices are saved in localStorage so a visitor's changes survive
 // a refresh. Bump VERSION when the saved shape changes: older data is
@@ -71,6 +72,31 @@ const isValid = (data: Partial<SavedData>): data is SavedData => {
   );
 };
 
+// A tour that isn't one of TourState's shapes is dropped; the rest of the
+// save is kept, since an absent tour only means "never started".
+const isTour = (tour: unknown): tour is TourState => {
+  if (typeof tour !== "object" || tour === null) return false;
+  const { status, startedAt } = tour as { status?: unknown; startedAt?: unknown };
+  return status === "active"
+    ? typeof startedAt === "number"
+    : status === "done" || status === "hidden";
+};
+
+// A saved string as the app's data, or undefined when it's broken or from
+// an older version. Used on load and for another tab's saves.
+export const parseSaved = (raw: string): PersistedState | undefined => {
+  try {
+    const data = JSON.parse(raw, fromSaved) as Partial<SavedData> | null;
+    if (typeof data !== "object" || data === null || !isValid(data)) return undefined;
+    const { accounts, stores, items, orders, reviews } = data;
+    const { tour, ...rest } = data.session;
+    const session = tour === undefined || isTour(tour) ? data.session : rest;
+    return { accounts, session, stores, items, orders, reviews: reviews ?? [] };
+  } catch {
+    return undefined;
+  }
+};
+
 // droppedOld: something was saved, but it's from an older version or broken
 export const loadState = (): {
   state: PersistedState | undefined;
@@ -84,17 +110,8 @@ export const loadState = (): {
     return { state: undefined, droppedOld: false };
   }
   if (!raw) return { state: undefined, droppedOld: false };
-  try {
-    const data = JSON.parse(raw, fromSaved) as Partial<SavedData>;
-    if (!isValid(data)) return { state: undefined, droppedOld: true };
-    const { accounts, session, stores, items, orders, reviews } = data;
-    return {
-      state: { accounts, session, stores, items, orders, reviews: reviews ?? [] },
-      droppedOld: false,
-    };
-  } catch {
-    return { state: undefined, droppedOld: true };
-  }
+  const state = parseSaved(raw);
+  return { state, droppedOld: state === undefined };
 };
 
 // returns false when the browser refused to save (usually storage is full)

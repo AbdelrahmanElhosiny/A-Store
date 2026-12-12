@@ -2,6 +2,7 @@ import { PayloadAction, createSlice } from "@reduxjs/toolkit";
 import findIndex from "lodash/findIndex";
 import remove from "lodash/remove";
 import resetDemoData from "../app/resetDemoData";
+import { hydrateFromStorage } from "../app/hydrate";
 import { buildSeed, initialSeed } from "../seed/buildSeed";
 import { RestockLine, approveReturn, cancelShipment } from "./ordersSlice";
 import { Item, ItemStatus } from "./types";
@@ -104,6 +105,7 @@ const itemSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder.addCase(resetDemoData, (_, { payload }) => buildSeed(payload.now).items);
+    builder.addCase(hydrateFromStorage, (_, { payload }) => payload.items);
     // A cancelled shipment, or an approved return, puts its lines back. An
     // archived item is restocked too; a deleted item or variant is skipped,
     // and so is a variant whose label changed since the order (the thunks
