@@ -1248,7 +1248,7 @@ Browser checks not run, at 360 px and 1280 px, from Reset demo data:
 - `accountsSlice`, `sessionSlice`, `storesSlice`, `itemSlice`, `ordersSlice` and `reviewsSlice` replace their state with the payload's on `hydrateFromStorage`. `reviews` falls back to `[]`. `notification` doesn't listen, so a showing message stays.
 - `src/app/crossTab.ts` (new): `startCrossTabSync(store)` listens for `storage` on `window` and returns the unsubscribe.
   - It ignores other keys and saves `parseSaved` rejects, and dispatches `hydrateFromStorage` for a valid one.
-  - A `null` value (Reset demo data in another tab) is ignored too. That tab already cleared storage, and this tab's next change saves its own state again, which is fine for a demo. The README note is left to Task 2, which writes the README.
+  - A `null` value (Reset demo data in another tab) was first ignored, so a stale tab kept its state and its next save put the old data back. Fixed in the final review: a cleared key (or `event.key === null`, `localStorage.clear()` elsewhere) now dispatches `resetDemoData()` here too, only if storage is still empty. The reset listener clears an already empty key, so nothing is written back and the tabs don't ping-pong. README note updated.
 - `src/app/store.ts`: the app's store calls `startCrossTabSync(store)` once. The persist listener skips `hydrateFromStorage`, so two tabs never save back and forth.
 - `src/app/autoShip.ts`: a tick returns early unless `document.visibilityState` is "visible". A hidden tab gets the visible tab's moves through storage, and catches up, with backfilled times, when shown again.
 - Tests: `crossTab.test.ts` (6) is new. Added: `autoShip.test.ts` (1) and `persist.test.ts` (3).
@@ -1320,7 +1320,7 @@ Browser checks not run, with two windows side by side:
 - RED: `storageFull.test.ts` (2) read "Product added" where the warning should be, and `whenIdle.test.ts` resolved after 200 ms. GREEN after the fixes.
 - `npm test` (934 tests), `npm run lint` (max-warnings 0) and `npm run build` pass. The only stderr is the known Emotion "already loaded" warning.
 - axe: no violations except these two:
-  - The known 9b red Remove buttons in dark mode: "Remove" on addresses, cards and the product picture (3.8:1).
+  - The known 9b red Remove buttons in dark mode: "Remove" on addresses, cards and the product picture, and the outlined red "Remove option" button in the product form's variants editor (3.8:1). The last one is left unstyled on purpose, as part of the same allowed gap.
   - `region` (best practice, not WCAG) on the open account and bell menus. MUI renders a menu popup outside the page's landmarks, and wrapping it in one would be wrong ARIA.
 - 360 px: `scrollWidth` is 360 on every route and overlay, in both themes. The long names wrap or truncate and stay on screen: a buyer "Alexandria-Maryam", and a store "The Extremely Long Store Name Co" (the form's 32-character limit, which turns down the brief's 33-character "…Co.") then renamed to "The Extremely Long Store Name Co." in storage. This covers the header, the menus, the phone menu, the account pages, the store page, the dashboard, the login dialog and Pick your store.
 - Lighthouse 13.8, mobile, simulated throttling, fresh profile, on `vite preview` (Performance / Accessibility / Best Practices / SEO; 3 runs each, the same every run):

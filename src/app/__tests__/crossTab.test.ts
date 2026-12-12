@@ -106,8 +106,8 @@ describe("two tabs", () => {
     const before = store.getState();
     const dispatch = vi.spyOn(store, "dispatch");
 
-    // broken JSON, an older version, and another tab's Reset clearing storage
-    for (const newValue of ["{", '{"version":1}', null]) {
+    // broken JSON and an older version
+    for (const newValue of ["{", '{"version":1}']) {
       fire(STORAGE_KEY, newValue);
       expect(store.getState()).toBe(before);
     }
@@ -119,8 +119,55 @@ describe("two tabs", () => {
     const before = store.getState();
     const { raw } = otherTabSave();
     fire("a-store-theme", raw);
-    fire(null, null); // localStorage.clear() in another tab
     expect(store.getState()).toBe(before);
+  });
+
+  it("another tab's Reset (the key cleared) resets this tab to the seed", () => {
+    const store = syncedStore();
+    const { raw } = otherTabSave();
+    fire(STORAGE_KEY, raw);
+    expect(a10013(store).status).toBe("packed");
+    store.dispatch(showNotification({ type: "info", message: "Kept" }));
+
+    fire(STORAGE_KEY, null);
+
+    const seed = buildSeed(Date.now());
+    expect(store.getState().accounts.map(({ id }) => id)).toEqual(seed.accounts.map(({ id }) => id));
+    expect(store.getState().session.buyerId).toBe(seed.session.buyerId);
+    expect(a10013(store).status).toBe("placed");
+    expect(store.getState().notification.message).toBe("Kept");
+  });
+
+  it("localStorage.clear() elsewhere (no key) resets this tab too", () => {
+    const store = syncedStore();
+    fire(STORAGE_KEY, otherTabSave().raw);
+    expect(a10013(store).status).toBe("packed");
+    fire(null, null);
+    expect(a10013(store).status).toBe("placed");
+  });
+
+  it("does not reset when a newer save is already in storage", () => {
+    const store = syncedStore();
+    const { raw } = otherTabSave();
+    fire(STORAGE_KEY, raw);
+    localStorage.setItem(STORAGE_KEY, raw); // the other tab saved again after its Reset
+    fire(STORAGE_KEY, null);
+    expect(a10013(store).status).toBe("packed");
+    localStorage.clear();
+  });
+
+  it("a reset from another tab does not save back", async () => {
+    vi.useFakeTimers();
+    vi.resetModules();
+    const { default: appStore } = await import("../store");
+    const persist = await import("../persist");
+    fire(STORAGE_KEY, otherTabSave().raw);
+    expect(a10013(appStore).status).toBe("packed");
+    fire(STORAGE_KEY, null);
+    expect(a10013(appStore).status).toBe("placed");
+    vi.advanceTimersByTime(1_000);
+    expect(persist.saveState).toHaveBeenCalledTimes(0);
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
   });
 
   it("stops listening when unsubscribed", () => {
