@@ -21,6 +21,7 @@ const modeVars = (mode: Mode, p: Palette) => css`
   --color-fg: ${p.fg};
   --color-fg-muted: ${p.fgMuted};
   --color-red: ${p.red};
+  --color-on-red: ${p.onRed};
   --color-green: ${p.green};
   --color-yellow: ${p.yellow};
   --color-orange: ${p.orange};
@@ -107,6 +108,14 @@ const style = css`
   .sell {
     --nav-height: ${navHeight("sell", false)}px;
     --primary-color: ${color.sell};
+  }
+
+  /* An outlined red button whose text is in the page's colour: the bright
+     red is only 3.8-4.3:1 as text in dark mode, so the outline carries the
+     red. (The small red Remove buttons keep their red text: a known gap.) */
+  .error-outline.MuiButton-outlinedError:not(.Mui-disabled) {
+    color: ${color.fg};
+    border-color: ${color.red};
   }
 
   /* hidden on screen, still read by screen readers */

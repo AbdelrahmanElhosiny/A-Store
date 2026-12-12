@@ -46,7 +46,9 @@ it("toggle", async () => {
   expect(button).toHaveTextContent("Save");
   expect(button).toHaveAttribute("aria-pressed", "false");
   await user.click(button);
-  expect(button).toHaveTextContent("Saved");
+  // the visible word stays in the name (WCAG 2.5.3): the pressed state and
+  // the filled heart say it's saved
+  expect(button).toHaveTextContent(/^Save$/);
   expect(button).toHaveAttribute("aria-pressed", "true");
   expect(toast(store)).toBe("Added to Saved");
   await user.click(button);
@@ -63,7 +65,7 @@ it("guest heart asks to log in, then saves", async () => {
   await user.click(dialog.getByRole("button", { name: /Log in as Ahmed/ }));
   await waitFor(() => expect(wishlist(store)[0]).toBe(WATCH));
   expect(toast(store)).toBe("Added to Saved");
-  expect(await screen.findByRole("button", { name: "Save Smart watch" })).toHaveTextContent("Saved");
+  expect(await screen.findByRole("button", { name: "Save Smart watch" })).toHaveAttribute("aria-pressed", "true");
 });
 
 it("closing the dialog saves nothing", async () => {

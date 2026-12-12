@@ -104,6 +104,25 @@ it("a search keeps a tab the address asked for", async () => {
   expect(bodyRows()).toHaveLength(1);
 });
 
+it("a clicked To pack tab stays through a search", async () => {
+  await renderOrders("?tab=all");
+  const user = setupUser();
+  // the tab a search would not pick is written out, so the search keeps it
+  await user.click(screen.getByRole("tab", { name: /To pack/ }));
+  expect(location()).toBe(`${ROUTES.sellerOrders}?tab=to-pack`);
+  await user.type(screen.getByRole("searchbox", { name: "Search orders" }), "A-100");
+  expect(location()).toBe(`${ROUTES.sellerOrders}?tab=to-pack&q=A-100`);
+  expect(screen.getByRole("tab", { name: /To pack/ })).toHaveAttribute("aria-selected", "true");
+});
+
+it("the page's search and the header's are named apart", async () => {
+  await renderOrders();
+  expect(screen.getByRole("search", { name: "Search orders" })).toContainElement(
+    screen.getByRole("searchbox", { name: "Search orders" }),
+  );
+  expect(screen.getByRole("search", { name: "Search orders and products" })).toBeInTheDocument();
+});
+
 it("search also points at products", async () => {
   await renderOrders("?q=watch");
   const link = screen.getByRole("link", { name: "7 products match “watch”" });

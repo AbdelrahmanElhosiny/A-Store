@@ -47,7 +47,7 @@ const ErrorFallback: React.FC<Props> = ({
           <Button variant="contained" onClick={resetErrorBoundary}>
             Try again
           </Button>
-          <Button variant="outlined" color="error" onClick={handleReset}>
+          <Button variant="outlined" color="error" className="error-outline" onClick={handleReset}>
             Reset demo data
           </Button>
         </div>
@@ -83,7 +83,7 @@ const Holder = styled.div`
     width: 56px;
     height: 56px;
     background-color: ${color.red};
-    color: ${color.bg};
+    color: ${color.onRed};
     box-shadow: var(--shadow-2);
     .MuiSvgIcon-root {
       font-size: 32px;

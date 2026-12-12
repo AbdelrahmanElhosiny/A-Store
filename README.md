@@ -1,3 +1,55 @@
 # A-Store
 
-Prototype store using React and Redux
+A demo marketplace: shop across several stores, then run one of them. Built with React 18, TypeScript, Redux Toolkit and MUI. Everything runs in the browser; there is no backend.
+
+- [Classic version](https://github.com/AbdelrahmanElhosiny/A-Store/tree/v1-classic): the hand-written original.
+- [AI log](docs/AI-LOG.md): every AI-assisted change, with its prompt and checks.
+
+## Two modes
+
+- **Shopping** (`/`): browse categories, search, filter, save items, check out from several stores in one order, track parcels, return items and write reviews.
+- **Selling** (`/seller`): pick a store, then pack and ship its orders, manage products and stock, see customers and sales, and change the store's settings.
+
+**Switch to selling** / **Switch to shopping** at the top moves between them. Each mode keeps its own sign-in and remembers where you were.
+
+## Demo accounts
+
+There are no passwords: pick an account in the log-in dialog.
+
+- Buyers: **Ahmed**, **Omar** and **Nour**.
+- Stores and their owners: **Tick & Tock** (Mona), **Carry Co.** (Karim), **Pocket Signal** (Youssef) and **Hearth Lane** (Laila).
+
+You can also create your own buyer account or store.
+
+## Guided tour
+
+The store home shows **Try the whole flow**. It walks you through buying from Tick & Tock, shipping the order as the store and watching it arrive. The footer link brings it back.
+
+## Test cards
+
+Payments are simulated and nobody is charged. Add a card with one of the payment networks' public test numbers, any future expiry date and any CVV:
+
+- `4242 4242 4242 4242` (Visa)
+- `5555 5555 5555 4444` (Mastercard)
+- `4000 0000 0000 0002` (Visa): saves, but is always **declined** at checkout. Omar has one saved.
+
+## Your data and open tabs
+
+Changes are saved in this browser's `localStorage`. **Reset demo data** in the footer brings back the starter data.
+
+Open tabs stay in step:
+
+- An order, a product change or a sign-in in one tab shows up in the others.
+- Sign-in and the guided tour are shared, so signing in or switching accounts in one tab changes every tab.
+- Auto-ship (the demo's stores packing and shipping on a timer) runs only in a visible tab. A hidden tab catches up when you show it. Two windows that are both visible both run it.
+- Reset demo data in another tab clears storage. This tab keeps what it shows and saves it again on its next change.
+
+## Run it
+
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm test         # unit and component tests (Vitest)
+npm run lint
+npm run build && npm run preview
+```

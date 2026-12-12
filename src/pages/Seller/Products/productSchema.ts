@@ -2,7 +2,13 @@ import * as yup from "yup";
 import { CATEGORIES } from "../../../constant/categories";
 import { ItemStatus } from "../../../features/types";
 import { MAX_VARIANTS, parseOptionValues, variantCount } from "../../../features/variants";
-import { OptionFormRow, VariantFormRow, toOptions } from "./productForm";
+import {
+  OptionFormRow,
+  VARIANT_COUNT_ERROR,
+  VARIANT_STOCK_ERROR,
+  VariantFormRow,
+  toOptions,
+} from "./productForm";
 
 // "" counts as empty, so "required" shows instead of "not a number"
 const emptyToUndefined = (value: unknown, original: unknown) =>
@@ -13,10 +19,7 @@ const STATUSES: ItemStatus[] = ["active", "draft", "archived"];
 // an option's name and each of its values
 const OPTION_TEXT_MAX = 20;
 
-// Where the form's whole-product messages go: not on `options` or
-// `variants`, where each row's own errors live.
-export const VARIANT_COUNT_ERROR = "variantCount";
-export const VARIANT_STOCK_ERROR = "variantStock";
+export { VARIANT_COUNT_ERROR, VARIANT_STOCK_ERROR };
 
 // the cap's message: the editor shows it as soon as the options pass it
 export const tooManyVariantsText = (count: number): string | null =>

@@ -36,14 +36,16 @@ const AccountMenu: React.FC<Props> = ({ compact = false, onLogIn, getLogoutTarge
   const avatar = activeAccount && <AccountAvatar {...accountAvatarProps(activeAccount, store)} />;
 
   return <>
-    <Holder id="account-button" aria-label={label} aria-haspopup="menu"
+    <Holder id="account-button" aria-haspopup="menu"
       aria-expanded={Boolean(anchorEl)} aria-controls={anchorEl ? "account-menu" : undefined}
       className={compact ? "compact" : undefined}
       onClick={(event) => { setHasOpened(true); setAnchorEl(event.currentTarget); }}>
       {isSignedIn ? avatar : <PersonOutline />}
-      {!compact && <span className={isSignedIn && isNarrow ? "visually-hidden" : "account-label"}>
+      {/* the name comes from this text, shown or not, so what's on screen
+          is always what the name says */}
+      <span className={compact || (isSignedIn && isNarrow) ? "visually-hidden" : "account-label"}>
         <span className="truncate" title={isSignedIn ? name : undefined}>{label}</span>
-      </span>}
+      </span>
       {!compact && isSignedIn && <KeyboardArrowDown />}
     </Holder>
     {hasOpened && <Suspense fallback={null}>

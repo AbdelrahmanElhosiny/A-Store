@@ -68,6 +68,8 @@ export const HeaderBar = styled.div`
   .cart {
     ${font.Bold}
     display: flex;
+    /* the label is first in the code, the badge first on screen */
+    flex-direction: row-reverse;
     align-items: center;
     gap: var(--space-s);
     padding: var(--space-s);
@@ -76,7 +78,15 @@ export const HeaderBar = styled.div`
   }
   ${media.narrow} {
     gap: var(--space-s);
-    .cart-label { display: none; }
+    /* off screen, still the start of the link's name */
+    .cart-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
   }
   &.phone {
     gap: var(--space-xs);

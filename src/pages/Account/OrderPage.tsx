@@ -50,7 +50,8 @@ import ReturnDialog from "./components/ReturnDialog";
 
 const priceOrFree = (amount: number) => (amount === 0 ? "Free" : formatPrice(amount));
 
-const lineReviewId = (shipmentId: string, itemId: string) => `${shipmentId}-${itemId}-review`;
+// a line's review button ("Write a review", then "Edit review")
+const reviewButtonId = (shipmentId: string, itemId: string) => `${shipmentId}-${itemId}-review`;
 
 // One order: who it goes to and how it's paid, then a card per store's
 // shipment with its own status line, since each store ships on its own.
@@ -136,7 +137,7 @@ const OrderDetails: React.FC<{ order: Order }> = ({ order }) => {
     // "Write a review" has become "Edit review": focus it
     if (posted)
       requestAnimationFrame(() =>
-        document.getElementById(lineReviewId(shipmentId, itemId))?.querySelector("button")?.focus(),
+        document.getElementById(reviewButtonId(shipmentId, itemId))?.focus(),
       );
   };
 
@@ -277,7 +278,7 @@ const OrderDetails: React.FC<{ order: Order }> = ({ order }) => {
                         </span>
                         <span className="line-total">{formatPrice(line.price * line.quantity)}</span>
                         {hasReviewControls && (
-                          <div className="line-review" id={lineReviewId(shipment.id, line.itemId)}>
+                          <div className="line-review">
                             {review ? (
                               <>
                                 <p className="your-review">
@@ -289,6 +290,7 @@ const OrderDetails: React.FC<{ order: Order }> = ({ order }) => {
                                   <p className="locked">{storeName} replied, so this review is locked.</p>
                                 ) : (
                                   <Button
+                                    id={reviewButtonId(shipment.id, line.itemId)}
                                     variant="text"
                                     size="small"
                                     aria-describedby={nameId}
@@ -300,6 +302,7 @@ const OrderDetails: React.FC<{ order: Order }> = ({ order }) => {
                               </>
                             ) : (
                               <Button
+                                id={reviewButtonId(shipment.id, line.itemId)}
                                 variant="outlined"
                                 size="small"
                                 aria-describedby={nameId}
@@ -330,6 +333,7 @@ const OrderDetails: React.FC<{ order: Order }> = ({ order }) => {
                     <Button
                       variant="outlined"
                       color="error"
+                      className="error-outline"
                       size="small"
                       aria-describedby={headingId}
                       onClick={() => openDialog("cancel", shipment.id)}

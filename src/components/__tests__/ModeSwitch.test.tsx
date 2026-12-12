@@ -27,10 +27,11 @@ it("remembers the seller query when switching away and back", async () => {
   await user.click(screen.getByRole("link", { name: "Switch to selling" }));
   expect(screen.getByRole("status")).toHaveTextContent(route);
 });
-it("uses short compact text with full accessible labels", async () => {
+it("uses short compact text, with names that start with it", async () => {
   const user = userEvent.setup();
   renderWithStore(<Harness compact />);
-  expect(screen.getByRole("link", { name: "Switch to selling" })).toHaveTextContent("Sell");
-  await user.click(screen.getByRole("link", { name: "Switch to selling" }));
-  expect(screen.getByRole("link", { name: "Switch to shopping" })).toHaveTextContent("Shop");
+  // the word on screen leads the name (WCAG 2.5.3, label in name)
+  expect(screen.getByRole("link", { name: "Sell, switch to selling" })).toHaveTextContent(/^Sell$/);
+  await user.click(screen.getByRole("link", { name: "Sell, switch to selling" }));
+  expect(screen.getByRole("link", { name: "Shop, switch to shopping" })).toHaveTextContent(/^Shop$/);
 });

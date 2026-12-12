@@ -203,7 +203,7 @@ const Holder = styled.article`
     &.out {
       background-color: ${color.red};
       border-color: ${color.red};
-      color: ${color.bg};
+      color: ${color.onRed};
     }
   }
 

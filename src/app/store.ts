@@ -70,16 +70,21 @@ const PERSISTED_KEYS: (keyof PersistedState)[] = [
 ];
 let hasWarnedStorageFull = false;
 
-// at most twice a second, so typing in a stepper doesn't write on every key
+// At most twice a second, so typing in a stepper doesn't write on every key.
+// The warning waits for the current step to finish: the page that made the
+// change often shows its own message next ("Smart watch added"), and the
+// warning must not be replaced by it before anyone sees it.
 const save = throttle(() => {
   if (saveState(store.getState()) || hasWarnedStorageFull) return;
   hasWarnedStorageFull = true;
-  store.dispatch(
-    showNotification({
-      type: "warning",
-      message:
-        "Browser storage is full, so new changes won't survive a refresh. Smaller pictures or Reset demo data will free space.",
-    }),
+  setTimeout(() =>
+    store.dispatch(
+      showNotification({
+        type: "warning",
+        message:
+          "Browser storage is full, so new changes won't survive a refresh. Smaller pictures or Reset demo data will free space.",
+      }),
+    ),
   );
 }, 500);
 

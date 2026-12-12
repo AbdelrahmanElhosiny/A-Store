@@ -215,6 +215,8 @@ it("too many variants", async () => {
   await user.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(location()).toBe(ROUTES.sellerProductNew));
   expect(store.getState().items).toHaveLength(before);
+  // the message is the first error: focus goes to it
+  await waitFor(() => expect(screen.getByText("That makes 36 variants. Keep it to 30 or fewer.")).toHaveFocus());
 });
 
 it("option rules", async () => {
@@ -223,6 +225,8 @@ it("option rules", async () => {
   await screen.findByRole("heading", { name: "Add product", level: 2 });
   // no name, no values
   await user.click(screen.getByRole("button", { name: "Add option" }));
+  // each Remove says which option it takes, by number until it has a name
+  expect(screen.getByRole("button", { name: "Remove option 1" })).toBeInTheDocument();
   await user.click(optionNames()[0]);
   await user.tab();
   expect(await screen.findByText("Name the option")).toBeInTheDocument();
@@ -273,6 +277,8 @@ it("a new product needs stock on at least one variant", async () => {
   await user.click(screen.getByRole("button", { name: "Save" }));
   expect(await screen.findByText("Add stock to at least one variant")).toBeInTheDocument();
   expect(store.getState().items).toHaveLength(before);
+  // no field is in error: focus goes to the message
+  await waitFor(() => expect(screen.getByText("Add stock to at least one variant")).toHaveFocus());
 });
 
 it("editing keeps rows by values", async () => {
@@ -318,7 +324,7 @@ it("removing the last option goes back to one price and stock", async () => {
   const { store } = renderAt(ROUTES.sellerProduct(STRAP));
   await screen.findByRole("heading", { name: "Edit product", level: 2 });
   expect(screen.queryByRole("textbox", { name: "Price" })).toBeNull();
-  await user.click(screen.getByRole("button", { name: "Remove option" }));
+  await user.click(screen.getByRole("button", { name: "Remove option Colour" }));
   expect(screen.getByRole("textbox", { name: "Price" })).toHaveValue("19");
   expect(screen.getByRole("spinbutton", { name: "Stock" })).toHaveValue("40");
   expect(screen.queryByRole("list", { name: "Variants" })).toBeNull();
@@ -376,7 +382,7 @@ it("adding and removing an option keeps a plain product's price and stock", asyn
   await screen.findByRole("heading", { name: "Edit product", level: 2 });
   await addOption(user, "Size", "S");
   expect(rowLabels()).toEqual(["S"]);
-  await user.click(screen.getByRole("button", { name: "Remove option" }));
+  await user.click(screen.getByRole("button", { name: "Remove option Size" }));
   expect(screen.getByRole("textbox", { name: "Price" })).toHaveValue("129");
   expect(screen.getByRole("spinbutton", { name: "Stock" })).toHaveValue("2");
 });
@@ -420,7 +426,7 @@ it("options added again after going plain number past the ids orders hold", asyn
   const user = setupUser();
   const { store } = renderWithStore(app, { preloadedState: withTanOrder(), route: ROUTES.sellerProduct(STRAP) });
   await screen.findByRole("heading", { name: "Edit product", level: 2 });
-  await user.click(screen.getByRole("button", { name: "Remove option" }));
+  await user.click(screen.getByRole("button", { name: "Remove option Colour" }));
   await saveAndReopen(user);
   expect(stored(store, STRAP)).not.toHaveProperty("variants");
   await addOption(user, "Colour", "Black, Green");

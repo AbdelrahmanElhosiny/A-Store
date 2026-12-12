@@ -39,8 +39,14 @@ export interface ProductFormFields {
   variants: VariantFormRow[];
 }
 
+// Where the form's whole-product messages go: not on `options` or
+// `variants`, where each row's own errors live.
+export const VARIANT_COUNT_ERROR = "variantCount";
+export const VARIANT_STOCK_ERROR = "variantStock";
+
 // the fields in the order they appear, for FocusFirstError: price and
-// stock give way to the options and the variant rows when there are options
+// stock give way to the options and the variant rows when there are options.
+// The two whole-product messages sit after the options and after the rows.
 export const productFieldNames = (fields: Pick<ProductFormFields, "options" | "variants">): string[] => [
   "name",
   "description",
@@ -49,7 +55,9 @@ export const productFieldNames = (fields: Pick<ProductFormFields, "options" | "v
   "category",
   "sku",
   ...fields.options.flatMap((_, i) => [`options[${i}].name`, `options[${i}].values`]),
+  VARIANT_COUNT_ERROR,
   ...fields.variants.flatMap((_, i) => [`variants[${i}].price`, `variants[${i}].stockNum`, `variants[${i}].sku`]),
+  VARIANT_STOCK_ERROR,
   "status",
 ];
 

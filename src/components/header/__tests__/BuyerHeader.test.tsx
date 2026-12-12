@@ -98,7 +98,11 @@ it("cart count", () => {
 });
 it("account button when signed in", () => {
   renderWithStore(header, { preloadedState: signedIn() });
-  expect(within(screen.getByRole("button", { name: "Hello, Ahmed" })).getByText("A")).toBeInTheDocument();
+  const button = screen.getByRole("button", { name: "Hello, Ahmed" });
+  expect(within(button).getByText("A")).toBeInTheDocument();
+  // named by the text it shows (the avatar letter is hidden), not an aria-label
+  expect(button).not.toHaveAttribute("aria-label");
+  expect(within(button).getByText("Hello, Ahmed")).toBeVisible();
 });
 it("long names truncate but keep their full name", () => {
   const seed = signedIn();

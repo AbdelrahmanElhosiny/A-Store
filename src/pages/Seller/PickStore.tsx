@@ -20,19 +20,23 @@ const PickStore = () => {
       <div className="stores">
         {stores.map((store) => {
           const count = items.filter(({ storeId }) => storeId === store.id).length;
+          // The button holds just the name, so its name is what it shows;
+          // it stretches over the card, so the whole card is still the target.
           return (
-            <button
-              key={store.id}
-              type="button"
-              aria-labelledby={`${store.id}-name`}
-              aria-describedby={`${store.id}-tagline ${store.id}-count`}
-              onClick={() => logIn(store.ownerId)}
-            >
+            <div key={store.id} className="store">
               <span className="logo" style={{ backgroundColor: store.logoColor }} aria-hidden="true">{store.logoLetter}</span>
-              <strong id={`${store.id}-name`}>{store.name}</strong>
+              <strong>
+                <button
+                  type="button"
+                  aria-describedby={`${store.id}-tagline ${store.id}-count`}
+                  onClick={() => logIn(store.ownerId)}
+                >
+                  {store.name}
+                </button>
+              </strong>
               <span id={`${store.id}-tagline`}>{store.tagline}</span>
               <span id={`${store.id}-count`}>{count} {count === 1 ? "product" : "products"}</span>
-            </button>
+            </div>
           );
         })}
       </div>
@@ -48,21 +52,43 @@ const Holder = styled.div`
     gap: var(--space-m);
     margin-block: var(--space-l);
   }
-  .stores button {
+  .store {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
     gap: var(--space-s);
     padding: var(--space-l);
-    font: inherit;
-    text-align: left;
     overflow-wrap: anywhere;
     color: ${color.fg};
     background: ${color.bg1};
     border: 1px solid ${color.bg2};
+    cursor: pointer;
+    &:hover, &:focus-within { border-color: ${color.sell}; }
+  }
+  .store button {
+    padding: 0;
+    font: inherit;
+    text-align: left;
+    color: inherit;
+    background: none;
+    border: 0;
     border-radius: 0;
     cursor: pointer;
-    &:hover, &:focus-visible { border-color: ${color.sell}; }
+    /* the whole card is the button's target */
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+    }
+    /* the focus ring goes round the card */
+    &:focus-visible {
+      outline: none;
+    }
+    &:focus-visible::after {
+      outline: 2px solid ${color.sell};
+      outline-offset: 2px;
+    }
   }
   .logo {
     display: grid;

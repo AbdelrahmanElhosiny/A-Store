@@ -12,9 +12,10 @@ interface Props {
   anchorEl: HTMLElement | null;
   items: AppNotification[];
   onClose: () => void;
+  onExited: () => void; // the fade-out has finished
 }
 // The bell's menu: a chunk of its own, so the first load carries no Menu
-const NotificationList: React.FC<Props> = ({ anchorEl, items, onClose }) => {
+const NotificationList: React.FC<Props> = ({ anchorEl, items, onClose, onExited }) => {
   const focus = useReturnFocus();
   const { side } = useSide();
   return (
@@ -27,7 +28,7 @@ const NotificationList: React.FC<Props> = ({ anchorEl, items, onClose }) => {
       slotProps={{ paper: { className: side, sx: {
         borderRadius: 0, boxShadow: "var(--shadow-2)", maxHeight: "60vh", width: "min(360px, 92vw)",
       } } }}
-      TransitionProps={{ onExited: focus.restore }}
+      TransitionProps={{ onExited: () => { focus.restore(); onExited(); } }}
       onClose={() => {
         focus.remember(anchorEl);
         onClose();

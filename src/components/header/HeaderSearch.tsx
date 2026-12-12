@@ -39,7 +39,8 @@ const HeaderSearch: React.FC<{ mode: "buyer" | "seller"; showScope?: boolean; cl
   }, [category]);
 
   return (
-    <Holder role="search" className={className} onSubmit={(event) => {
+    // named, so it stands apart from a page's own search (Orders, Products)
+    <Holder role="search" aria-label={buyer ? "Search A-Store" : "Search orders and products"} className={className} onSubmit={(event) => {
       event.preventDefault();
       const path = buyer ? storeSearchPath(query, showScope ? scope : "all") : sellerSearchPath(query);
       if (path) navigate(path);

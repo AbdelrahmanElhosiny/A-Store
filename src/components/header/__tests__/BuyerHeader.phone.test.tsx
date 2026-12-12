@@ -32,7 +32,7 @@ const openMenu = async (user: ReturnType<typeof userEvent.setup>) => {
 it("phone row in order", () => {
   renderWithStore(header);
   const menu = screen.getByRole("button", { name: "Open menu" });
-  const mode = screen.getByRole("link", { name: "Switch to selling" });
+  const mode = screen.getByRole("link", { name: "Sell, switch to selling" });
   const login = screen.getByRole("button", { name: "Log in" });
   const search = screen.getByRole("searchbox", { name: "Search A-Store" });
   inOrder([menu, screen.getByRole("link", { name: "A-Store home" }), mode, login,
@@ -40,7 +40,9 @@ it("phone row in order", () => {
   expect(menu).toHaveAttribute("aria-expanded", "false");
   expect(menu).toHaveAttribute("aria-controls", "site-menu");
   expect(mode.textContent).toBe("Sell");
-  expect(login.textContent).toBe("");
+  // only the icon shows; the name is its hidden text, not an aria-label
+  expect(login).not.toHaveAttribute("aria-label");
+  expect(login.querySelector(".visually-hidden")).toHaveTextContent(/^Log in$/);
   expect(search.closest('[data-row="search"]')).not.toBeNull();
   expect(screen.queryByRole("combobox", { name: "Search in" })).toBeNull();
   expect(screen.queryByRole("navigation", { name: "Categories" })).toBeNull();

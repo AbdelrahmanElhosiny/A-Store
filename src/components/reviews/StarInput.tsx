@@ -28,6 +28,7 @@ const StarInput: React.FC<Props> = ({ name, value, onChange, error }) => {
         name={name}
         aria-labelledby={labelId}
         aria-describedby={error ? errorId : undefined}
+        aria-invalid={error ? true : undefined}
         value={value === null ? "" : String(value)}
         onChange={(event) => onChange(Number(event.target.value))}
       >

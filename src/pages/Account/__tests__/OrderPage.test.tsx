@@ -311,8 +311,11 @@ it("write a review", async () => {
   const text = dialog.getByRole("textbox", { name: "Your review (optional)" });
   expect(text).toHaveAttribute("maxlength", "500");
 
+  expect(group).not.toHaveAttribute("aria-invalid");
   await userEvent.click(dialog.getByRole("button", { name: "Post review" }));
   expect(await dialog.findByText("Pick a star rating")).toBeInTheDocument();
+  expect(group).toHaveAttribute("aria-invalid", "true");
+  expect(group).toHaveAccessibleDescription("Pick a star rating");
   await waitFor(() => expect(dialog.getByRole("radio", { name: "1 star" })).toHaveFocus());
   expect(store.getState().reviews).toHaveLength(8);
 

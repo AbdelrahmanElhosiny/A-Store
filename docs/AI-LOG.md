@@ -1,7 +1,7 @@
 # AI log
 
-One entry per AI-assisted task on `AI-enhanced`: the tool, the prompt, and what changed by hand.
-Plan: see the "A-Store: AI upgrade, deploy and backend plan" doc.
+One entry per AI-assisted task: entries 1-10 on `AI-enhanced`, entries 11 and up on `marketplace`. Each gives the tool, the prompt, and what changed by hand.
+Plans: the "A-Store: AI upgrade, deploy and backend plan" doc for 1-10, and the [marketplace overhaul plan](https://claude.ai/artifact/2tKmriyRm2Zm5q6PyQxemm) for 11 and up.
 
 ## 1. Fix the build (Claude Code)
 
@@ -1266,5 +1266,79 @@ Browser checks not run, with two windows side by side:
 3. B's Orders page shows it without a refresh.
 4. In B, switch to Tick & Tock and mark it packed. A's order page shows "Being packed by Tick & Tock".
 5. Leave A in front and B hidden for a minute. Only one tab moves Auto-ship orders, and nothing jumps back.
+
+**Changed by hand:** —
+
+## 39. Marketplace check: axe, Lighthouse, 360 px, README (Claude Code)
+
+**Prompt:** Implement Phase G, Task 2: run axe (light and dark) on every route and overlay, Lighthouse (mobile) on four pages, the 360 px pass with long names, and the storage-full check. Fix what they find at its source, handle the carried-over review items, and rewrite the README.
+
+**Changes**
+- Accessibility, from axe 4.14 (production build, Chrome headless, 1280 and 360 px, light and dark, 25 routes and 9 overlays):
+  - The visible text is now part of each control's name (WCAG 2.5.3):
+    - The account button is named by its own text, which is visually hidden on phones and narrow screens. It has no aria-label.
+    - The header's Cart and Saved links put the word before the badge in the code and draw it after (`row-reverse`), so the screen reads "Cart 1", as in "Cart, 1 items".
+    - The seller bar's Orders link has a space between "Orders" and its badge.
+    - On phones the mode switch is named "Sell, switch to selling" (and "Shop, switch to shopping").
+    - On Pick your store, the button holds just the store name and stretches over the card. The tagline and product count are still its description.
+  - New token `color.onRed` (`--color-on-red`) for text on the red: the darkest Gruvbox background in dark mode (4.8:1, up from 4.3:1). It's used by the "% off" badge, the Sold out tags on cards and the product page, the seller's Late chip and the error page's icon. MUI's error `contrastText` comes from the same palette entry.
+  - In the phone menu, the link colour rule now skips buttons. The mode switch there was drawn in the menu's text colour on its own accent (1.7:1 light, 2:1 dark).
+  - The header search and the Orders and Products page searches are named landmarks ("Search A-Store", "Search orders and products", "Search orders", "Search products").
+  - The saved heart's red is on the heart (and the labelled button's border) only, not its text.
+  - The red outlined buttons outside the 9b Remove set keep their red outline, with text in the page's colour. A shared `.error-outline` class in `GlobalStyle` does this; disabled buttons keep MUI's own look.
+    - The buttons: "Cancel order" and "Decline return" (seller order page), "Cancel these items" (buyer order page), "Delete drafts" (product list bulk bar) and "Reset demo data" (error page).
+    - Dark mode is now 9.6-10.8:1, up from 3.8-4.3:1. Light mode is 8.5-10.2:1.
+  - The product list's Draft chip keeps its yellow border, with text in the page's colour. The light yellow text failed contrast; axe only found it once a draft existed, since the seed has none.
+- 360 px: the store page's colour band (a store without a banner) was 391 px wide. Its padding now stays inside the width.
+- Storage: the storage-full warning waits for the current step to finish. The product form's "… added" message used to replace it in the same step, so it was never seen.
+- Carried over from the Phase F reviews:
+  - `StarInput` sets `aria-invalid` on the radio group while it shows an error.
+  - The filter panel's Category and Customer rating are named once, by the radio group. They used to be named by both a fieldset legend and the group.
+  - The product page's labelled Save button always reads "Save". The filled heart and the pressed state show that it's saved, so the visible word stays in the name.
+  - Product form: each "Remove option" button names its option ("Remove option Size", or "Remove option 1" while unnamed). The too-many-variants and no-stock messages are in `FocusFirstError`'s order (`data-error-for`, `tabIndex -1`), so a failed save focuses them when no field comes first.
+  - On Saved, unsaving moves focus to the heart that takes the card's place, or to the heading when none are left.
+  - The order page focuses "Edit review" by its id, not by `querySelector("button")`.
+  - The bell keeps its "New" tags until the menu has faded out (`onExited`).
+  - `TourPanel` loads only while a tour runs (`tourPanelLoader.ts`). The card leaves a focus request that the panel takes once it has mounted. `TOUR_PANEL_FOCUS_ID` moved to `features/tour.ts`.
+  - The seller order page loads its three form dialogs on first use: Ship, Decline return and Reply. The `/seller/orders/*` first-load code went from 115 to 69 KiB gzipped.
+  - `salesChart`'s `dayKey` keeps one `Intl.DateTimeFormat` per time zone, and the all-time range uses `reduce` instead of `Math.min(...spread)`.
+  - Seller orders: a clicked tab is always written to the address (`sellerOrdersLink(…, { keepTab })`). A click on To pack followed by a search used to land on All.
+- Performance: `whenIdle` waits 1 s after the load event before its idle callback. The prefetches (menus, the other mode's pages, the animation code) used to start before a lazy page's first paint and its fonts, which pushed the simulated LCP on `/seller` up to 4.1 s.
+- README: the two modes and the switch, the demo accounts, the guided tour, the test cards (including the declined one), the open-tabs note from Task 1, and the commands. The links to the classic version and this log are kept.
+- Tests:
+  - New: `storageFull.test.ts` (2) and `whenIdle.test.ts` (1).
+  - Added: OrderPage (aria-invalid), Saved (focus), NotificationBell (New during the fade-out), SellerOrdersPage (clicked tab, search landmarks), sellerOrders (keepTab), ProductFormPage (message focus ×2, Remove option names) and Search (one group name ×2).
+  - Updated for the new names: SaveButton, ModeSwitch, RequireSeller and the phone header tests.
+  - Checkout's `settle()` waits 1 050 ms instead of 250 ms, so the animation code still loads inside `act`.
+
+**Check:**
+- RED, before the fixes: 13 tests failed for the expected reasons.
+  - The bell's "New" tags were gone during the fade-out, and Saved left focus on the body.
+  - Search found the fieldsets, and the To pack tab wasn't in the address.
+  - The labelled Save button read "Saved", and the star group had no `aria-invalid`.
+  - The variant messages weren't focused, and the "Remove option …" names didn't exist.
+- RED: `storageFull.test.ts` (2) read "Product added" where the warning should be, and `whenIdle.test.ts` resolved after 200 ms. GREEN after the fixes.
+- `npm test` (934 tests), `npm run lint` (max-warnings 0) and `npm run build` pass. The only stderr is the known Emotion "already loaded" warning.
+- axe: no violations except these two:
+  - The known 9b red Remove buttons in dark mode: "Remove" on addresses, cards and the product picture (3.8:1).
+  - `region` (best practice, not WCAG) on the open account and bell menus. MUI renders a menu popup outside the page's landmarks, and wrapping it in one would be wrong ARIA.
+- 360 px: `scrollWidth` is 360 on every route and overlay, in both themes. The long names wrap or truncate and stay on screen: a buyer "Alexandria-Maryam", and a store "The Extremely Long Store Name Co" (the form's 32-character limit, which turns down the brief's 33-character "…Co.") then renamed to "The Extremely Long Store Name Co." in storage. This covers the header, the menus, the phone menu, the account pages, the store page, the dashboard, the login dialog and Pick your store.
+- Lighthouse 13.8, mobile, simulated throttling, fresh profile, on `vite preview` (Performance / Accessibility / Best Practices / SEO; 3 runs each, the same every run):
+
+  | Page | Performance | Accessibility | Best Practices | SEO |
+  | --- | --- | --- | --- | --- |
+  | `/` | 96 | 100 | 100 | 100 |
+  | `/c/watches` | 95 | 100 | 100 | 100 |
+  | `/p/item-tt-smart-watch` | 97 | 100 | 100 | 100 |
+  | `/seller` | 91 | 100 | 100 | 100 |
+
+  Before the `whenIdle` change: 94, 95, 94 and 87 (the base commit's `/seller` measured 87-91).
+- Storage: a new store added products with 4000 × 3000 JPEGs (about 0.9 MB each) through the product form. Busy test pictures were used, about 300 K characters each once stored at 960 px.
+  - The warning showed once, on the 18th upload, and the app kept working: later products were listed but not saved.
+  - Reset demo data brought back the four stores, and the warning showed again in the same visit.
+  - It didn't show before about 15 uploads, so `readImage.ts` stays at 960 px.
+- Tour panel at 1024 and 1280 px with the finish text showing, scrolled to the bottom: the panel is 314 px tall and clears "Reset demo data" by 82 px. No change needed.
+
+Not run: the two-window hand checks from entry 38.
 
 **Changed by hand:** —

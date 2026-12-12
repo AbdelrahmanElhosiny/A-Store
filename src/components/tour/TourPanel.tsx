@@ -5,16 +5,14 @@ import { Button } from "@mui/material";
 import CheckIcon from "@mui/icons-material/Check";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { endTour } from "../../features/sessionSlice";
-import { tourProgress } from "../../features/tour";
+import { TOUR_PANEL_FOCUS_ID, tourProgress } from "../../features/tour";
 import useIsPhone from "../../hooks/useIsPhone";
 import useNow from "../../hooks/useNow";
 import useSide from "../../hooks/useSide";
 import { media } from "../../styles/breakpoints";
 import font from "../../styles/font";
 import { color } from "../../styles/tokens";
-
-// What takes focus when a tour starts: the heading, or the phone's button.
-export const TOUR_PANEL_FOCUS_ID = "tour-panel-focus";
+import { takeTourPanelFocus } from "./tourPanelLoader";
 
 const FINISH = "That's the whole flow: one order, split by store, moved by the seller.";
 
@@ -48,6 +46,11 @@ const TourPanel: React.FC = () => {
   useEffect(() => {
     if (progress?.isComplete && startedAt !== null) finishedTour = startedAt;
   }, [progress, startedAt]);
+  // started from the card: the panel takes focus once it's on the page
+  useEffect(() => {
+    if (takeTourPanelFocus())
+      requestAnimationFrame(() => document.getElementById(TOUR_PANEL_FOCUS_ID)?.focus());
+  }, []);
   if (!progress) return null;
 
   const isComplete = progress.isComplete || (startedAt !== null && finishedTour === startedAt);

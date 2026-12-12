@@ -38,6 +38,9 @@ const palettes = {
     sell: colorD.purpleB,
     buy: colorD.blueB,
     red: colorD.redB,
+    // text on the red: the bright red needs the darkest Gruvbox background
+    // (4.8:1; the page background is 4.3:1)
+    onRed: colorD.bgH,
     green: colorD.greenB,
     yellow: colorD.yellowB,
     orange: colorD.orangeB,
@@ -52,6 +55,7 @@ const palettes = {
     sell: colorL.purpleB,
     buy: colorL.blueB,
     red: colorL.redB,
+    onRed: colorL.bg,
     green: accessible.greenL,
     yellow: colorL.yellowB,
     orange: accessible.orangeL,
@@ -85,11 +89,7 @@ const createAppTheme = (side: Side, mode: Mode): Theme => {
     palette: {
       mode,
       primary: { main, contrastText: p.bg },
-      // dark text on the bright red needs the darkest Gruvbox background
-      error: {
-        main: p.red,
-        contrastText: mode === "dark" ? colorD.bgH : p.bg,
-      },
+      error: { main: p.red, contrastText: p.onRed },
       warning: { main: p.yellow, contrastText: p.bg },
       success: { main: p.green, contrastText: p.bg },
       background: { default: p.bg, paper: p.bg1 },

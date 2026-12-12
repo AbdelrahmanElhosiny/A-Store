@@ -16,6 +16,9 @@ const ModeSwitch: React.FC<{ compact?: boolean; onNavigate?: () => void }> = ({ 
   const lastPath = useAppSelector((state) => state.session.lastPath[otherRole]);
   const theme = useSideTheme(otherSide);
   const label = toSeller ? "Switch to selling" : "Switch to shopping";
+  // phones show one word; the name starts with it, so a voice command that
+  // says what's on screen ("Sell") still finds the button
+  const short = toSeller ? "Sell" : "Shop";
 
   return (
     <ThemeProvider theme={theme}>
@@ -25,7 +28,7 @@ const ModeSwitch: React.FC<{ compact?: boolean; onNavigate?: () => void }> = ({ 
         variant="contained"
         color="primary"
         className={otherSide}
-        aria-label={label}
+        aria-label={compact ? `${short}, ${label.toLowerCase()}` : undefined}
         onClick={onNavigate}
         sx={{
           "--primary-color": toSeller ? color.sell : color.buy,
@@ -35,7 +38,7 @@ const ModeSwitch: React.FC<{ compact?: boolean; onNavigate?: () => void }> = ({ 
           "&:hover": { backgroundColor: color.primary, boxShadow: "var(--shadow-1)" },
         }}
       >
-        {compact ? (toSeller ? "Sell" : "Shop") : label}
+        {compact ? short : label}
       </StyledButton>
     </ThemeProvider>
   );

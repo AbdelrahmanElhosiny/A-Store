@@ -35,16 +35,19 @@ const BuyerHeader: React.FC = () => {
       <NotificationBell />
       <ModeSwitch compact={isPhone} />
       <AccountMenu compact={isPhone} onLogIn={openLogin} getLogoutTarget={isPhone ? () => menu.menuButtonRef.current : undefined} />
+      {/* The word comes first in the code and the badge after, drawn the other
+          way round (row-reverse): what's on screen reads "Saved 2", in the
+          order of the name "Saved, 2 items" */}
       {!isPhone && <Link className="cart saved" to={ROUTES.accountSaved}
         aria-label={`Saved, ${savedCount} ${savedCount === 1 ? "item" : "items"}`}>
+        <span className="cart-label">Saved</span>{" "}
         <Badge badgeContent={savedCount} color="primary"><FavoriteBorder /></Badge>
-        <span className="cart-label">Saved</span>
       </Link>}
       {isPhone ? <IconButton className="cart" component={Link} to={ROUTES.cart} aria-label={`Cart, ${count} items`}>
         <Badge badgeContent={count} color="primary"><ShoppingCartOutlined /></Badge>
       </IconButton> : <Link className="cart" to={ROUTES.cart} aria-label={`Cart, ${count} items`}>
+        <span className="cart-label">Cart</span>{" "}
         <Badge badgeContent={count} color="primary"><ShoppingCartOutlined /></Badge>
-        <span className="cart-label">Cart</span>
       </Link>}
     </HeaderBar>
     {isPhone ? <PhoneSearchRow data-row="search"><HeaderSearch mode="buyer" showScope={false} /></PhoneSearchRow> : <CategoryRow />}

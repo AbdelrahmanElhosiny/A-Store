@@ -149,11 +149,15 @@ export const countByTab = (
 };
 
 // The list's link. What parseOrdersQuery would assume anyway is left out,
-// so a plain search reads "?q=…" like the header's.
-export const sellerOrdersLink = (query: Partial<OrdersQuery> = {}): string => {
+// so a plain search reads "?q=…" like the header's. keepTab writes the tab
+// even then: one the seller picked stays when a search would pick another.
+export const sellerOrdersLink = (
+  query: Partial<OrdersQuery> = {},
+  { keepTab = false }: { keepTab?: boolean } = {},
+): string => {
   const q = (query.q ?? "").trim();
   const params = new URLSearchParams();
-  if (query.tab && query.tab !== defaultTab(q)) params.set("tab", query.tab);
+  if (query.tab && (keepTab || query.tab !== defaultTab(q))) params.set("tab", query.tab);
   if (q) params.set("q", q);
   if (query.late) params.set("late", "1");
   const search = params.toString();

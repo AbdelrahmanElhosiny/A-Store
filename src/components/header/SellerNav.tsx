@@ -25,7 +25,8 @@ const SellerNav: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
     {links.map(({ label, path, icon }) => <li key={path}>
       <NavLink to={path} end={path === ROUTES.seller} onClick={onNavigate}
         aria-label={label === "Orders" && count > 0 ? `Orders, ${count} open` : undefined}>
-        {icon}<span>{label}</span>
+        {/* the space keeps "Orders 2" two words, as in the name "Orders, 2 open" */}
+        {icon}<span>{label}</span>{" "}
         {label === "Orders" && count > 0 && <span className="badge" aria-hidden="true">{count}</span>}
       </NavLink>
     </li>)}

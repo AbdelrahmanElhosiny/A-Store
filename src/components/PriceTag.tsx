@@ -70,7 +70,7 @@ const Holder = styled.p`
     ${font.Bold}
     padding: 0 var(--space-xs);
     font-size: 0.8rem;
-    color: ${color.bg};
+    color: ${color.onRed};
     background-color: ${color.red};
     border-radius: 0;
   }

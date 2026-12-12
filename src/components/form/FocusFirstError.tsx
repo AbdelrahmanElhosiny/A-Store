@@ -9,7 +9,9 @@ interface Props {
 }
 
 // After a submit that fails validation, moves focus to the first field in
-// error, so keyboard and screen reader users land on what needs fixing.
+// error, so keyboard and screen reader users land on what needs fixing. A
+// whole-form message with no field of its own is found by its
+// data-error-for name (it needs tabIndex -1).
 const FocusFirstError: React.FC<Props> = ({ formRef, names }) => {
   const { submitCount, isSubmitting, isValidating, errors } = useFormikContext<
     Record<string, unknown>
@@ -22,7 +24,10 @@ const FocusFirstError: React.FC<Props> = ({ formRef, names }) => {
     if (isSubmitting || isValidating || submitCount === handled.current) return;
     handled.current = submitCount;
     const name = names.find((key) => typeof getIn(errors, key) === "string");
-    const item = name ? formRef.current?.elements.namedItem(name) : null;
+    const item = name
+      ? formRef.current?.elements.namedItem(name) ??
+        formRef.current?.querySelector(`[data-error-for="${name}"]`)
+      : null;
     // a radio group's name finds every radio: the first one takes focus
     const field = item instanceof RadioNodeList ? item[0] : item;
     if (field instanceof HTMLElement) field.focus();

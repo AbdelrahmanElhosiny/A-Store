@@ -52,6 +52,17 @@ it("unsaving removes the card and updates the header", async () => {
   expect(screen.getByRole("link", { name: "Saved, 1 item" })).toBeInTheDocument();
 });
 
+it("unsaving moves focus to the next card's heart, then to the heading", async () => {
+  const user = userEvent.setup();
+  renderAs("acc-ahmed");
+  await user.click(await screen.findByRole("button", { name: "Save Diver watch, steel" }));
+  // the card left with the focused heart: the next card's heart takes over
+  expect(screen.getByRole("button", { name: "Save Linen throw blanket" })).toHaveFocus();
+  await user.click(screen.getByRole("button", { name: "Save Linen throw blanket" }));
+  expect(await screen.findByText("Nothing saved yet")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Saved", level: 2 })).toHaveFocus();
+});
+
 it("empty", async () => {
   renderAs("acc-new", true);
   expect(await screen.findByText("Nothing saved yet")).toBeInTheDocument();

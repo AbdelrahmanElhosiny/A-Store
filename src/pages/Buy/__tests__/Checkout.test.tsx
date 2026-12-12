@@ -97,11 +97,11 @@ const stockOf = ({ store }: Rendered, id: string) =>
 const newOrder = ({ store }: Rendered) =>
   store.getState().orders.find(({ number }) => number === "A-10014");
 
-// The layout loads its animation code once the page is idle (200 ms in
-// jsdom). Let that land inside act, not in the middle of a later step.
+// The layout loads its animation code once the page is idle (1 s after
+// load in jsdom). Let that land inside act, not in the middle of a later step.
 const settle = () =>
   act(async () => {
-    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(1_050);
     await import("../../../styles/motionFeatures");
   });
 const openCheckout = async () => {

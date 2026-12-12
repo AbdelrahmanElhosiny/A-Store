@@ -13,10 +13,11 @@ import Toaster from "../components/Toaster";
 import ErrorFallback from "../components/ErrorFallback";
 import PageTransition from "../components/PageTransition";
 import MotionProvider from "../components/MotionProvider";
-import TourPanel from "../components/tour/TourPanel";
+import { loadTourPanel } from "../components/tour/tourPanelLoader";
 import { useAppSelector } from "../app/hooks";
 
 const ResetDemoDialog = lazy(() => import("../components/ResetDemoDialog"));
+const TourPanel = lazy(loadTourPanel);
 
 interface LayoutProps {
   NavBar: React.ReactElement;
@@ -115,7 +116,7 @@ const Layout: React.FC<LayoutProps> = ({ NavBar, MainComponent, Theme, Sidebar }
           </div>
           </section>
         </footer>
-        {isTouring && <TourPanel />}
+        {isTouring && <Suspense fallback={null}><TourPanel /></Suspense>}
         {isResetOpen && <Suspense fallback={null}><ResetDemoDialog
           isOpen={isResetOpen}
           onClose={() => setIsResetOpen(false)}

@@ -51,7 +51,7 @@ const Holder = styled.span`
   .late {
     border-color: ${color.red};
     background-color: ${color.red};
-    color: ${color.bg};
+    color: ${color.onRed};
   }
 `;
 

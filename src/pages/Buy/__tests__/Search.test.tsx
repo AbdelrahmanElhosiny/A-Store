@@ -70,6 +70,8 @@ it("wide: the category facet with counts", () => {
   setViewportWidth(1280);
   renderAt(ROUTES.search());
   const facet = screen.getByRole("radiogroup", { name: "Category" });
+  // one group name, said once: no fieldset around it with the same name
+  expect(screen.queryByRole("group", { name: "Category" })).toBeNull();
   expect(within(facet).getByRole("radio", { name: "Audio (3)" })).toBeInTheDocument();
   expect(within(facet).getByRole("radio", { name: "All categories" })).toBeChecked();
 });
@@ -108,6 +110,7 @@ it("wide: the Customer rating radios", async () => {
     { route: ROUTES.search() },
   );
   const group = screen.getByRole("radiogroup", { name: "Customer rating" });
+  expect(screen.queryByRole("group", { name: "Customer rating" })).toBeNull();
   expect(within(group).getAllByRole("radio").map((radio) => radio.closest("label")?.textContent)).toEqual([
     "Any rating",
     "4 stars & up",

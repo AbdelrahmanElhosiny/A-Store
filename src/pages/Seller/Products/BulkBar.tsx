@@ -66,6 +66,7 @@ const BulkBar: React.FC<Props> = ({
         <Button
           variant="outlined"
           color="error"
+          className="error-outline"
           disabled={!canDeleteAny}
           onClick={onDeleteDrafts}
         >

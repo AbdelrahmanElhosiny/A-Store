@@ -83,7 +83,8 @@ const Holder = styled(Drawer)`
   .close { align-self: flex-end; }
   .MuiIconButton-root { color: inherit; border-radius: 0; min-width: 44px; min-height: 44px; }
   .MuiSvgIcon-root { font-size: 28px; }
-  a { color: inherit; text-decoration-color: ${color.primary}; }
+  /* plain links only: the mode switch is a link drawn as a button, with its own colours */
+  a:not(.MuiButton-root) { color: inherit; text-decoration-color: ${color.primary}; }
   .greeting {
     ${font.Bold}
     display: flex;

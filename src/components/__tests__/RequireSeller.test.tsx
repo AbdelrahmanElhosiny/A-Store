@@ -20,8 +20,10 @@ it("offers four stores and public store creation", () => {
     const count = seed.items.filter(({ storeId }) => storeId === store.id).length;
     expect(card).toHaveAccessibleName(store.name);
     expect(card).toHaveAccessibleDescription(`${store.tagline} ${count} products`);
+    // named by its own text, so the name is exactly what it shows
     expect(card).not.toHaveAttribute("aria-label");
-    expect(document.getElementById(card.getAttribute("aria-labelledby") ?? "")).toHaveTextContent(store.name);
+    expect(card).not.toHaveAttribute("aria-labelledby");
+    expect(card.textContent).toBe(store.name);
   }
   expect(screen.getByRole("link", { name: "Create a store" })).toHaveAttribute("href", ROUTES.sellerSignUp);
 });

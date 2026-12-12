@@ -24,7 +24,7 @@ it("phone bar in order", () => {
   renderWithStore(header, { route: ROUTES.seller, preloadedState: signedIn() });
   const elements = [screen.getByRole("button", { name: "Open menu" }),
     screen.getByRole("link", { name: "A-Store seller centre home" }),
-    screen.getByRole("link", { name: "Switch to shopping" }), screen.getByRole("button", { name: "Account menu, Mona" })];
+    screen.getByRole("link", { name: "Shop, switch to shopping" }), screen.getByRole("button", { name: "Account menu, Mona" })];
   elements.slice(1).forEach((element, i) => {
     expect(elements[i].compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

@@ -110,6 +110,9 @@ describe("the orders query", () => {
     // the tab a search lands on is All, so another tab is written out
     expect(sellerOrdersLink({ q: "a b", tab: "all" })).toBe("/seller/orders?q=a+b");
     expect(sellerOrdersLink({ q: "nour", tab: "to-pack" })).toBe("/seller/orders?tab=to-pack&q=nour");
+    // keepTab: a tab the seller picked is written even when it's the default
+    expect(sellerOrdersLink({ tab: "to-pack" }, { keepTab: true })).toBe("/seller/orders?tab=to-pack");
+    expect(sellerOrdersLink({ q: "a", tab: "all" }, { keepTab: true })).toBe("/seller/orders?tab=all&q=a");
   });
 
   it("a link reads back as the same query", () => {

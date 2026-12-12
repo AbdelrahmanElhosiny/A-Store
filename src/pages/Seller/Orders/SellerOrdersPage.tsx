@@ -63,11 +63,15 @@ const SellerOrdersPage = () => {
     setText((current) => (current.trim() === query.q ? current : query.q));
   }, [query.q]);
 
-  const go = (changes: Partial<OrdersQuery>, replace = false) =>
-    navigate(sellerOrdersLink({ ...query, ...changes }), { replace });
   // A tab the address doesn't name was only the default: a search leaves
-  // it out, so the tab follows the search's default (All).
+  // it out, so the tab follows the search's default (All). A tab the seller
+  // clicked is always written, so it stays.
   const hasTab = params.get("tab") === query.tab;
+  const go = (changes: Partial<OrdersQuery>, replace = false) =>
+    navigate(
+      sellerOrdersLink({ ...query, ...changes }, { keepTab: changes.tab !== undefined || hasTab }),
+      { replace },
+    );
   const search = (q: string) => go(hasTab ? { q } : { q, tab: undefined }, true);
 
   // the "Late only" chip goes with its button: focus moves to the open tab
@@ -83,7 +87,7 @@ const SellerOrdersPage = () => {
     <Holder>
       <header className="head">
         <h2>Orders</h2>
-        <form role="search" className="search" onSubmit={(event) => event.preventDefault()}>
+        <form role="search" aria-label="Search orders" className="search" onSubmit={(event) => event.preventDefault()}>
           <input
             type="search"
             aria-label="Search orders"

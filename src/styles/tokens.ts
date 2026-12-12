@@ -8,6 +8,7 @@ const color = {
   fg: "var(--color-fg)",
   fgMuted: "var(--color-fg-muted)",
   red: "var(--color-red)",
+  onRed: "var(--color-on-red)", // text on a red background
   green: "var(--color-green)",
   yellow: "var(--color-yellow)",
   orange: "var(--color-orange)",

@@ -1,11 +1,10 @@
-import { useId, useRef, useState } from "react";
+import { Suspense, lazy, useId, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import styled from "@emotion/styled";
 import { Button } from "@mui/material";
 import ConfirmDialog from "../../../components/ConfirmDialog";
 import LineName from "../../../components/LineName";
 import ProductThumb from "../../../components/ProductThumb";
-import ReplyDialog from "../../../components/reviews/ReplyDialog";
 import ReviewList from "../../../components/reviews/ReviewList";
 import { useAppDispatch, useAppSelector } from "../../../app/hooks";
 import { ROUTES } from "../../../constant/routes";
@@ -44,8 +43,12 @@ import { formatDateTime } from "../../../utils/formatWhen";
 import formatPrice from "../../../utils/formatPrice";
 import Error404 from "../../Error404";
 import ShipmentStatusChip from "../components/ShipmentStatusChip";
-import DeclineReturnDialog from "./DeclineReturnDialog";
-import ShipDialog from "./ShipDialog";
+
+// The three form dialogs (Formik, yup, text fields) load on first use, so
+// the page's own code stays small.
+const ShipDialog = lazy(() => import("./ShipDialog"));
+const DeclineReturnDialog = lazy(() => import("./DeclineReturnDialog"));
+const ReplyDialog = lazy(() => import("../../../components/reviews/ReplyDialog"));
 
 const MOVED_ON = "This order has moved on since you opened it.";
 
@@ -65,6 +68,12 @@ const OrderDetails: React.FC<{ entry: StoreShipment }> = ({ entry }) => {
   // ticks: a parcel arrives, and an order turns late, while the page is open
   const now = useNow(true);
   const [dialog, setDialog] = useState<"ship" | "cancel" | "approve" | "decline" | null>(null);
+  // a form dialog stays mounted once opened, so it can fade out
+  const [usedForms, setUsedForms] = useState<("ship" | "decline")[]>([]);
+  const openForm = (form: "ship" | "decline") => {
+    setUsedForms((used) => (used.includes(form) ? used : [...used, form]));
+    setDialog(form);
+  };
   const returnHeadingId = useId();
   const store = useSellerStore();
   const reviews = useAppSelector(selectReviews);
@@ -158,7 +167,7 @@ const OrderDetails: React.FC<{ entry: StoreShipment }> = ({ entry }) => {
             </Button>
           )}
           {status === "packed" && (
-            <Button variant="contained" onClick={() => setDialog("ship")}>
+            <Button variant="contained" onClick={() => openForm("ship")}>
               Mark shipped
             </Button>
           )}
@@ -168,7 +177,7 @@ const OrderDetails: React.FC<{ entry: StoreShipment }> = ({ entry }) => {
             </Button>
           )}
           {canCancel && (
-            <Button variant="outlined" color="error" onClick={() => setDialog("cancel")}>
+            <Button variant="outlined" color="error" className="error-outline" onClick={() => setDialog("cancel")}>
               Cancel order
             </Button>
           )}
@@ -177,7 +186,7 @@ const OrderDetails: React.FC<{ entry: StoreShipment }> = ({ entry }) => {
               <Button variant="contained" onClick={() => setDialog("approve")}>
                 Approve return
               </Button>
-              <Button variant="outlined" color="error" onClick={() => setDialog("decline")}>
+              <Button variant="outlined" color="error" className="error-outline" onClick={() => openForm("decline")}>
                 Decline return
               </Button>
             </>
@@ -337,12 +346,16 @@ const OrderDetails: React.FC<{ entry: StoreShipment }> = ({ entry }) => {
 
       {/* outside the status checks: a dialog stays open if the order moves
           on, and confirming then says so */}
-      <ShipDialog
-        isOpen={dialog === "ship"}
-        onClose={() => setDialog(null)}
-        orderNumber={order.number}
-        onShip={ship}
-      />
+      {usedForms.includes("ship") && (
+        <Suspense fallback={null}>
+          <ShipDialog
+            isOpen={dialog === "ship"}
+            onClose={() => setDialog(null)}
+            orderNumber={order.number}
+            onShip={ship}
+          />
+        </Suspense>
+      )}
       <ConfirmDialog
         isOpen={dialog === "cancel"}
         onClose={() => setDialog(null)}
@@ -363,18 +376,26 @@ const OrderDetails: React.FC<{ entry: StoreShipment }> = ({ entry }) => {
         confirmLabel="Approve return"
         onConfirm={approve}
       />
-      <DeclineReturnDialog
-        isOpen={dialog === "decline"}
-        onClose={() => setDialog(null)}
-        orderNumber={order.number}
-        onDecline={decline}
-      />
-      <ReplyDialog
-        isOpen={Boolean(replyTo?.isOpen)}
-        onClose={() => setReplyTo((current) => current && { ...current, isOpen: false })}
-        authorName={replyTo?.authorName ?? ""}
-        onSubmit={reply}
-      />
+      {usedForms.includes("decline") && (
+        <Suspense fallback={null}>
+          <DeclineReturnDialog
+            isOpen={dialog === "decline"}
+            onClose={() => setDialog(null)}
+            orderNumber={order.number}
+            onDecline={decline}
+          />
+        </Suspense>
+      )}
+      {replyTo && (
+        <Suspense fallback={null}>
+          <ReplyDialog
+            isOpen={replyTo.isOpen}
+            onClose={() => setReplyTo((current) => current && { ...current, isOpen: false })}
+            authorName={replyTo.authorName}
+            onSubmit={reply}
+          />
+        </Suspense>
+      )}
     </Holder>
   );
 };

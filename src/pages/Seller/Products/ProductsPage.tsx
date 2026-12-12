@@ -213,7 +213,7 @@ const ProductsPage = () => {
       </header>
 
       <div className="filters">
-        <form role="search" className="search" onSubmit={(event) => event.preventDefault()}>
+        <form role="search" aria-label="Search products" className="search" onSubmit={(event) => event.preventDefault()}>
           <input
             type="search"
             aria-label="Search products"
@@ -654,9 +654,11 @@ const Holder = styled.section`
     border: 1px solid ${color.green};
     color: ${color.green};
 
+    /* the yellow is too light for text on the light background: the
+       border carries it */
     &.draft {
       border-color: ${color.yellow};
-      color: ${color.yellow};
+      color: ${color.fg};
     }
     &.archived {
       border-color: ${color.fgMuted};

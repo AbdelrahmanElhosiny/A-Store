@@ -109,6 +109,8 @@ const Holder = styled.div`
   }
 
   .band {
+    /* the padding stays inside the full width, so a phone doesn't scroll sideways */
+    box-sizing: border-box;
     display: flex;
     align-items: center;
     padding-inline: var(--space-l);

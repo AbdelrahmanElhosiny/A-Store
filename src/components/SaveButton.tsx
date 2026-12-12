@@ -16,7 +16,9 @@ const LoginDialog = lazy(() => import("./LoginDialog"));
 
 interface Props {
   item: Pick<Item, "id" | "name">;
-  labelled?: boolean; // show "Save" / "Saved" next to the heart
+  // show "Save" next to the heart; it stays "Save" when saved, so the
+  // visible word is always in the name (the heart and pressed state change)
+  labelled?: boolean;
 }
 
 // -----------------
@@ -72,10 +74,11 @@ const SaveButton: React.FC<Props> = ({ item, labelled = false }) => {
         className={`${labelled ? "labelled" : "icon"}${isSaved ? " saved" : ""}`}
         aria-pressed={isSaved}
         aria-label={`Save ${item.name}`}
+        data-save-button=""
         onClick={handleClick}
       >
         {isSaved ? <Favorite aria-hidden="true" /> : <FavoriteBorder aria-hidden="true" />}
-        {labelled && <span>{isSaved ? "Saved" : "Save"}</span>}
+        {labelled && <span>Save</span>}
       </Holder>
       {hasOpened && (
         <Suspense fallback={null}>
@@ -115,8 +118,13 @@ const Holder = styled.button`
   &:hover {
     color: ${color.buy};
   }
-  &.saved {
+  /* only the heart (and the labelled button's border) turns red: the
+     bright red is below AA as small text in dark mode */
+  &.saved svg {
     color: ${color.red};
+  }
+  &.labelled.saved {
+    border-color: ${color.red};
   }
   &:focus-visible {
     outline: 2px solid ${color.buy};

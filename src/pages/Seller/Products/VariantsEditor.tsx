@@ -10,8 +10,15 @@ import { MAX_OPTIONS, variantCount, variantLabel } from "../../../features/varia
 import { media } from "../../../styles/breakpoints";
 import font from "../../../styles/font";
 import { color } from "../../../styles/tokens";
-import { ProductFormFields, resyncVariantRows, rowTotals, toOptions } from "./productForm";
-import { VARIANT_STOCK_ERROR, tooManyVariantsText } from "./productSchema";
+import {
+  ProductFormFields,
+  VARIANT_COUNT_ERROR,
+  VARIANT_STOCK_ERROR,
+  resyncVariantRows,
+  rowTotals,
+  toOptions,
+} from "./productForm";
+import { tooManyVariantsText } from "./productSchema";
 
 interface Props {
   itemId: string; // the product's id, a new one's too: variant ids start with it
@@ -74,7 +81,7 @@ const VariantsEditor: React.FC<Props> = ({ itemId, usedIds }) => {
         Sizes, colours and so on. Each mix of values is a variant with its own price, stock and SKU.
       </p>
 
-      {options.map((_, index) => (
+      {options.map((option, index) => (
         <fieldset className="option" key={index}>
           <legend className="visually-hidden">Option {index + 1}</legend>
           <TextField
@@ -93,6 +100,8 @@ const VariantsEditor: React.FC<Props> = ({ itemId, usedIds }) => {
           />
           <Button variant="outlined" color="error" className="remove" onClick={() => removeOption(index)}>
             Remove option
+            {/* which one, for screen readers: "Remove option Size" */}
+            <span className="visually-hidden"> {option.name.trim() || index + 1}</span>
           </Button>
         </fieldset>
       ))}
@@ -109,8 +118,9 @@ const VariantsEditor: React.FC<Props> = ({ itemId, usedIds }) => {
         {options.length >= MAX_OPTIONS && <span className="note">Up to {MAX_OPTIONS} options</span>}
       </div>
 
+      {/* a failed save focuses these when no field comes first (FocusFirstError) */}
       {tooMany && (
-        <p className="error" role="alert">
+        <p className="error" role="alert" tabIndex={-1} data-error-for={VARIANT_COUNT_ERROR}>
           {tooMany}
         </p>
       )}
@@ -136,7 +146,7 @@ const VariantsEditor: React.FC<Props> = ({ itemId, usedIds }) => {
       )}
 
       {stockError && (
-        <p className="error" role="alert">
+        <p className="error" role="alert" tabIndex={-1} data-error-for={VARIANT_STOCK_ERROR}>
           {stockError}
         </p>
       )}

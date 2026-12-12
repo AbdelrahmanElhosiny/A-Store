@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import styled from "@emotion/styled";
 import { Button } from "@mui/material";
@@ -14,10 +15,28 @@ import useDocumentTitle from "../../hooks/useDocumentTitle";
 const Saved = () => {
   useDocumentTitle("Saved");
   const items = useAppSelector(selectSavedItems);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const cardsRef = useRef<HTMLDivElement>(null);
+  const shownIds = useRef(items.map(({ id }) => id));
+
+  // Unsaving takes the card, and the focused heart with it: focus moves to
+  // the heart that took its place (or the last one), or the heading when
+  // none are left, instead of dropping to the page.
+  useLayoutEffect(() => {
+    const before = shownIds.current;
+    shownIds.current = items.map(({ id }) => id);
+    const gone = before.findIndex((id) => !shownIds.current.includes(id));
+    const isLost = document.activeElement === null || document.activeElement === document.body;
+    if (gone === -1 || !isLost) return;
+    const hearts = cardsRef.current?.querySelectorAll<HTMLElement>("[data-save-button]") ?? [];
+    (hearts[Math.min(gone, hearts.length - 1)] ?? headingRef.current)?.focus();
+  }, [items]);
 
   return (
     <Holder>
-      <h2>Saved</h2>
+      <h2 ref={headingRef} tabIndex={-1}>
+        Saved
+      </h2>
       {items.length === 0 ? (
         <EmptyState
           icon={<FavoriteBorder />}
@@ -29,7 +48,7 @@ const Saved = () => {
           </Button>
         </EmptyState>
       ) : (
-        <div className="cards">
+        <div className="cards" ref={cardsRef}>
           {items.map((item) => (
             <BuyCard key={item.id} item={item} />
           ))}

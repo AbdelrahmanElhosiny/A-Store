@@ -38,8 +38,9 @@ const NotificationBell: React.FC = () => {
   const now = useNow(role === "buyer" && hasPendingDelivery(buyerOrders, Date.now()));
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
   const [hasOpened, setHasOpened] = useState(false);
-  // what was unread when the menu opened stays "New" until it closes
-  const [seenAtOnOpen, setSeenAtOnOpen] = useState(0);
+  // What was unread when the menu opened stays "New" until it has closed:
+  // through the fade-out too, so the tags don't vanish while it fades
+  const [seenAtOnOpen, setSeenAtOnOpen] = useState<number | null>(null);
   const isSignedIn = account !== null;
   useEffect(() => {
     if (isSignedIn) prefetch ??= whenIdle().then(loadList).catch(() => { prefetch = undefined; });
@@ -49,7 +50,9 @@ const NotificationBell: React.FC = () => {
   const list = notificationsFor(account, orders, stores, now);
   const count = unreadCount(list);
   const isOpen = Boolean(anchorEl);
-  const shown = isOpen ? list.map((item) => ({ ...item, isUnread: item.at > seenAtOnOpen })) : list;
+  const shown = seenAtOnOpen === null
+    ? list
+    : list.map((item) => ({ ...item, isUnread: item.at > seenAtOnOpen }));
 
   return <>
     <Bell id="notifications-button" aria-haspopup="menu" aria-expanded={isOpen}
@@ -66,7 +69,8 @@ const NotificationBell: React.FC = () => {
         : <NotificationsNone />}
     </Bell>
     {hasOpened && <Suspense fallback={null}>
-      <NotificationList anchorEl={anchorEl} items={shown} onClose={() => setAnchorEl(null)} />
+      <NotificationList anchorEl={anchorEl} items={shown} onClose={() => setAnchorEl(null)}
+        onExited={() => setSeenAtOnOpen(null)} />
     </Suspense>}
   </>;
 };

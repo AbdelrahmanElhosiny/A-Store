@@ -256,7 +256,7 @@ const Holder = styled.div`
     &.out {
       background-color: ${color.red};
       border-color: ${color.red};
-      color: ${color.bg};
+      color: ${color.onRed};
     }
   }
 

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import BuyerHeader from "../BuyerHeader";
 import SellerHeader from "../SellerHeader";
@@ -56,7 +56,7 @@ it("buyer bell in row 1", () => {
   cleanup();
   setViewportWidth(360);
   renderWithStore(buyerHeader, { preloadedState: signedIn() });
-  const mode = screen.getByRole("link", { name: "Switch to selling" });
+  const mode = screen.getByRole("link", { name: "Sell, switch to selling" });
   inOrder([
     screen.getByRole("link", { name: "A-Store home" }),
     bell("Notifications, 2 unread"), mode,
@@ -84,7 +84,10 @@ it("opening marks read but keeps New until closed", async () => {
   const ahmed = store.getState().accounts.find(({ id }) => id === "acc-ahmed")!;
   expect(ahmed.notificationsSeenAt).toBeGreaterThanOrEqual(start);
 
-  await user.keyboard("{Escape}");
+  // the menu fades out with its New tags still on
+  fireEvent.keyDown(menu, { key: "Escape" });
+  const closing = document.getElementById("notifications-menu")!;
+  expect(within(closing).getAllByText("New")).toHaveLength(2);
   await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
   expect(button).toHaveAccessibleName("Notifications");
   expect(button.querySelector(".MuiBadge-badge")).toBeNull();

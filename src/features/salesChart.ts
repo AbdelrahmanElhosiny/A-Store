@@ -21,9 +21,18 @@ export const SALES_CHART_CAPTION: Record<"7d" | "30d" | "all", string> = {
 
 const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
+// one formatter per time zone: building one is slow, and the chart asks per order
+const dayFormats = new Map<string, Intl.DateTimeFormat>();
+
 // the calendar day of a moment in a time zone ("en-CA" writes YYYY-MM-DD)
-export const dayKey = (at: number, tz: string): string =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
+export const dayKey = (at: number, tz: string): string => {
+  let format = dayFormats.get(tz);
+  if (!format) {
+    format = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" });
+    dayFormats.set(tz, format);
+  }
+  return format.format(at);
+};
 
 const keyToUtc = (key: string) => {
   const [year, month, day] = key.split("-").map(Number);
@@ -65,5 +74,5 @@ export const salesChartRange = (
   if (period === "today") return null;
   if (period !== "all") return periodRange(period, now);
   if (entries.length === 0) return periodRange("7d", now);
-  return { from: Math.min(...entries.map(({ order }) => order.placedAt)), to: now };
+  return { from: entries.reduce((first, { order }) => Math.min(first, order.placedAt), Infinity), to: now };
 };

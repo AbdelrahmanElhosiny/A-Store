@@ -8,6 +8,8 @@ import { Order, Shipment, ShipmentStatus } from "./types";
 // the state, the page and the clock, and the tour never acts for them.
 
 export const TOUR_STORE_ID = "store-tick-tock";
+// What takes focus when a tour starts: the panel's heading, or the phone's button.
+export const TOUR_PANEL_FOCUS_ID = "tour-panel-focus";
 export const TOUR_SELLER_ID = "acc-mona";
 
 export type TourStepId = "buy" | "switch" | "ship" | "back" | "arrive";

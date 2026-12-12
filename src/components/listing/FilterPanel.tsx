@@ -102,8 +102,9 @@ const FilterPanel: React.FC<Props> = ({
   return (
     <Holder>
       {showCategoryFilter && (
-        <fieldset>
-          <legend id={categoryId}>Category</legend>
+        // the radio group carries the name, so it isn't said twice (no fieldset)
+        <div className="group">
+          <p className="legend" id={categoryId}>Category</p>
           <RadioGroup
             aria-labelledby={categoryId}
             value={query.category ?? "all"}
@@ -130,7 +131,7 @@ const FilterPanel: React.FC<Props> = ({
               />
             ))}
           </RadioGroup>
-        </fieldset>
+        </div>
       )}
 
       <fieldset>
@@ -172,8 +173,8 @@ const FilterPanel: React.FC<Props> = ({
         </fieldset>
       )}
 
-      <fieldset>
-        <legend id={ratingId}>Customer rating</legend>
+      <div className="group">
+        <p className="legend" id={ratingId}>Customer rating</p>
         <RadioGroup
           aria-labelledby={ratingId}
           value={query.minRating === null ? "any" : String(query.minRating)}
@@ -195,7 +196,7 @@ const FilterPanel: React.FC<Props> = ({
             />
           ))}
         </RadioGroup>
-      </fieldset>
+      </div>
 
       <fieldset>
         <legend>Availability</legend>
@@ -236,7 +237,8 @@ const Holder = styled.div`
   flex-direction: column;
   gap: var(--space-l);
 
-  fieldset {
+  fieldset,
+  .group {
     display: flex;
     flex-direction: column;
     min-width: 0;
@@ -245,9 +247,10 @@ const Holder = styled.div`
     border: none;
   }
 
-  legend {
+  legend,
+  .legend {
     ${font.Bold}
-    margin-bottom: var(--space-s);
+    margin: 0 0 var(--space-s);
     padding: 0;
     font-size: 0.85rem;
     text-transform: uppercase;
