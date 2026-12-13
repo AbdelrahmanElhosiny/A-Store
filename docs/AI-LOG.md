@@ -1372,3 +1372,16 @@ Not run: the two-window hand checks from entry 38.
 Not run: the two-window hand checks from entry 38.
 
 **Changed by hand:** —
+
+## 41. One tab runs Auto-ship (Claude Code)
+
+**Prompt:** Implement the Phase G follow-ups, Task 2: with two visible windows, only one should run Auto-ship, so they don't each pick their own carrier and tracking number.
+
+**Changes**
+- `src/app/autoShip.ts`: exports `AUTO_SHIP_LOCK` and takes a third parameter `locks` (default `navigator.locks`, read safely so jsdom without it doesn't throw). A visible tab requests the lock with an `AbortSignal`; the holder runs Auto-ship at once (catch-up) and on every tick. A hidden tab releases the lock or aborts its queued request, and asks again when shown. `stop()` clears the interval, releases and removes the listener. An `AbortError` is swallowed; other errors go to `console.error`. With no `locks`, every visible tab ticks as before.
+- README: the open-tabs note says only one visible window runs Auto-ship and the others follow through sync.
+- Tests: a fake `LockManager`; "with two tabs only the lock holder runs Auto-ship", "the other tab takes over when the running one stops", "a hidden tab gives the lock back and takes it again when shown". The existing two tests cover the no-locks fallback.
+
+**Check:** see the commit's test run (`npm test`, `npm run lint`, `npm run build`).
+
+**Changed by hand:** —

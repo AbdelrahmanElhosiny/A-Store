@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { setupStore } from "../store";
-import { AUTO_SHIP_TICK_MS, startAutoShip } from "../autoShip";
+import { AUTO_SHIP_LOCK, AUTO_SHIP_TICK_MS, startAutoShip } from "../autoShip";
 import { liveOrder, sellerState } from "../../test/sellerState";
 
 beforeEach(() => {
@@ -61,4 +61,106 @@ it("pauses while hidden, so only the visible tab moves orders", () => {
     ["shipped", 40_000],
   ]);
   stop();
+});
+
+// A fake Web Locks manager: exclusive per name, first in first out, held until
+// the callback's promise settles, and aborting a queued request rejects it.
+const fakeLocks = () => {
+  const held = new Set<string>();
+  const queue: Array<{ name: string; grant: () => void }> = [];
+  const next = (name: string) => {
+    const i = queue.findIndex((q) => q.name === name);
+    if (i >= 0 && !held.has(name)) queue.splice(i, 1)[0].grant();
+  };
+  const manager = {
+    request: (name: string, options: { signal?: AbortSignal }, callback: () => Promise<unknown> | void) =>
+      new Promise((resolve, reject) => {
+        const entry = {
+          name,
+          grant: () => {
+            held.add(name);
+            Promise.resolve()
+              .then(callback)
+              .then(resolve, reject)
+              .finally(() => {
+                held.delete(name);
+                next(name);
+              });
+          },
+        };
+        options.signal?.addEventListener("abort", () => {
+          const i = queue.indexOf(entry);
+          if (i >= 0) {
+            queue.splice(i, 1);
+            reject(new DOMException("aborted", "AbortError"));
+          }
+        });
+        queue.push(entry);
+        next(name);
+      }),
+  };
+  return { manager: manager as unknown as LockManager, held };
+};
+const flush = async () => {
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+};
+
+it("with two tabs only the lock holder runs Auto-ship", async () => {
+  const { manager } = fakeLocks();
+  const a = setupStore();
+  const b = setupStore();
+  const dispatchA = vi.spyOn(a, "dispatch");
+  const dispatchB = vi.spyOn(b, "dispatch");
+  const stopA = startAutoShip(a, AUTO_SHIP_TICK_MS, manager);
+  const stopB = startAutoShip(b, AUTO_SHIP_TICK_MS, manager);
+  await flush();
+  vi.advanceTimersByTime(3 * AUTO_SHIP_TICK_MS);
+  await flush();
+  expect(dispatchA).toHaveBeenCalled();
+  expect(dispatchB).not.toHaveBeenCalled();
+  stopA();
+  stopB();
+});
+
+it("the other tab takes over when the running one stops", async () => {
+  const { manager } = fakeLocks();
+  const a = setupStore();
+  const b = setupStore();
+  const dispatchB = vi.spyOn(b, "dispatch");
+  const stopA = startAutoShip(a, AUTO_SHIP_TICK_MS, manager);
+  const stopB = startAutoShip(b, AUTO_SHIP_TICK_MS, manager);
+  await flush();
+  stopA();
+  await flush();
+  vi.advanceTimersByTime(AUTO_SHIP_TICK_MS);
+  await flush();
+  expect(dispatchB).toHaveBeenCalled();
+  stopB();
+});
+
+it("a hidden tab gives the lock back and takes it again when shown", async () => {
+  const { manager, held } = fakeLocks();
+  const store = setupStore();
+  const dispatch = vi.spyOn(store, "dispatch");
+  const show = (state: DocumentVisibilityState) => {
+    Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  };
+  const stop = startAutoShip(store, AUTO_SHIP_TICK_MS, manager);
+  await flush();
+  expect(held.has(AUTO_SHIP_LOCK)).toBe(true);
+
+  show("hidden");
+  await flush();
+  expect(held.size).toBe(0);
+  dispatch.mockClear();
+
+  show("visible");
+  await flush();
+  expect(held.has(AUTO_SHIP_LOCK)).toBe(true);
+  expect(dispatch).toHaveBeenCalledTimes(1);
+  stop();
+  await flush();
+  expect(held.size).toBe(0);
+  delete (document as { visibilityState?: unknown }).visibilityState;
 });
