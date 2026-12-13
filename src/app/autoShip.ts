@@ -47,6 +47,14 @@ export const startAutoShip = (
           holding = true;
           release = resolve;
           if (visible()) run(); // catch up straight away
+        }).finally(() => {
+          // however the callback ends (released, or run() threw), this tab no
+          // longer holds the lock and must not keep ticking
+          if (abort === controller) {
+            abort = undefined;
+            release = undefined;
+            holding = false;
+          }
         });
       })
       .catch((error: unknown) => {

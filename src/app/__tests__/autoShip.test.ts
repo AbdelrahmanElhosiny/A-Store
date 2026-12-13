@@ -130,6 +130,9 @@ it("the other tab takes over when the running one stops", async () => {
   const stopA = startAutoShip(a, AUTO_SHIP_TICK_MS, manager);
   const stopB = startAutoShip(b, AUTO_SHIP_TICK_MS, manager);
   await flush();
+  vi.advanceTimersByTime(AUTO_SHIP_TICK_MS);
+  await flush();
+  expect(dispatchB).not.toHaveBeenCalled();
   stopA();
   await flush();
   vi.advanceTimersByTime(AUTO_SHIP_TICK_MS);
@@ -163,4 +166,28 @@ it("a hidden tab gives the lock back and takes it again when shown", async () =>
   await flush();
   expect(held.size).toBe(0);
   delete (document as { visibilityState?: unknown }).visibilityState;
+});
+
+it("a catch-up run that throws still gives the lock up, and the next tab takes over", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const { manager, held } = fakeLocks();
+  const a = setupStore();
+  const b = setupStore();
+  const dispatchA = vi.spyOn(a, "dispatch").mockImplementationOnce(() => {
+    throw new Error("boom");
+  });
+  const dispatchB = vi.spyOn(b, "dispatch");
+  const stopA = startAutoShip(a, AUTO_SHIP_TICK_MS, manager);
+  await flush();
+  // A's first run threw, so its lock callback ended and the lock is free
+  expect(held.size).toBe(0);
+  dispatchA.mockClear();
+  const stopB = startAutoShip(b, AUTO_SHIP_TICK_MS, manager);
+  await flush();
+  vi.advanceTimersByTime(3 * AUTO_SHIP_TICK_MS);
+  await flush();
+  expect(dispatchB).toHaveBeenCalled();
+  expect(dispatchA).not.toHaveBeenCalled();
+  stopA();
+  stopB();
 });

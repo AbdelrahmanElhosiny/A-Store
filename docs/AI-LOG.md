@@ -1380,9 +1380,14 @@ Not run: the two-window hand checks from entry 38.
 **Changes**
 - `src/app/autoShip.ts`: exports `AUTO_SHIP_LOCK` and takes a third parameter `locks` (default `navigator.locks`, read safely so jsdom without it doesn't throw). A visible tab requests the lock with an `AbortSignal`; the holder runs Auto-ship at once (catch-up) and on every tick. A hidden tab releases the lock or aborts its queued request, and asks again when shown. `stop()` clears the interval, releases and removes the listener. An `AbortError` is swallowed; other errors go to `console.error`. With no `locks`, every visible tab ticks as before.
 - README: the open-tabs note says only one visible window runs Auto-ship and the others follow through sync.
-- Tests: a fake `LockManager`; "with two tabs only the lock holder runs Auto-ship", "the other tab takes over when the running one stops", "a hidden tab gives the lock back and takes it again when shown". The existing two tests cover the no-locks fallback.
+- Review fix: the held state (`holding`, `release`, `abort`) resets whenever the lock callback ends, even when the catch-up `run()` throws, so a tab that lost the lock never keeps ticking.
+- `src/app/store.ts`: a tab that becomes hidden flushes its throttled save (next to the `pagehide` flush), so the tab taking over Auto-ship reads the latest orders.
+- Tests: a fake `LockManager`; "with two tabs only the lock holder runs Auto-ship", "the other tab takes over when the running one stops" (B has not run before A stops), "a hidden tab gives the lock back and takes it again when shown", "a catch-up run that throws still gives the lock up"; `flushOnHide.test.ts` for the save on hide. The existing two tests cover the no-locks fallback.
 
-**Check:** see the commit's test run (`npm test`, `npm run lint`, `npm run build`).
+**Check:**
+- RED: `npx vitest run src/app/__tests__/autoShip.test.ts` with the old autoShip.ts: 2 failed (two-tab test: store B dispatched because locks was ignored; hidden-tab test: `AUTO_SHIP_LOCK` not exported). The takeover test passed on old code, so it was weak alone.
+- GREEN: same command, 5 passed. `npm test`: 952 passed; lint and build pass.
+- Review-fix wave: the throwing catch-up test failed before the fix (the first tab kept dispatching, 3 calls) and the hide test failed (1 save, expected 2); both pass after.
 
 **Changed by hand:** —
 

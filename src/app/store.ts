@@ -128,6 +128,11 @@ if (loaded.droppedOld) {
 
 // don't lose the last half second of changes when the tab closes
 window.addEventListener("pagehide", () => save.flush());
+// a hidden tab gives up Auto-ship; the tab taking over reads storage, so the
+// latest orders must already be there
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") save.flush();
+});
 
 // another tab's save is merged into this one, so two open tabs stay in step;
 // a change only this tab made is kept and saved back
