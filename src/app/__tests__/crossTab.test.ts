@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setupStore } from "../store";
+import { setupStore, stopCrossTabSync } from "../store";
 import { startCrossTabSync } from "../crossTab";
 import { PersistedState, STORAGE_KEY, saveState } from "../persist";
 import { buildSeed } from "../../seed/buildSeed";
 import { showNotification } from "../../features/notificationSlice";
+import { adjustStock } from "../../features/itemSlice";
+import { markPacked } from "../../features/ordersSlice";
 
 // the real saveState, watched, so "hydrate does not save" can count calls
 vi.mock("../persist", async (importOriginal) => {
@@ -11,7 +13,35 @@ vi.mock("../persist", async (importOriginal) => {
   return { ...actual, saveState: vi.fn(actual.saveState) };
 });
 
+// Importing setupStore loads the app's own store, which syncs too: stop it,
+// so each test hears only the tabs it starts.
+stopCrossTabSync();
+
 const PACKED_AT = 30_000;
+
+// A-10013's shipment packed by Tick & Tock
+const packedA10013 = (orders: PersistedState["orders"]): PersistedState["orders"] =>
+  orders.map((order) =>
+    order.number === "A-10013"
+      ? {
+          ...order,
+          shipments: order.shipments.map((shipment) => ({
+            ...shipment,
+            status: "packed" as const,
+            history: [...shipment.history, { status: "packed" as const, at: PACKED_AT, by: "seller" as const }],
+          })),
+        }
+      : order,
+  );
+
+// the string another tab's save puts in storage, which is left empty again
+const savedRaw = (state: PersistedState) => {
+  saveState(state);
+  const raw = localStorage.getItem(STORAGE_KEY) ?? "";
+  localStorage.clear();
+  vi.mocked(saveState).mockClear();
+  return raw;
+};
 
 // What the other tab saved: Tick & Tock packed A-10013, and every other
 // persisted slice changed too, so each one is seen to be replaced.
@@ -26,26 +56,16 @@ const otherTabSave = (): { raw: string; saved: PersistedState } => {
       store.id === "store-tick-tock" ? { ...store, autoShip: !store.autoShip } : store,
     ),
     items: seed.items.slice(1),
-    orders: seed.orders.map((order) =>
-      order.number === "A-10013"
-        ? {
-            ...order,
-            shipments: order.shipments.map((shipment) => ({
-              ...shipment,
-              status: "packed" as const,
-              history: [...shipment.history, { status: "packed" as const, at: PACKED_AT, by: "seller" as const }],
-            })),
-          }
-        : order,
-    ),
+    orders: packedA10013(seed.orders),
     reviews: seed.reviews.slice(1),
   };
-  saveState(saved);
-  const raw = localStorage.getItem(STORAGE_KEY) ?? "";
-  localStorage.clear();
-  vi.mocked(saveState).mockClear();
-  return { raw, saved };
+  return { raw: savedRaw(saved), saved };
 };
+
+// What the other tab saved when it only packed A-10013: every other slice is
+// `from`'s (the seed's by default), as this tab has it before any change.
+const ordersOnlySave = (from: PersistedState = buildSeed(0)) =>
+  savedRaw({ ...from, orders: packedA10013(from.orders) });
 
 const fire = (key: string | null, newValue: string | null) =>
   window.dispatchEvent(new StorageEvent("storage", { key, newValue }));
@@ -53,10 +73,21 @@ const fire = (key: string | null, newValue: string | null) =>
 const a10013 = (store: ReturnType<typeof setupStore>) =>
   store.getState().orders.find(({ number }) => number === "A-10013")!.shipments[0];
 
+// a local change to the items slice only: one item without variants loses a unit
+const stockedItem = (store: ReturnType<typeof setupStore>) =>
+  store.getState().items.find(({ variants }) => !variants?.length)!;
+const takeOneFromStock = (store: ReturnType<typeof setupStore>) => {
+  const { id, stockNum } = stockedItem(store);
+  store.dispatch(adjustStock({ ids: [id], by: -1 }));
+  return { id, stockNum: stockNum - 1 };
+};
+const stockOf = (store: ReturnType<typeof setupStore>, itemId: string) =>
+  store.getState().items.find(({ id }) => id === itemId)!.stockNum;
+
 let stops: (() => void)[] = [];
 const syncedStore = () => {
   const store = setupStore(buildSeed(0));
-  stops.push(startCrossTabSync(store));
+  stops.push(startCrossTabSync(store).stop);
   return store;
 };
 
@@ -159,7 +190,8 @@ describe("two tabs", () => {
   it("a reset from another tab does not save back", async () => {
     vi.useFakeTimers();
     vi.resetModules();
-    const { default: appStore } = await import("../store");
+    const { default: appStore, stopCrossTabSync } = await import("../store");
+    stops.push(stopCrossTabSync);
     const persist = await import("../persist");
     fire(STORAGE_KEY, otherTabSave().raw);
     expect(a10013(appStore).status).toBe("packed");
@@ -172,7 +204,7 @@ describe("two tabs", () => {
 
   it("stops listening when unsubscribed", () => {
     const store = setupStore(buildSeed(0));
-    const stop = startCrossTabSync(store);
+    const { stop } = startCrossTabSync(store);
     stop();
     const before = store.getState();
     fire(STORAGE_KEY, otherTabSave().raw);
@@ -184,7 +216,8 @@ describe("two tabs", () => {
     // A fresh copy, so earlier tests' events haven't started its throttle.
     vi.useFakeTimers();
     vi.resetModules();
-    const { default: appStore } = await import("../store");
+    const { default: appStore, stopCrossTabSync } = await import("../store");
+    stops.push(stopCrossTabSync);
     const persist = await import("../persist");
     const { raw } = otherTabSave();
     fire(STORAGE_KEY, raw);
@@ -192,5 +225,117 @@ describe("two tabs", () => {
     vi.advanceTimersByTime(1_000);
     expect(persist.saveState).toHaveBeenCalledTimes(0);
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+  });
+});
+
+describe("two tabs changing things at once", () => {
+  const syncedWithSaveNow = () => {
+    const store = setupStore(buildSeed(0));
+    const saveNow = vi.fn();
+    const sync = startCrossTabSync(store, saveNow);
+    stops.push(sync.stop);
+    return { store, saveNow, sync };
+  };
+
+  it("keeps this tab's unsaved change and saves it back", () => {
+    const { store, saveNow } = syncedWithSaveNow();
+    const { id, stockNum } = takeOneFromStock(store);
+
+    fire(STORAGE_KEY, ordersOnlySave());
+
+    expect(a10013(store).status).toBe("packed");
+    expect(stockOf(store, id)).toBe(stockNum);
+    expect(saveNow).toHaveBeenCalledTimes(1);
+  });
+
+  it("a save that changes a slice this tab also changed does not save back", () => {
+    const { store, saveNow } = syncedWithSaveNow();
+    const other = store
+      .getState()
+      .orders.find(({ number, shipments }) => number !== "A-10013" && shipments[0].status === "placed")!;
+    store.dispatch(markPacked({ orderId: other.id, shipmentId: other.shipments[0].id, at: PACKED_AT }));
+
+    fire(STORAGE_KEY, ordersOnlySave());
+
+    expect(a10013(store).status).toBe("packed");
+    // the later save wins the orders slice
+    expect(store.getState().orders.find(({ id }) => id === other.id)!.shipments[0].status).toBe("placed");
+    expect(saveNow).not.toHaveBeenCalled();
+  });
+
+  it("a kept change settles in one round", () => {
+    const a = syncedWithSaveNow();
+    takeOneFromStock(a.store);
+    fire(STORAGE_KEY, ordersOnlySave());
+    expect(a.saveNow).toHaveBeenCalledTimes(1);
+    // A's merged save; a tab doesn't hear its own saves
+    const raw = savedRaw(a.store.getState());
+    a.sync.stop();
+
+    const b = syncedWithSaveNow();
+    fire(STORAGE_KEY, raw);
+
+    expect(b.saveNow).not.toHaveBeenCalled();
+    expect(b.store.getState().items).toEqual(a.store.getState().items);
+    expect(a10013(b.store).status).toBe("packed");
+  });
+
+  it("after this tab saves, its saved slices are not kept again", () => {
+    const { store, saveNow, sync } = syncedWithSaveNow();
+    takeOneFromStock(store);
+    sync.markSaved(store.getState());
+
+    fire(STORAGE_KEY, ordersOnlySave(store.getState()));
+
+    expect(a10013(store).status).toBe("packed");
+    expect(saveNow).not.toHaveBeenCalled();
+  });
+
+  it("after this tab saves, another tab's save is merged against that save", () => {
+    // the change is in storage now, so a save with the seed's items is the
+    // other tab's later change, not something this tab has to put back
+    const { store, saveNow, sync } = syncedWithSaveNow();
+    const { id } = takeOneFromStock(store);
+    sync.markSaved(store.getState());
+
+    fire(STORAGE_KEY, ordersOnlySave());
+
+    expect(stockOf(store, id)).toBe(stockedItem(setupStore(buildSeed(0))).stockNum);
+    expect(saveNow).not.toHaveBeenCalled();
+  });
+
+  it("after a Reset from another tab, the next save is merged against the seed", () => {
+    const { store, saveNow } = syncedWithSaveNow();
+    const { id } = takeOneFromStock(store);
+
+    fire(STORAGE_KEY, null);
+    fire(STORAGE_KEY, ordersOnlySave());
+
+    expect(a10013(store).status).toBe("packed");
+    expect(stockOf(store, id)).toBe(stockedItem(setupStore(buildSeed(0))).stockNum);
+    expect(saveNow).not.toHaveBeenCalled();
+  });
+
+  it("storage full: another tab's save keeps this tab's unsaved change", async () => {
+    vi.useFakeTimers();
+    vi.resetModules();
+    const { default: appStore, stopCrossTabSync } = await import("../store");
+    stops.push(stopCrossTabSync);
+    const persist = await import("../persist");
+    const raw = ordersOnlySave(appStore.getState());
+    // the same mock as this file's saveState: put the real one back after
+    const watched = vi.mocked(persist.saveState);
+    const real = watched.getMockImplementation()!;
+    watched.mockImplementation(() => false);
+    stops.push(() => watched.mockImplementation(real));
+
+    const { id, stockNum } = takeOneFromStock(appStore);
+    vi.advanceTimersByTime(1_000);
+    expect(persist.saveState).toHaveBeenCalled();
+
+    fire(STORAGE_KEY, raw);
+
+    expect(a10013(appStore).status).toBe("packed");
+    expect(stockOf(appStore, id)).toBe(stockNum);
   });
 });

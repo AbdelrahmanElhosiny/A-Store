@@ -16,9 +16,10 @@ import reviewsSlice from "../features/reviewsSlice";
 import notificationSlice, {
   showNotification,
 } from "../features/notificationSlice";
-import { PersistedState, clearState, loadState, saveState } from "./persist";
+import { clearState, loadState, saveState } from "./persist";
 import resetDemoData from "./resetDemoData";
 import { startCrossTabSync } from "./crossTab";
+import { SLICE_KEYS } from "./syncMerge";
 import { hydrateFromStorage } from "./hydrate";
 
 const rootReducer = combineReducers({
@@ -60,24 +61,24 @@ const store = setupStore(loaded.state, persistListener);
 // -----------------
 // Saving to localStorage
 // -----------------
-const PERSISTED_KEYS: (keyof PersistedState)[] = [
-  "accounts",
-  "session",
-  "stores",
-  "items",
-  "orders",
-  "reviews",
-];
 let hasWarnedStorageFull = false;
+let warningTimer: ReturnType<typeof setTimeout> | undefined;
 
 // At most twice a second, so typing in a stepper doesn't write on every key.
+// A saved state is marked as such for the cross-tab merge; a failed save
+// leaves this tab's changes unsaved, so another tab's save doesn't wipe them.
 // The warning waits for the current step to finish: the page that made the
 // change often shows its own message next ("Smart watch added"), and the
 // warning must not be replaced by it before anyone sees it.
 const save = throttle(() => {
-  if (saveState(store.getState()) || hasWarnedStorageFull) return;
+  const state = store.getState();
+  if (saveState(state)) {
+    sync.markSaved(state);
+    return;
+  }
+  if (hasWarnedStorageFull) return;
   hasWarnedStorageFull = true;
-  setTimeout(() =>
+  warningTimer = setTimeout(() =>
     store.dispatch(
       showNotification({
         type: "warning",
@@ -96,7 +97,7 @@ persistListener.startListening({
     return (
       !resetDemoData.match(action) &&
       !hydrateFromStorage.match(action) &&
-      PERSISTED_KEYS.some((key) => now[key] !== before[key])
+      SLICE_KEYS.some((key) => now[key] !== before[key])
     );
   },
   effect: () => save(),
@@ -107,6 +108,7 @@ persistListener.startListening({
   actionCreator: resetDemoData,
   effect: () => {
     save.cancel();
+    clearTimeout(warningTimer);
     clearState();
     hasWarnedStorageFull = false;
   },
@@ -127,8 +129,10 @@ if (loaded.droppedOld) {
 // don't lose the last half second of changes when the tab closes
 window.addEventListener("pagehide", () => save.flush());
 
-// another tab's save loads into this one, so two open tabs stay in step
-startCrossTabSync(store);
+// another tab's save is merged into this one, so two open tabs stay in step;
+// a change only this tab made is kept and saved back
+const sync = startCrossTabSync(store, () => save());
+export const stopCrossTabSync = sync.stop;
 
 // Auto-ship (demo) ticks for this store only, never inside setupStore. Its
 // code loads on its own, off the first paint; tests import this module for

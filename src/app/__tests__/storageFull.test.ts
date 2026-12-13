@@ -13,14 +13,21 @@ const WARNING =
   "Browser storage is full, so new changes won't survive a refresh. Smaller pictures or Reset demo data will free space.";
 
 // The app's own store is the only one that saves: a fresh copy per test, so
-// its once-only flag and its throttle start clean.
+// its once-only flag and its throttle start clean. Its storage listener is
+// removed after the test.
+let stopSync = () => {};
 const freshAppStore = async () => {
   vi.resetModules();
-  return (await import("../store")).default;
+  const module = await import("../store");
+  stopSync = module.stopCrossTabSync;
+  return module.default;
 };
 
 beforeEach(() => vi.useFakeTimers());
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  stopSync();
+  vi.useRealTimers();
+});
 
 // A change to a saved slice, then the page's own message in the same step,
 // as the product form does ("Smart watch added") right after saving.
@@ -55,4 +62,13 @@ it("after Reset demo data the warning can show again", async () => {
   changeAndAnnounce(store, 3, "Product added");
   await vi.advanceTimersByTimeAsync(0);
   expect(store.getState().notification.message).toBe(WARNING);
+});
+
+it("a Reset right after a failed save shows no storage warning", async () => {
+  const store = await freshAppStore();
+  // the save runs and fails; the warning waits for the step to finish
+  changeAndAnnounce(store, 1, "Product added");
+  store.dispatch(resetDemoData(Date.now()));
+  await vi.runAllTimersAsync();
+  expect(JSON.stringify(store.getState().notification)).not.toContain("Browser storage is full");
 });

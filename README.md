@@ -40,6 +40,7 @@ Changes are saved in this browser's `localStorage`. **Reset demo data** in the f
 Open tabs stay in step:
 
 - An order, a product change or a sign-in in one tab shows up in the others.
+- When two tabs change different things at once, both changes are kept. When they change the same kind of thing (two product edits, say), the later save wins. With storage full, another tab's save doesn't wipe this tab's unsaved changes.
 - Sign-in and the guided tour are shared, so signing in or switching accounts in one tab changes every tab.
 - Auto-ship (the demo's stores packing and shipping on a timer) runs only in a visible tab. A hidden tab catches up when you show it. Two windows that are both visible both run it.
 - Reset demo data in one tab resets the other open tabs to the starter data too, so a stale tab can't save old data back.

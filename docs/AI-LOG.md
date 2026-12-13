@@ -1342,3 +1342,33 @@ Browser checks not run, with two windows side by side:
 Not run: the two-window hand checks from entry 38.
 
 **Changed by hand:** —
+
+## 40. Two tabs keep each other's changes (Claude Code)
+
+**Prompt:** Implement the Phase G follow-ups, Task 1: merge another tab's save slice by slice, so two tabs changing things in the same half second, or a tab whose saves fail (storage full), don't lose their changes. Also stop the fresh-store tests' storage listener and clear the storage-full warning's timer on Reset.
+
+**Changes**
+- `src/app/syncMerge.ts` (new): `SliceKey`, `SLICE_KEYS` (the six saved slices), `SyncBase` and `mergeIncoming(local, base, incoming)`. The rule: a slice this tab hasn't changed since `base` (same reference) takes the other tab's; a slice only this tab changed (the other tab's equals `base` as JSON) is kept and listed in `keptLocal`; a slice both changed takes the other tab's, so the later save wins as before.
+- `src/app/crossTab.ts`: `startCrossTabSync(store, saveNow)` keeps `base`, the slices as this tab last saved or read them. It dispatches `hydrateFromStorage(merged)`, then sets `base` to the incoming save and calls `saveNow()` once when a slice was kept. A cross-tab Reset sets `base` to the reset state. It returns `{ stop, markSaved }` instead of a bare unsubscribe.
+- `src/app/store.ts`:
+  - The throttled save calls `markSaved(state)` only when `saveState` returns `true`, so with storage full this tab's changes still count as unsaved and survive another tab's save.
+  - The sync's `saveNow` is the throttled save. `stopCrossTabSync` is exported. `PERSISTED_KEYS` gives way to `SLICE_KEYS`.
+  - The storage-full warning's timer is kept and cleared on Reset demo data.
+- `hydrateFromStorage` and the six slice reducers are unchanged: a kept slice arrives as the same reference.
+- README: the open-tabs note says what happens when two tabs change things at once.
+- Tests:
+  - New: `syncMerge.test.ts` (3).
+  - `crossTab.test.ts`: 7 new tests in "two tabs changing things at once": an unsaved change kept and saved back, a slice both tabs changed not saved back, a kept change settling in one round, a saved slice not kept again (×2: the brief's save, and a seed-items save that only `markSaved` tells apart), the save after a cross-tab Reset merged against the seed, and storage full keeping the unsaved change.
+  - `crossTab.test.ts` (existing): `startCrossTabSync(store).stop`. The fresh app stores call `stopCrossTabSync` in `afterEach`, and the module-level app store that `setupStore`'s import loads is stopped once at the top, so each test hears only the tabs it starts. "A storage event replaces the persisted slices" still holds as written: that tab has no local changes.
+  - `storageFull.test.ts`: "a Reset right after a failed save shows no storage warning" (new), and each fresh store's sync is stopped after its test.
+
+**Check:**
+- RED: `npx vitest run src/app/__tests__/syncMerge.test.ts` failed: `../syncMerge` did not exist.
+- RED: `npx vitest run src/app/__tests__/crossTab.test.ts` failed all 17: the old return value has no `stop` or `markSaved`. The merge tests also read the local stock change as gone (12, expected 11), and the settle test's `saveNow` was never called. `storageFull.test.ts`: the new test read the storage-full warning after the Reset.
+- GREEN: `npx vitest run src/app` passes (42 tests).
+- Mutation checks: without the `base` update after a cross-tab Reset, the after-Reset test fails. Without `markSaved` updating `base`, the seed-items saved-slice test fails. Without the `clearTimeout`, the new storage-full test fails.
+- `npm test` (949 tests), `npm run lint` (max-warnings 0) and `npm run build` pass. The only stderr is the known Emotion "already loaded" warning.
+
+Not run: the two-window hand checks from entry 38.
+
+**Changed by hand:** —
