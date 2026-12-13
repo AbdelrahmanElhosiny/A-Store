@@ -15,9 +15,10 @@ import PageTransition from "../components/PageTransition";
 import MotionProvider from "../components/MotionProvider";
 import { loadTourPanel } from "../components/tour/tourPanelLoader";
 import { useAppSelector } from "../app/hooks";
+import { retryImport } from "../utils/retryImport";
 
-const ResetDemoDialog = lazy(() => import("../components/ResetDemoDialog"));
-const TourPanel = lazy(loadTourPanel);
+const ResetDemoDialog = lazy(() => retryImport(() => import("../components/ResetDemoDialog")));
+const TourPanel = lazy(() => retryImport(loadTourPanel));
 
 interface LayoutProps {
   NavBar: React.ReactElement;
@@ -116,7 +117,12 @@ const Layout: React.FC<LayoutProps> = ({ NavBar, MainComponent, Theme, Sidebar }
           </div>
           </section>
         </footer>
-        {isTouring && <Suspense fallback={null}><TourPanel /></Suspense>}
+        {isTouring && (
+          // the tour is optional: a panel that fails to load just isn't shown
+          <ErrorBoundary fallback={null}>
+            <Suspense fallback={null}><TourPanel /></Suspense>
+          </ErrorBoundary>
+        )}
         {isResetOpen && <Suspense fallback={null}><ResetDemoDialog
           isOpen={isResetOpen}
           onClose={() => setIsResetOpen(false)}

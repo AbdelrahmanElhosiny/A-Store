@@ -1,9 +1,10 @@
 import { lazy, useEffect, useState } from "react";
 import useReturnFocus from "./useReturnFocus";
 import whenIdle from "../../utils/whenIdle";
+import { retryImport } from "../../utils/retryImport";
 
 const loadLogin = () => import("../LoginDialog");
-export const HeaderLoginDialog = lazy(loadLogin);
+export const HeaderLoginDialog = lazy(() => retryImport(loadLogin));
 let prefetch: Promise<unknown> | undefined;
 
 // Both headers keep the dialog mounted after its first opening.

@@ -22,11 +22,12 @@ import useNotification from "../../hooks/useNotification";
 import { color } from "../../styles/tokens";
 import font from "../../styles/font";
 import whenIdle from "../../utils/whenIdle";
+import { retryImport } from "../../utils/retryImport";
 
 // The form (Formik, yup, text fields) is most of this page's code and only
 // shows in a dialog, so it loads once the page is idle, not with the page.
 const loadForm = () => import("./AddressForm");
-const AddressForm = lazy(loadForm);
+const AddressForm = lazy(() => retryImport(loadForm));
 
 // which dialog is up; it keeps its address while it animates closed
 type DialogState =

@@ -12,9 +12,10 @@ import whenIdle from "../../utils/whenIdle";
 import AccountAvatar from "./AccountAvatar";
 import accountAvatarProps from "./accountAvatarProps";
 import { truncate } from "./headerStyles";
+import { retryImport } from "../../utils/retryImport";
 
 const loadMenu = () => import("./AccountMenuList");
-const AccountMenuList = lazy(loadMenu);
+const AccountMenuList = lazy(() => retryImport(loadMenu));
 let prefetch: Promise<unknown> | undefined;
 
 interface Props {

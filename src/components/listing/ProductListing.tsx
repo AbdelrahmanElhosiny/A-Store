@@ -32,6 +32,7 @@ import SortSelect from "./SortSelect";
 import { listItem } from "../../styles/motion";
 import { media } from "../../styles/breakpoints";
 import { color } from "../../styles/tokens";
+import { retryImport } from "../../utils/retryImport";
 
 interface Props {
   items: Item[];
@@ -44,7 +45,7 @@ interface Props {
 const PRIORITY_CARDS = 4;
 
 // phones only: wide screens never download the dialog code
-const FilterSheet = lazy(() => import("./FilterSheet"));
+const FilterSheet = lazy(() => retryImport(() => import("./FilterSheet")));
 
 const resultsLabel = (count: number) =>
   `${count} ${count === 1 ? "result" : "results"}`;

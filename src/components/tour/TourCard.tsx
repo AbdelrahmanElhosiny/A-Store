@@ -28,8 +28,9 @@ const TourCard: React.FC<TourCardProps> = ({ headingRef }) => {
   // The button goes away with the card, so focus moves to the panel
   // (Layout renders it once the tour is active, after its code loads).
   const start = () => {
-    requestTourPanelFocus();
-    dispatch(startTour({ at: Date.now() }));
+    const at = Date.now();
+    requestTourPanelFocus(at);
+    dispatch(startTour({ at }));
   };
   // the card goes away: focus moves on to the page instead of being lost
   const hide = () => {

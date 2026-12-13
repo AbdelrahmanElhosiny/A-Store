@@ -39,12 +39,13 @@ import { color } from "../../styles/tokens";
 import formatPrice from "../../utils/formatPrice";
 import whenIdle from "../../utils/whenIdle";
 import useBuy from "./useBuy";
+import { retryImport } from "../../utils/retryImport";
 
 // The forms only show in dialogs, so they load once the page is idle.
 const loadAddressForm = () => import("../Account/AddressForm");
 const loadCardForm = () => import("../Account/AddCardForm");
-const AddressForm = lazy(loadAddressForm);
-const AddCardForm = lazy(loadCardForm);
+const AddressForm = lazy(() => retryImport(loadAddressForm));
+const AddCardForm = lazy(() => retryImport(loadCardForm));
 // The order's page comes next: with its code fetched before Place order, it
 // shows without waiting for the network (useRouteFocus then focuses its h2).
 const loadOrderPage = () =>

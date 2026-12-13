@@ -10,6 +10,8 @@ import { buildSeed } from "../../seed/buildSeed";
 import { ROUTES } from "../../constant/routes";
 import { CATEGORIES } from "../../constant/categories";
 import { EXTERNAL_LINK } from "../../constant/linkConstant";
+import { TOUR_PANEL_FOCUS_ID } from "../../features/tour";
+import TourCard from "../../components/tour/TourCard";
 
 beforeEach(() => setViewportWidth(1280));
 afterEach(cleanup);
@@ -122,4 +124,10 @@ it("leaves the phone layout alone while touring", async () => {
   renderWithStore(layout("buy"), { preloadedState: touring() });
   await screen.findByRole("complementary", { name: "Guided tour" });
   expect(document.querySelector(".touring")).toBeNull();
+});
+it("Start the tour moves focus to the panel once its code loads", async () => {
+  const user = userEvent.setup();
+  renderWithStore(<Routes><Route element={<BuyerLayout />}><Route path="*" element={<TourCard />} /></Route></Routes>);
+  await user.click(screen.getByRole("button", { name: "Start the tour" }));
+  await waitFor(() => expect(document.activeElement?.id).toBe(TOUR_PANEL_FOCUS_ID));
 });

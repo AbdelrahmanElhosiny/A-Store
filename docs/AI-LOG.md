@@ -1401,3 +1401,17 @@ Not run: the two-window hand checks from entry 38.
 - GREEN: same command passes. `npm test` (956 tests), `npm run lint` and `npm run build` pass.
 
 **Changed by hand:** —
+
+## 43. Retry lazy downloads once; tour focus belongs to its tour (Claude Code)
+
+**Prompt:** Implement the Phase G follow-ups, Task 4: a lazy chunk that fails to download gets one retry, a failed tour panel must not break the page, and the tour panel's focus request must belong to the tour that asked.
+
+**Changes**
+- `src/utils/retryImport.ts`: `retryImport(load, waitMs = 1000)` calls `load`, waits and calls it once more on failure; a second failure rejects with the second error. Every production `lazy(...)` call (routes, dialogs, menus, forms) goes through it; idle prefetch calls of the same loaders stay unwrapped.
+- `Layout.tsx`: the tour panel's `Suspense` sits in an `ErrorBoundary` with `fallback={null}`, so a panel that can't load just isn't shown instead of reaching the app error page.
+- Tour focus: `requestTourPanelFocus(startedAt)` / `takeTourPanelFocus(startedAt)`. `TourCard.start` passes the tour's start time; the panel takes the request only for its own tour, and a taken or stale request is cleared.
+- Tests: `retryImport.test.ts` (retry, give up, no retry on success), `tourPanelLoader.test.ts`, Layout "Start the tour moves focus to the panel once its code loads", and `LayoutTourFailure.test.tsx` (own file because React keeps a failed lazy panel for the rest of a file).
+
+**Check:** see the commit's test run (`npm test`, `npm run lint`, `npm run build`).
+
+**Changed by hand:** —

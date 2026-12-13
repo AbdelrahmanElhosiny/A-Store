@@ -11,8 +11,9 @@ import { toggleSaved } from "../features/wishlistActions";
 import useNotification from "../hooks/useNotification";
 import font from "../styles/font";
 import { color } from "../styles/tokens";
+import { retryImport } from "../utils/retryImport";
 
-const LoginDialog = lazy(() => import("./LoginDialog"));
+const LoginDialog = lazy(() => retryImport(() => import("./LoginDialog")));
 
 interface Props {
   item: Pick<Item, "id" | "name">;

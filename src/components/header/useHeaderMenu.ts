@@ -2,10 +2,11 @@ import { lazy, useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import useReturnFocus from "./useReturnFocus";
 import whenIdle from "../../utils/whenIdle";
+import { retryImport } from "../../utils/retryImport";
 
 const loadMenu = () => import("./MenuDrawer");
-export const HeaderMenuDrawer = lazy(loadMenu);
-export const HeaderResetDialog = lazy(() => import("../ResetDemoDialog"));
+export const HeaderMenuDrawer = lazy(() => retryImport(loadMenu));
+export const HeaderResetDialog = lazy(() => retryImport(() => import("../ResetDemoDialog")));
 let prefetch: Promise<unknown> | undefined;
 
 // State belongs to the header, so login/reset dialogs outlive the drawer.

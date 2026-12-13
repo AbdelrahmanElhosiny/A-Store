@@ -7,9 +7,10 @@ import { useAppSelector } from "../app/hooks";
 import { ROUTES } from "../constant/routes";
 import { selectActiveBuyer } from "../features/selectors";
 import useDocumentTitle from "../hooks/useDocumentTitle";
+import { retryImport } from "../utils/retryImport";
 
 // the dialog's code loads on the first "Log in"
-const LoginDialog = lazy(() => import("./LoginDialog"));
+const LoginDialog = lazy(() => retryImport(() => import("./LoginDialog")));
 
 // Only the guest view names the tab: the page underneath sets its own title,
 // and a hook in RequireBuyer itself would run after the page's and win.

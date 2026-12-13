@@ -43,12 +43,13 @@ import { formatDateTime } from "../../../utils/formatWhen";
 import formatPrice from "../../../utils/formatPrice";
 import Error404 from "../../Error404";
 import ShipmentStatusChip from "../components/ShipmentStatusChip";
+import { retryImport } from "../../../utils/retryImport";
 
 // The three form dialogs (Formik, yup, text fields) load on first use, so
 // the page's own code stays small.
-const ShipDialog = lazy(() => import("./ShipDialog"));
-const DeclineReturnDialog = lazy(() => import("./DeclineReturnDialog"));
-const ReplyDialog = lazy(() => import("../../../components/reviews/ReplyDialog"));
+const ShipDialog = lazy(() => retryImport(() => import("./ShipDialog")));
+const DeclineReturnDialog = lazy(() => retryImport(() => import("./DeclineReturnDialog")));
+const ReplyDialog = lazy(() => retryImport(() => import("../../../components/reviews/ReplyDialog")));
 
 const MOVED_ON = "This order has moved on since you opened it.";
 

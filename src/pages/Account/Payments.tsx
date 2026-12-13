@@ -19,13 +19,14 @@ import useNotification from "../../hooks/useNotification";
 import { color } from "../../styles/tokens";
 import font from "../../styles/font";
 import whenIdle from "../../utils/whenIdle";
+import { retryImport } from "../../utils/retryImport";
 
 // The forms (Formik, the checks, text fields) only show in dialogs, so they
 // load once the page is idle, not with the page.
 const loadForm = () => import("./AddCardForm");
 const loadRename = () => import("./RenameCardForm");
-const AddCardForm = lazy(loadForm);
-const RenameCardForm = lazy(loadRename);
+const AddCardForm = lazy(() => retryImport(loadForm));
+const RenameCardForm = lazy(() => retryImport(loadRename));
 
 // which dialog is up; it keeps its card while it animates closed
 type DialogState =

@@ -19,9 +19,10 @@ import useNow from "../../hooks/useNow";
 import useSide from "../../hooks/useSide";
 import { color } from "../../styles/tokens";
 import whenIdle from "../../utils/whenIdle";
+import { retryImport } from "../../utils/retryImport";
 
 const loadList = () => import("./NotificationList");
-const NotificationList = lazy(loadList);
+const NotificationList = lazy(() => retryImport(loadList));
 let prefetch: Promise<unknown> | undefined;
 
 // The mode's signed-in account's bell; nothing for a guest

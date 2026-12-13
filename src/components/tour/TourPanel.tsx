@@ -48,8 +48,10 @@ const TourPanel: React.FC = () => {
   }, [progress, startedAt]);
   // started from the card: the panel takes focus once it's on the page
   useEffect(() => {
-    if (takeTourPanelFocus())
+    if (takeTourPanelFocus(startedAt))
       requestAnimationFrame(() => document.getElementById(TOUR_PANEL_FOCUS_ID)?.focus());
+    // only on mount: the request belongs to the tour that mounted the panel
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   if (!progress) return null;
 

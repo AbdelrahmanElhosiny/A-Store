@@ -5,6 +5,7 @@ import useRouteFocus from "../hooks/useRouteFocus";
 import whenIdle from "../utils/whenIdle";
 import LegacyRedirect from "../pages/LegacyRedirect";
 import { startKey } from "./startKey";
+import { retryImport } from "../utils/retryImport";
 
 // Load each page and layout only when opened or prefetched.
 const load = {
@@ -39,35 +40,35 @@ const load = {
   error404: () => import("../pages/Error404"),
 };
 
-const BuyerLayout = lazy(load.buyerLayout);
-const BuyHome = lazy(load.buyHome);
-const Category = lazy(load.category);
-const Search = lazy(load.search);
-const Product = lazy(load.product);
-const StorePage = lazy(load.storePage);
-const Cart = lazy(load.cart);
-const Checkout = lazy(load.checkout);
-const RequireBuyer = lazy(load.requireBuyer);
-const AccountLayout = lazy(load.accountLayout);
-const Overview = lazy(load.overview);
-const AccountOrders = lazy(load.accountOrders);
-const OrderPage = lazy(load.orderPage);
-const Addresses = lazy(load.addresses);
-const Payments = lazy(load.payments);
-const Profile = lazy(load.profile);
-const Saved = lazy(load.saved);
-const SellerLayout = lazy(load.sellerLayout);
-const SellerProducts = lazy(load.sellerProducts);
-const ProductForm = lazy(load.productForm);
-const StoreSettings = lazy(load.storeSettings);
-const Dashboard = lazy(load.dashboard);
-const SignUp = lazy(load.signUp);
-const SellerSignUp = lazy(load.sellerSignUp);
-const SellerOrders = lazy(load.sellerOrders);
-const SellerOrder = lazy(load.sellerOrder);
-const SellerCustomers = lazy(load.sellerCustomers);
-const SellerCustomer = lazy(load.sellerCustomer);
-const Error404 = lazy(load.error404);
+const BuyerLayout = lazy(() => retryImport(load.buyerLayout));
+const BuyHome = lazy(() => retryImport(load.buyHome));
+const Category = lazy(() => retryImport(load.category));
+const Search = lazy(() => retryImport(load.search));
+const Product = lazy(() => retryImport(load.product));
+const StorePage = lazy(() => retryImport(load.storePage));
+const Cart = lazy(() => retryImport(load.cart));
+const Checkout = lazy(() => retryImport(load.checkout));
+const RequireBuyer = lazy(() => retryImport(load.requireBuyer));
+const AccountLayout = lazy(() => retryImport(load.accountLayout));
+const Overview = lazy(() => retryImport(load.overview));
+const AccountOrders = lazy(() => retryImport(load.accountOrders));
+const OrderPage = lazy(() => retryImport(load.orderPage));
+const Addresses = lazy(() => retryImport(load.addresses));
+const Payments = lazy(() => retryImport(load.payments));
+const Profile = lazy(() => retryImport(load.profile));
+const Saved = lazy(() => retryImport(load.saved));
+const SellerLayout = lazy(() => retryImport(load.sellerLayout));
+const SellerProducts = lazy(() => retryImport(load.sellerProducts));
+const ProductForm = lazy(() => retryImport(load.productForm));
+const StoreSettings = lazy(() => retryImport(load.storeSettings));
+const Dashboard = lazy(() => retryImport(load.dashboard));
+const SignUp = lazy(() => retryImport(load.signUp));
+const SellerSignUp = lazy(() => retryImport(load.sellerSignUp));
+const SellerOrders = lazy(() => retryImport(load.sellerOrders));
+const SellerOrder = lazy(() => retryImport(load.sellerOrder));
+const SellerCustomers = lazy(() => retryImport(load.sellerCustomers));
+const SellerCustomer = lazy(() => retryImport(load.sellerCustomer));
+const Error404 = lazy(() => retryImport(load.error404));
 
 // A failed prefetch is fine: the page loads (or fails visibly) when opened.
 const prefetch = (loaders: (() => Promise<unknown>)[]) =>
