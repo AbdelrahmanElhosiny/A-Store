@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { act, cleanup, screen, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import RouterIndex from "../../../routes/Index";
 import { ROUTES } from "../../../constant/routes";
@@ -66,7 +66,10 @@ it("unsaving moves focus to the next card's heart, then to the heading", async (
 
 it("a card removed by another tab doesn't move focus", async () => {
   const { store } = renderAs("acc-ahmed");
-  await screen.findByRole("heading", { name: "Saved", level: 2 });
+  // the route's own focus move lands on the heading a frame or two later:
+  // wait for it, then drop focus so nothing is on a card
+  await waitFor(() => expect(screen.getByRole("heading", { name: "Saved", level: 2 })).toHaveFocus());
+  (document.activeElement as HTMLElement).blur();
   expect(document.activeElement).toBe(document.body);
   const first = (store.getState().accounts.find(({ id }) => id === "acc-ahmed") as BuyerAccount).wishlist[0];
   act(() => {
