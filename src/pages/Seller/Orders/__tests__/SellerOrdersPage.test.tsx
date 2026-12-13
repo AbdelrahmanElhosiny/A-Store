@@ -117,10 +117,10 @@ it("a clicked To pack tab stays through a search", async () => {
 
 it("the page's search and the header's are named apart", async () => {
   await renderOrders();
-  expect(screen.getByRole("search", { name: "Search orders" })).toContainElement(
+  expect(screen.getByRole("search", { name: "Order search" })).toContainElement(
     screen.getByRole("searchbox", { name: "Search orders" }),
   );
-  expect(screen.getByRole("search", { name: "Search orders and products" })).toBeInTheDocument();
+  expect(screen.getByRole("search", { name: "Site search" })).toBeInTheDocument();
 });
 
 it("search also points at products", async () => {

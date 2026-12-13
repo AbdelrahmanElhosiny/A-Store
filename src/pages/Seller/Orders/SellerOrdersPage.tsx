@@ -87,7 +87,7 @@ const SellerOrdersPage = () => {
     <Holder>
       <header className="head">
         <h2>Orders</h2>
-        <form role="search" aria-label="Search orders" className="search" onSubmit={(event) => event.preventDefault()}>
+        <form role="search" aria-label="Order search" className="search" onSubmit={(event) => event.preventDefault()}>
           <input
             type="search"
             aria-label="Search orders"

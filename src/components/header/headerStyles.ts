@@ -3,6 +3,7 @@ import styled from "@emotion/styled";
 import font from "../../styles/font";
 import { color } from "../../styles/tokens";
 import { media } from "../../styles/breakpoints";
+import { visuallyHidden } from "../../styles/visuallyHidden";
 import { NAV_ROW } from "../../styles/navHeight";
 
 // The original navbar's filling link bar, shared by category navigation.
@@ -80,12 +81,7 @@ export const HeaderBar = styled.div`
     gap: var(--space-s);
     /* off screen, still the start of the link's name */
     .cart-label {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
+      ${visuallyHidden}
     }
   }
   &.phone {

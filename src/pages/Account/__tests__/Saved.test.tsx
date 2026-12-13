@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { cleanup, screen, within } from "@testing-library/react";
+import { act, cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import RouterIndex from "../../../routes/Index";
 import { ROUTES } from "../../../constant/routes";
 import { buildSeed } from "../../../seed/buildSeed";
+import { toggleWishlist } from "../../../features/accountsSlice";
 import { BuyerAccount } from "../../../features/types";
 import { LocationProbe } from "../../../test/LocationProbe";
 import { renderWithStore } from "../../../test/renderWithStore";
@@ -61,6 +62,18 @@ it("unsaving moves focus to the next card's heart, then to the heading", async (
   await user.click(screen.getByRole("button", { name: "Save Linen throw blanket" }));
   expect(await screen.findByText("Nothing saved yet")).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Saved", level: 2 })).toHaveFocus();
+});
+
+it("a card removed by another tab doesn't move focus", async () => {
+  const { store } = renderAs("acc-ahmed");
+  await screen.findByRole("heading", { name: "Saved", level: 2 });
+  expect(document.activeElement).toBe(document.body);
+  const first = (store.getState().accounts.find(({ id }) => id === "acc-ahmed") as BuyerAccount).wishlist[0];
+  act(() => {
+    store.dispatch(toggleWishlist({ buyerId: "acc-ahmed", itemId: first }));
+  });
+  expect(cards()).toHaveLength(1);
+  expect(document.activeElement).toBe(document.body);
 });
 
 it("empty", async () => {

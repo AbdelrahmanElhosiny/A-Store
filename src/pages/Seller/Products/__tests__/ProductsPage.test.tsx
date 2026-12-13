@@ -67,6 +67,13 @@ it("filters come from the address", async () => {
   expect(screen.getByRole("combobox", { name: "Stock" })).toHaveTextContent("Low stock");
 });
 
+it("the page's search landmark is named apart from its searchbox", async () => {
+  await renderProducts();
+  expect(screen.getByRole("search", { name: "Product search" })).toContainElement(
+    screen.getByRole("searchbox", { name: "Search products" }),
+  );
+});
+
 it("search and filters write the address", async () => {
   const user = setupUser();
   await renderProducts();

@@ -18,6 +18,8 @@ const Saved = () => {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const cardsRef = useRef<HTMLDivElement>(null);
   const shownIds = useRef(items.map(({ id }) => id));
+  // the card the user's focus is in, so only their own unsave moves focus
+  const focusedId = useRef<string | null>(null);
 
   // Unsaving takes the card, and the focused heart with it: focus moves to
   // the heart that took its place (or the last one), or the heading when
@@ -27,7 +29,8 @@ const Saved = () => {
     shownIds.current = items.map(({ id }) => id);
     const gone = before.findIndex((id) => !shownIds.current.includes(id));
     const isLost = document.activeElement === null || document.activeElement === document.body;
-    if (gone === -1 || !isLost) return;
+    if (gone === -1 || !isLost || before[gone] !== focusedId.current) return;
+    focusedId.current = null;
     const hearts = cardsRef.current?.querySelectorAll<HTMLElement>("[data-save-button]") ?? [];
     (hearts[Math.min(gone, hearts.length - 1)] ?? headingRef.current)?.focus();
   }, [items]);
@@ -48,7 +51,17 @@ const Saved = () => {
           </Button>
         </EmptyState>
       ) : (
-        <div className="cards" ref={cardsRef}>
+        <div
+          className="cards"
+          ref={cardsRef}
+          onFocus={(event) => {
+            focusedId.current =
+              (event.target as Element).closest("[data-item-id]")?.getAttribute("data-item-id") ?? null;
+          }}
+          onBlur={(event) => {
+            if (!cardsRef.current?.contains(event.relatedTarget as Node | null)) focusedId.current = null;
+          }}
+        >
           {items.map((item) => (
             <BuyCard key={item.id} item={item} />
           ))}

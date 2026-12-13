@@ -213,7 +213,7 @@ const ProductsPage = () => {
       </header>
 
       <div className="filters">
-        <form role="search" aria-label="Search products" className="search" onSubmit={(event) => event.preventDefault()}>
+        <form role="search" aria-label="Product search" className="search" onSubmit={(event) => event.preventDefault()}>
           <input
             type="search"
             aria-label="Search products"

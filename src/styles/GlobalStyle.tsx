@@ -4,6 +4,7 @@ import { media } from "./breakpoints";
 import size from "./size";
 import { Mode, Palette, palettes, fontMono, fontSans } from "./theme";
 import { color } from "./tokens";
+import { visuallyHidden } from "./visuallyHidden";
 
 type ThemeType = "sell" | "buy";
 
@@ -120,12 +121,7 @@ const style = css`
 
   /* hidden on screen, still read by screen readers */
   .visually-hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+    ${visuallyHidden}
   }
 
   /* square focus ring for keyboard users */

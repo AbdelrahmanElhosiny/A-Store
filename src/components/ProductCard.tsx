@@ -74,7 +74,7 @@ const ProductCard: React.FC<Props> = ({
   );
 
   return (
-    <Holder>
+    <Holder data-item-id={item.id}>
       <div className={`frame${showImage && !isLoaded ? " loading" : ""}`}>
         {href ? (
           // The name's link is the card's one tab stop; this one is for the

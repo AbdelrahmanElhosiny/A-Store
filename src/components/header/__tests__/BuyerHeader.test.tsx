@@ -19,6 +19,11 @@ const signedIn = () => {
   return seed;
 };
 
+it("the search landmark is named apart from its searchbox", () => {
+  renderWithStore(header);
+  expect(screen.getByRole("search", { name: "Site search" })).toBeInTheDocument();
+});
+
 it("row 1 in order", () => {
   renderWithStore(header);
   const elements = [

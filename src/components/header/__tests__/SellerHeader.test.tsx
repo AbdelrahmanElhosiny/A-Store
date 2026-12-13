@@ -18,6 +18,11 @@ const signedIn = () => {
   seed.session.buyerId = "acc-ahmed";
   return seed;
 };
+it("the search landmark is named apart from its searchbox", () => {
+  renderWithStore(header, { route: ROUTES.seller, preloadedState: signedIn() });
+  expect(screen.getByRole("search", { name: "Site search" })).toBeInTheDocument();
+});
+
 it("top bar", () => {
   renderWithStore(header, { route: ROUTES.seller, preloadedState: signedIn() });
   expect(screen.getByRole("link", { name: "A-Store seller centre home" })).toHaveAttribute("href", "/seller");

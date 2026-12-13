@@ -1385,3 +1385,19 @@ Not run: the two-window hand checks from entry 38.
 **Check:** see the commit's test run (`npm test`, `npm run lint`, `npm run build`).
 
 **Changed by hand:** —
+
+## 42. Search landmark names, Saved focus, one hidden-text rule (Claude Code)
+
+**Prompt:** Implement the Phase G follow-ups, Task 3: name the search landmarks apart from their searchboxes, keep the Saved page from moving focus on another tab's removal, and share the hidden-text CSS.
+
+**Changes**
+- Search landmarks: header `Site search` (buyer and seller), Products page `Product search`, Orders page `Order search`. The searchbox names are unchanged.
+- `src/pages/Account/Saved.tsx`: tracks the card that holds focus (`focusedId`, set on focus, cleared when focus leaves the cards). Focus moves after a removal only when the removed card is the one that held it. `ProductCard`'s root carries `data-item-id` (BuyCard renders it).
+- `src/styles/visuallyHidden.ts`: the hidden-text declarations, used by `.visually-hidden` in `GlobalStyle` and by `.cart-label` in `headerStyles`.
+- Tests: landmark names (buyer and seller header, Products, Orders); "a card removed by another tab doesn't move focus"; the existing own-unsave test still covers the focus move.
+
+**Check:**
+- RED: `npx vitest run src/components/header src/pages/Seller/Products src/pages/Seller/Orders src/pages/Account` failed the 5 new or updated tests (old landmark names; Saved's focus moved to a heart).
+- GREEN: same command passes. `npm test` (956 tests), `npm run lint` and `npm run build` pass.
+
+**Changed by hand:** —
