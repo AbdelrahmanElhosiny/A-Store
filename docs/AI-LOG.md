@@ -1412,6 +1412,8 @@ Not run: the two-window hand checks from entry 38.
 - Tour focus: `requestTourPanelFocus(startedAt)` / `takeTourPanelFocus(startedAt)`. `TourCard.start` passes the tour's start time; the panel takes the request only for its own tour, and a taken or stale request is cleared.
 - Tests: `retryImport.test.ts` (retry, give up, no retry on success), `tourPanelLoader.test.ts`, Layout "Start the tour moves focus to the panel once its code loads", and `LayoutTourFailure.test.tsx` (own file because React keeps a failed lazy panel for the rest of a file).
 
-**Check:** see the commit's test run (`npm test`, `npm run lint`, `npm run build`).
+**Check:**
+- RED (shown by stashing the source changes): `npx vitest run src/utils src/components/tour src/layout` failed 3 tests (a stale focus request taken by a later tour, a null tour taking one, the failing panel reaching the error page).
+- GREEN: same command passes. `npm test`, `npm run lint` and `npm run build` pass. The failing-panel test uses fake timers and asserts the loader ran twice.
 
 **Changed by hand:** —
