@@ -78,6 +78,16 @@ describe("texts that follow the state", () => {
     expect(step("arrive").text(visitor.context())).toMatch(/about 1 second\b/);
   });
 
+  it("5.4 and 5.5 say the parcel has to arrive first, only while it hasn't", () => {
+    const visitor = startVisitor();
+    visitor.walkTo("arrive");
+    vi.setSystemTime(visitor.context().shipment!.deliverAt! - 12_000);
+    const texts = () => (["review", "ask-return"] as const).map((id) => step(id).text(visitor.context()));
+    texts().forEach((text) => expect(text).toMatch(/wait for the parcel, which arrives in about 12 seconds/));
+    vi.advanceTimersByTime(12_000);
+    texts().forEach((text) => expect(text).not.toMatch(/parcel/));
+  });
+
   it("2.2 names the icon, which phones show without a label", () => {
     const visitor = startVisitor();
     visitor.walkTo("log-in");

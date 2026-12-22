@@ -11,16 +11,19 @@ import { TOUR_BUYER_ID, TOUR_SELLER_ID, TOUR_STORE_ID, isTourShipment } from "./
 // -----------------
 // The tour's product and order
 // -----------------
-// newest first; a cancelled one is gone
+// The one the place names. When that's cancelled, or none is named yet: the
+// newest that qualifies, so a visitor who bought it again carries on with that.
 export const findTourOrder = (
   state: RootState,
   place: TourPlace,
-): { order: Order; shipment: Shipment } | null =>
-  selectAllOrders(state)
+): { order: Order; shipment: Shipment } | null => {
+  const live = selectAllOrders(state)
     .flatMap((order) => order.shipments.map((shipment) => ({ order, shipment })))
-    .find(
-      ({ order, shipment }) => shipment.status !== "cancelled" && isTourShipment(place, order, shipment),
-    ) ?? null;
+    .filter(({ shipment }) => shipment.status !== "cancelled");
+  const find = (from: TourPlace) =>
+    live.find(({ order, shipment }) => isTourShipment(from, order, shipment));
+  return find(place) ?? find({ ...place, orderId: undefined }) ?? null;
+};
 
 // It must be for sale until it's ordered; after that it may sell out or be
 // archived. Until the place names it: the newest one added since the start.
@@ -44,7 +47,7 @@ export const tourContext = (saved: TourPlace, world: TourWorld): TourContext => 
   const item = findTourItem(world.state, place);
   if (item && !place.itemId) place = { ...place, itemId: item.id, priceWas: item.price };
   const found = findTourOrder(world.state, place);
-  if (found && !place.orderId) place = { ...place, orderId: found.order.id };
+  if (found && place.orderId !== found.order.id) place = { ...place, orderId: found.order.id };
   return { ...world, place, item, order: found?.order ?? null, shipment: found?.shipment ?? null };
 };
 
@@ -57,8 +60,11 @@ export interface Settled {
   account: TourSide | null; // the wrong one is signed in
 }
 
+const FINISHED: Settled = { place: null, notice: null, account: null };
+
 type Need = NonNullable<TourStep["needs"]>;
 
+// -1 for a step this version doesn't know
 const indexOf = (id: string) => TOUR_STEPS.findIndex((step) => step.id === id);
 
 // A cart line whose product can't be bought is no use: the product is what's
@@ -101,7 +107,7 @@ const settleFrom = (from: number, start: TourPlace, world: TourWorld): Settled =
   let notice: Settled["notice"] = null;
   for (let turn = 0; turn < TOUR_STEPS.length * 2; turn += 1) {
     const step = TOUR_STEPS[index];
-    if (!step) return { place: null, notice: null, account: null };
+    if (!step) return FINISHED;
     const c = tourContext(place, world);
     place = c.place;
     const need = missingNeed(step, c);
@@ -112,7 +118,7 @@ const settleFrom = (from: number, start: TourPlace, world: TourWorld): Settled =
     } else break;
   }
   const step = TOUR_STEPS[index];
-  if (!step) return { place: null, notice: null, account: null };
+  if (!step) return FINISHED;
   return {
     place: place.step === step.id ? place : { ...place, step: step.id },
     notice,
@@ -120,9 +126,13 @@ const settleFrom = (from: number, start: TourPlace, world: TourWorld): Settled =
   };
 };
 
+// an unknown step starts again from the first
 export const settleTour = (place: TourPlace, world: TourWorld): Settled =>
-  settleFrom(indexOf(place.step), place, world);
+  settleFrom(Math.max(indexOf(place.step), 0), place, world);
 
-// Next and Skip
-export const nextPlace = (place: TourPlace, world: TourWorld): Settled =>
-  settleFrom(indexOf(place.step) + 1, place, world);
+// Next and Skip. Nothing after the return request makes sense without one,
+// so skipping it finishes the tour.
+export const nextPlace = (place: TourPlace, world: TourWorld): Settled => {
+  if (place.step === "ask-return" && !tourContext(place, world).shipment?.returnRequest) return FINISHED;
+  return settleFrom(indexOf(place.step) + 1, place, world);
+};

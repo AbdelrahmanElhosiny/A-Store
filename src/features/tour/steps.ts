@@ -5,6 +5,7 @@ import { canRequestReturn } from "../returns";
 import { selectBuyerAccounts, selectItemsById, selectReviewForLine } from "../selectors";
 import { effectiveStatus } from "../shipmentStatus";
 import type { BuyerAccount, Item, Order, Shipment, ShipmentStatus, TourPlace } from "../types";
+import { hasVariants } from "../variants";
 import { PRODUCT_FILL, RETURN_FILL, REVIEW_FILL, tourSalePrice } from "./fills";
 import type { TourStepId } from "./stepIds";
 import { TOUR_BUYER_ID, TOUR_SELLER_ID } from "./tourShipment";
@@ -82,6 +83,13 @@ const hasOrder = (c: TourContext) => c.order !== null;
 const statusIn = (c: TourContext, statuses: ShipmentStatus[]) =>
   c.shipment !== null && statuses.includes(effectiveStatus(c.shipment, c.now));
 
+// The buying steps are over once the order exists, however it was placed:
+// nobody is asked to buy the product a second time
+const boughtOr = (isDone: (c: TourContext) => boolean) => (c: TourContext) => hasOrder(c) || isDone(c);
+
+const hasArrived = (c: TourContext) =>
+  c.shipment !== null && !statusIn(c, ["placed", "packed", "shipped"]);
+
 // Ahmed himself, whoever is signed in: another shopper's cart isn't the tour's
 const tourBuyer = (c: TourContext): BuyerAccount | undefined =>
   selectBuyerAccounts(c.state).find(({ id }) => id === TOUR_BUYER_ID);
@@ -94,9 +102,12 @@ const ordersOtherItems = (c: TourContext) =>
     ({ item, orderableNum }) => item.id !== itemId(c) && orderableNum > 0,
   );
 
-// the return was approved, declined or never asked for
-const hasNoOpenReturn = (c: TourContext) =>
-  c.shipment !== null && !statusIn(c, ["return-requested"]);
+// Too late to ask, or asked already. Before the parcel arrives it's only early.
+const cantAskReturn = (c: TourContext) =>
+  c.shipment !== null && hasArrived(c) && !canRequestReturn(c.shipment, c.now);
+
+// answered already, or it can't be asked for any more
+const hasNothingToAnswer = (c: TourContext) => cantAskReturn(c) && !statusIn(c, ["return-requested"]);
 
 // -----------------
 // Shared words and trails
@@ -118,6 +129,10 @@ const secondsLeft = ({ shipment, now }: TourContext) => {
   const seconds = Math.max(1, Math.ceil((shipment.deliverAt - now) / 1000));
   return `in about ${seconds} ${seconds === 1 ? "second" : "seconds"}`;
 };
+
+// the review and the return have no button until then
+const waitForParcel = (c: TourContext) =>
+  hasArrived(c) ? "" : `This has to wait for the parcel, which arrives ${secondsLeft(c)}. `;
 
 // -----------------
 // The steps
@@ -243,6 +258,8 @@ export const TOUR_STEPS: TourStep[] = [
     account: "seller",
     needs: "item",
     isDone: ({ item, place }) => item !== null && item.price !== place.priceWas,
+    // each variant has its own price then, and the list has no price to edit
+    isImpossible: ({ item }) => item !== null && hasVariants(item),
     form: {
       id: (c) => `price:${itemId(c)}`,
       fields: ["price"],
@@ -258,7 +275,7 @@ export const TOUR_STEPS: TourStep[] = [
     trail: modeSwitch,
     page: () => ROUTES.home,
     needs: "item",
-    isDone: onShopSide,
+    isDone: boughtOr(onShopSide),
   },
   {
     id: "log-in", part: 2, kind: "do", isRequired: true,
@@ -269,7 +286,7 @@ export const TOUR_STEPS: TourStep[] = [
     page: () => ROUTES.home,
     account: "buyer",
     needs: "item",
-    isDone: ({ state }) => state.session.buyerId === TOUR_BUYER_ID,
+    isDone: boughtOr(({ state }) => state.session.buyerId === TOUR_BUYER_ID),
   },
   {
     id: "search", part: 2, kind: "do",
@@ -279,8 +296,8 @@ export const TOUR_STEPS: TourStep[] = [
     page: () => ROUTES.home,
     account: "buyer",
     needs: "item",
-    isDone: (c) =>
-      onItemPage(c) || (hasItem(c) && isAt(c, ROUTES.search()) && c.hasMarker(`product-card:${itemId(c)}`)),
+    isDone: boughtOr((c) =>
+      onItemPage(c) || (hasItem(c) && isAt(c, ROUTES.search()) && c.hasMarker(`product-card:${itemId(c)}`))),
     form: { id: () => "search", fields: ["query"], fill: (c) => ({ query: itemName(c) }) },
   },
   {
@@ -291,7 +308,7 @@ export const TOUR_STEPS: TourStep[] = [
     page: ({ item }) => ROUTES.search(item?.name),
     account: "buyer",
     needs: "item",
-    isDone: onItemPage,
+    isDone: boughtOr(onItemPage),
   },
   {
     id: "save-product", part: 2, kind: "do",
@@ -301,7 +318,7 @@ export const TOUR_STEPS: TourStep[] = [
     page: (c) => ROUTES.product(itemId(c)),
     account: "buyer",
     needs: "item",
-    isDone: (c) => hasItem(c) && (tourBuyer(c)?.wishlist ?? []).includes(itemId(c)),
+    isDone: boughtOr((c) => hasItem(c) && (tourBuyer(c)?.wishlist ?? []).includes(itemId(c))),
   },
   {
     id: "add-to-cart", part: 2, kind: "do", isRequired: true,
@@ -311,7 +328,7 @@ export const TOUR_STEPS: TourStep[] = [
     page: (c) => ROUTES.product(itemId(c)),
     account: "buyer",
     needs: "item",
-    isDone: isInTourCart,
+    isDone: boughtOr(isInTourCart),
   },
   {
     id: "open-cart", part: 2, kind: "do",
@@ -321,7 +338,7 @@ export const TOUR_STEPS: TourStep[] = [
     page: () => ROUTES.cart,
     account: "buyer",
     needs: "cart",
-    isDone: (c) => isAt(c, ROUTES.cart) || isAt(c, ROUTES.checkout),
+    isDone: boughtOr((c) => isAt(c, ROUTES.cart) || isAt(c, ROUTES.checkout)),
   },
   {
     id: "check-out", part: 2, kind: "do",
@@ -334,7 +351,7 @@ export const TOUR_STEPS: TourStep[] = [
     page: () => ROUTES.cart,
     account: "buyer",
     needs: "cart",
-    isDone: (c) => isAt(c, ROUTES.checkout),
+    isDone: boughtOr((c) => isAt(c, ROUTES.checkout)),
   },
   {
     id: "address-payment", part: 2, kind: "look",
@@ -494,12 +511,12 @@ export const TOUR_STEPS: TourStep[] = [
     page: (c) => ROUTES.accountOrder(orderId(c)),
     account: "buyer",
     needs: "order",
-    isDone: (c) => hasOrder(c) && !statusIn(c, ["placed", "packed", "shipped"]),
+    isDone: hasArrived,
   },
   {
     id: "review", part: 5, kind: "do",
     title: "Write a review",
-    text: () => "Press Write a review, pick the stars, then press Post review. It shows on the product's page.",
+    text: (c) => `${waitForParcel(c)}Press Write a review, pick the stars, then press Post review. It shows on the product's page.`,
     trail: (c) => [`write-review:${shipmentId(c)}:${itemId(c)}`, "review-form"],
     page: (c) => ROUTES.accountOrder(orderId(c)),
     account: "buyer",
@@ -510,13 +527,13 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: "ask-return", part: 5, kind: "do",
     title: "Ask to return it",
-    text: () => "Shoppers have 14 days to send something back. Press Request a return, pick a reason, then press Send request.",
+    text: (c) => `${waitForParcel(c)}Shoppers have 14 days to send something back. Press Request a return, pick a reason, then press Send request.`,
     trail: (c) => [`request-return:${shipmentId(c)}`, "return-form"],
     page: (c) => ROUTES.accountOrder(orderId(c)),
     account: "buyer",
     needs: "order",
     isDone: ({ shipment }) => shipment?.returnRequest !== undefined,
-    isImpossible: ({ shipment, now }) => shipment !== null && !canRequestReturn(shipment, now),
+    isImpossible: cantAskReturn,
     form: { id: () => "return", fields: ["reason"], fill: () => ({ ...RETURN_FILL }) },
   },
 
@@ -529,7 +546,7 @@ export const TOUR_STEPS: TourStep[] = [
     page: () => ROUTES.seller,
     needs: "order",
     isDone: onSellerSide,
-    isImpossible: hasNoOpenReturn,
+    isImpossible: hasNothingToAnswer,
   },
   {
     id: "return-came", part: 6, kind: "do",
@@ -540,7 +557,7 @@ export const TOUR_STEPS: TourStep[] = [
     account: "seller",
     needs: "order",
     isDone: (c) => hasOrder(c) && isAt(c, ROUTES.sellerOrder(orderId(c))),
-    isImpossible: hasNoOpenReturn,
+    isImpossible: hasNothingToAnswer,
   },
   {
     id: "approve-return", part: 6, kind: "do",
@@ -551,6 +568,6 @@ export const TOUR_STEPS: TourStep[] = [
     account: "seller",
     needs: "order",
     isDone: (c) => statusIn(c, ["returned"]),
-    isImpossible: hasNoOpenReturn,
+    isImpossible: hasNothingToAnswer,
   },
 ];

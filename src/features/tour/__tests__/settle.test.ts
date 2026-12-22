@@ -4,10 +4,10 @@ import { liveOrder } from "../../../test/sellerState";
 import { startVisitor } from "../../../test/tourVisitor";
 import { addItemToCart, logInAs, removeFromCart } from "../../cartActions";
 import { cancelShipmentAndRestock, declineShipmentReturn, packShipment, shipShipment } from "../../fulfilmentActions";
-import { decreaseStock, setItemsStatus } from "../../itemSlice";
+import { decreaseStock, setItemsStatus, updateItem } from "../../itemSlice";
 import { addOrder } from "../../ordersSlice";
 import { logOut } from "../../sessionSlice";
-import { findTourItem, findTourOrder, settleTour } from "../settle";
+import { findTourItem, findTourOrder, nextPlace, settleTour } from "../settle";
 import { TOUR_STEPS, TourStepId } from "../steps";
 
 beforeEach(() => {
@@ -95,6 +95,51 @@ describe("something the step needs is gone", () => {
   });
 });
 
+describe("bought by hand, outside the tour", () => {
+  // from anywhere, by the account the visitor is left with
+  const buy = (visitor: ReturnType<typeof startVisitor>) => {
+    visitor.store.dispatch(logInAs("buyer", "acc-ahmed"));
+    if (!visitor.store.getState().accounts.some((a) => a.role === "buyer" && a.id === "acc-ahmed" && a.cart.length))
+      visitor.store.dispatch(addItemToCart(visitor.context().item!));
+    visitor.orderAll();
+  };
+
+  it.each(["to-shop", "search", "open-cart"] as const)("resumed at %s, it goes on to following the order", (step) => {
+    const visitor = visitorAt(step);
+    buy(visitor);
+    visitor.go(ROUTES.seller);
+    expect(visitor.settle()).toMatchObject({ place: { step: "follow-order" }, notice: null, account: null });
+    expect(visitor.place().orderId).toBe(visitor.context().order!.id);
+  });
+
+  it.each(["to-shop", "search", "open-cart"] as const)("the same at %s when that was the last one", (step) => {
+    const visitor = visitorAt(step);
+    visitor.store.dispatch(decreaseStock([{ itemId: "item-tour", quantity: 11 }]));
+    buy(visitor);
+    expect(visitor.store.getState().items.find(({ id }) => id === "item-tour")?.stockNum).toBe(0);
+    visitor.go(ROUTES.seller);
+    expect(visitor.settle()).toMatchObject({ place: { step: "follow-order" }, notice: null });
+  });
+
+  it("following the order still wants Ahmed", () => {
+    const visitor = visitorAt("open-cart");
+    buy(visitor);
+    visitor.store.dispatch(logOut({ role: "buyer" }));
+    expect(visitor.settle()).toMatchObject({ place: { step: "follow-order" }, account: "buyer" });
+  });
+
+  it("a cancelled order gives way to a newer one, without buying again", () => {
+    const visitor = visitorAt("pack");
+    const cancelled = visitor.ref();
+    vi.advanceTimersByTime(1_000);
+    buy(visitor);
+    visitor.store.dispatch(cancelShipmentAndRestock(cancelled));
+    expect(visitor.settle()).toMatchObject({ place: { step: "pack" }, notice: null });
+    expect(visitor.place().orderId).not.toBe(cancelled.orderId);
+    expect(visitor.place().orderId).toBe(visitor.context().order!.id);
+  });
+});
+
 describe("the account", () => {
   it("someone else at 1.2 is the wrong one; nobody is fine", () => {
     const visitor = visitorAt("pick-store");
@@ -127,6 +172,48 @@ describe("steps that can't be done any more, or already are", () => {
 
   it("skipping 5.5: finished", () => {
     expect(visitorAt("ask-return").next()).toEqual({ place: null, notice: null, account: null });
+  });
+
+  it("skipping 5.3 and 5.4 before the parcel arrives waits at 5.5", () => {
+    const visitor = visitorAt("arrive");
+    expect(visitor.next().place?.step).toBe("review");
+    expect(visitor.next().place?.step).toBe("ask-return");
+    expect(visitor.settle().place?.step).toBe("ask-return");
+    vi.advanceTimersByTime(30_000);
+    expect(visitor.settle().place?.step).toBe("ask-return");
+    expect(visitor.act()).toBe("return-to-seller");
+  });
+
+  it("skipping 5.5 before the parcel arrives: finished", () => {
+    const visitor = visitorAt("arrive");
+    visitor.next();
+    visitor.next();
+    expect(visitor.next()).toEqual({ place: null, notice: null, account: null });
+  });
+
+  it("part 6 isn't passed over because nobody has asked yet", () => {
+    const visitor = visitorAt("ask-return");
+    const place = { ...visitor.place(), step: "return-to-seller" };
+    expect(settleTour(place, visitor.world()).place?.step).toBe("return-to-seller");
+  });
+
+  it("a product with variants has no price cell: 1.10 is passed over", () => {
+    const visitor = visitorAt("change-price");
+    visitor.store.dispatch(
+      updateItem({
+        ...visitor.context().item!,
+        options: [{ name: "Strap", values: ["Black"] }],
+        variants: [{ id: "item-tour-v1", values: ["Black"], price: 89, stockNum: 12, sku: "T-1" }],
+      }),
+    );
+    expect(visitor.settle().place?.step).toBe("to-shop");
+  });
+
+  it("a step it doesn't know starts again from the first", () => {
+    const visitor = startVisitor();
+    const place = { ...visitor.place(), step: "buy-cart" };
+    expect(settleTour(place, visitor.world()).place?.step).toBe("intro-sides");
+    expect(nextPlace(place, visitor.world()).place?.step).toBe("intro-sides");
   });
 
   it("the return window closed at 5.5: finished", () => {
