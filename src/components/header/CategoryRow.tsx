@@ -35,7 +35,7 @@ const Holder = styled.div`
   align-items: center;
   justify-content: space-between;
   gap: var(--space-m);
-  padding-inline: var(--page-gutter);
+  padding-inline: var(--page-gutter) var(--page-gutter-end);
   background: ${color.bg};
   border-bottom: 1px solid ${color.bg2};
   font-size: 0.875rem;
@@ -57,6 +57,8 @@ const Holder = styled.div`
     white-space: nowrap;
     color: ${color.fg};
     text-decoration-color: ${color.primary};
+    transition: color 0.2s;
+    @media (hover: hover) { &:hover { color: ${color.primary}; } }
   }
   ${media.narrow} {
     nav { gap: var(--space-s); }

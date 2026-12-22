@@ -50,7 +50,7 @@ it("seller account menu", async () => {
   await user.click(screen.getByRole("button", { name: "Account menu, Mona" }));
   const menu = await screen.findByRole("menu");
   expect(Array.from(menu.children).map((item) => item.getAttribute("role") === "separator" ? "separator" : item.textContent))
-    .toEqual(["Store settings", "separator", "Dark mode", "Log out"]);
+    .toEqual(["Store settings", "separator", "Log out"]);
   expect(within(menu).getByRole("menuitem", { name: "Store settings" })).toHaveAttribute("href", "/seller/store");
   expect(within(menu).getByRole("menuitem", { name: "Store settings" })).toHaveClass("primary");
   expect(menu.closest(".MuiPaper-root")).toHaveClass("sell");
@@ -65,7 +65,7 @@ it("no store signed in", async () => {
   await user.click(screen.getByRole("button", { name: "Log in" }));
   const menu = await screen.findByRole("menu");
   expect(Array.from(menu.children).map((item) => item.textContent))
-    .toEqual(["Log in", "New here? Create a store", "Dark mode"]);
+    .toEqual(["Log in", "New here? Create a store"]);
   expect(within(menu).getByRole("menuitem", { name: "New here? Create a store" })).toHaveAttribute("href", "/seller/sign-up");
   unmount();
   renderWithStore(<SellerLayout />, { route: ROUTES.sellerOrders });

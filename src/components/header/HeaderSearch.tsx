@@ -86,7 +86,22 @@ const Holder = styled.form`
   input { flex: 1; width: 0; }
   input::placeholder { color: ${color.fgMuted}; opacity: 1; }
   select { max-width: 11rem; border-left: 1px solid ${color.bg2}; }
-  .MuiIconButton-root { flex-shrink: 0; color: ${color.fg}; border-radius: 0; }
+  .MuiIconButton-root {
+    flex-shrink: 0;
+    color: ${color.fg};
+    border-radius: 0;
+    /* the hover block sits inside the box, like the theme switch's */
+    border: 4px solid transparent;
+    padding: 4px 6px;
+    background-clip: padding-box;
+    /* The background fades and the icon switches halfway. Fading both would
+       make them one colour for a moment, and the icon would flash. */
+    transition: background-color 0.16s linear, color 0s 0.08s;
+    svg { transition: none; }
+    @media (hover: hover) {
+      &:hover { color: ${color.bg}; background-color: ${color.primary}; }
+    }
+  }
   ${media.narrow} { select { max-width: 8rem; } }
 `;
 

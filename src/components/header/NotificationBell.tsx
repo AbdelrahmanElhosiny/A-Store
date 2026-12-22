@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { Badge, IconButton } from "@mui/material";
 import styled from "@emotion/styled";
 import NotificationsIcon from "@mui/icons-material/Notifications";
-import NotificationsNone from "@mui/icons-material/NotificationsNone";
+import NotificationsNone from "@mui/icons-material/NotificationsNoneOutlined";
 import { RootState } from "../../app/store";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { markNotificationsSeen } from "../../features/accountsSlice";
@@ -17,8 +17,8 @@ import {
 } from "../../features/selectors";
 import useNow from "../../hooks/useNow";
 import useSide from "../../hooks/useSide";
-import { color } from "../../styles/tokens";
 import whenIdle from "../../utils/whenIdle";
+import BarIcon from "./BarIcon";
 import { retryImport } from "../../utils/retryImport";
 
 const loadList = () => import("./NotificationList");
@@ -56,7 +56,7 @@ const NotificationBell: React.FC = () => {
     : list.map((item) => ({ ...item, isUnread: item.at > seenAtOnOpen }));
 
   return <>
-    <Bell id="notifications-button" aria-haspopup="menu" aria-expanded={isOpen}
+    <Bell id="notifications-button" className="bell" aria-haspopup="menu" aria-expanded={isOpen}
       aria-controls={isOpen ? "notifications-menu" : undefined}
       aria-label={count > 0 ? `Notifications, ${count} unread` : "Notifications"}
       onClick={(event) => {
@@ -66,8 +66,8 @@ const NotificationBell: React.FC = () => {
         dispatch(markNotificationsSeen({ accountId: account.id, at: Date.now() }));
       }}>
       {count > 0
-        ? <Badge badgeContent={count} max={9} color="primary"><NotificationsIcon /></Badge>
-        : <NotificationsNone />}
+        ? <Badge badgeContent={count} max={9} color="primary"><BarIcon outline={NotificationsNone} solid={NotificationsIcon} /></Badge>
+        : <BarIcon outline={NotificationsNone} solid={NotificationsIcon} />}
     </Bell>
     {hasOpened && <Suspense fallback={null}>
       <NotificationList anchorEl={anchorEl} items={shown} onClose={() => setAnchorEl(null)}
@@ -76,7 +76,7 @@ const NotificationBell: React.FC = () => {
   </>;
 };
 const Bell = styled(IconButton)`
-  color: ${color.fg};
+  color: inherit;
   border-radius: 0;
 `;
 export default NotificationBell;

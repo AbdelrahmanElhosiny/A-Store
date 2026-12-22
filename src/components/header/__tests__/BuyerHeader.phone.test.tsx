@@ -35,8 +35,8 @@ it("phone row in order", () => {
   const mode = screen.getByRole("link", { name: "Sell, switch to selling" });
   const login = screen.getByRole("button", { name: "Log in" });
   const search = screen.getByRole("searchbox", { name: "Search A-Store" });
-  inOrder([menu, screen.getByRole("link", { name: "A-Store home" }), mode, login,
-    screen.getByRole("link", { name: "Cart, 0 items" }), search]);
+  inOrder([menu, screen.getByRole("link", { name: "A-Store home" }), mode,
+    screen.getByRole("link", { name: "Cart, 0 items" }), login, search]);
   expect(menu).toHaveAttribute("aria-expanded", "false");
   expect(menu).toHaveAttribute("aria-controls", "site-menu");
   expect(mode.textContent).toBe("Sell");
@@ -212,7 +212,7 @@ it("account menu logout on phones returns focus to Open menu", async () => {
   const user = userEvent.setup();
   renderWithStore(header, { preloadedState: signedIn() });
   const button = screen.getByRole("button", { name: "Open menu" });
-  await user.click(screen.getByRole("button", { name: "Hello, Ahmed" }));
+  await user.click(screen.getByRole("button", { name: "Account menu, Ahmed" }));
   const menu = await screen.findByRole("menu");
   const removed = waitForElementToBeRemoved(menu);
   await user.click(within(menu).getByRole("menuitem", { name: "Log out" }));

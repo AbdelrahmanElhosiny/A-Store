@@ -27,7 +27,7 @@ const ModeSwitch: React.FC<{ compact?: boolean; onNavigate?: () => void }> = ({ 
         to={lastPath || (toSeller ? ROUTES.seller : ROUTES.home)}
         variant="contained"
         color="primary"
-        className={otherSide}
+        className={`mode-switch ${otherSide}`}
         aria-label={compact ? `${short}, ${label.toLowerCase()}` : undefined}
         onClick={onNavigate}
         sx={{

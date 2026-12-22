@@ -28,12 +28,13 @@ it("row 1 in order", () => {
   renderWithStore(header);
   const elements = [
     screen.getByRole("link", { name: "A-Store home" }),
+    screen.getByRole("link", { name: "Switch to selling" }),
     screen.getByRole("searchbox", { name: "Search A-Store" }),
     screen.getByRole("combobox", { name: "Search in" }),
-    screen.getByRole("link", { name: "Switch to selling" }),
-    screen.getByRole("button", { name: "Log in" }),
+    screen.getByRole("checkbox", { name: "Dark mode" }),
     screen.getByRole("link", { name: "Saved, 0 items" }),
     screen.getByRole("link", { name: "Cart, 0 items" }),
+    screen.getByRole("button", { name: "Log in" }),
   ];
   elements.slice(1).forEach((element, i) => {
     expect(elements[i].compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -41,7 +42,7 @@ it("row 1 in order", () => {
   expect(elements[0]).toHaveAttribute("href", "/");
   expect(elements[5]).toHaveAttribute("href", ROUTES.accountSaved);
   expect(elements[6]).toHaveAttribute("href", "/cart");
-  expect(within(elements[2]).getAllByRole("option").map((option) => option.textContent))
+  expect(within(elements[3]).getAllByRole("option").map((option) => option.textContent))
     .toEqual(["All categories", ...CATEGORIES.map(({ label }) => label)]);
 });
 it("Saved count", () => {
@@ -103,22 +104,31 @@ it("cart count", () => {
 });
 it("account button when signed in", () => {
   renderWithStore(header, { preloadedState: signedIn() });
-  const button = screen.getByRole("button", { name: "Hello, Ahmed" });
+  const button = screen.getByRole("button", { name: "Account menu, Ahmed" });
   expect(within(button).getByText("A")).toBeInTheDocument();
-  // named by the text it shows (the avatar letter is hidden), not an aria-label
+  // named by its own text (the avatar letter is hidden), not an aria-label
   expect(button).not.toHaveAttribute("aria-label");
-  expect(within(button).getByText("Hello, Ahmed")).toBeVisible();
+  expect(within(button).getByText("Ahmed")).toBeVisible();
+  expect(within(button).queryByText(/Hello/)).toBeNull();
 });
 it("long names truncate but keep their full name", () => {
   const seed = signedIn();
   seed.accounts.find(({ id }) => id === "acc-ahmed")!.name = "Abdelrahman Elhosiny Ali";
   renderWithStore(header, { preloadedState: seed });
-  expect(screen.getByRole("button", { name: "Hello, Abdelrahman Elhosiny Ali" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Account menu, Abdelrahman Elhosiny Ali" })).toBeInTheDocument();
   expect(screen.getByTitle("Abdelrahman Elhosiny Ali")).toHaveClass("truncate");
 });
-it("the theme switch left the header", () => {
+it("the theme switch in the bar changes light and dark", async () => {
+  const user = userEvent.setup();
   renderWithStore(header);
-  expect(screen.queryByRole("checkbox", { name: "Dark mode" })).toBeNull();
+  const input = screen.getByRole("checkbox", { name: "Dark mode" });
+  expect(input).not.toBeChecked();
+  await user.click(input);
+  expect(input).toBeChecked();
+  expect(document.documentElement.dataset.theme).toBe("dark");
+  // its icons are part of it
+  await user.click(screen.getByTestId("DarkModeOutlinedIcon"));
+  expect(document.documentElement.dataset.theme).toBe("light");
 });
 it("scope follows category links and resets away from a category", async () => {
   const user = userEvent.setup();

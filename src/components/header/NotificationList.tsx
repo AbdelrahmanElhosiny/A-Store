@@ -1,11 +1,12 @@
 import { Link } from "react-router-dom";
-import { Menu, MenuItem } from "@mui/material";
+import { Fade, Menu, MenuItem } from "@mui/material";
 import styled from "@emotion/styled";
 import useSide from "../../hooks/useSide";
 import { AppNotification } from "../../features/notifications";
 import { formatDateTime } from "../../utils/formatWhen";
 import { color } from "../../styles/tokens";
 import font from "../../styles/font";
+import { MENU_FADE, hideUntilPlaced } from "./headerStyles";
 import useReturnFocus from "./useReturnFocus";
 
 interface Props {
@@ -21,6 +22,7 @@ const NotificationList: React.FC<Props> = ({ anchorEl, items, onClose, onExited 
   return (
     <Holder
       anchorEl={anchorEl} open={Boolean(anchorEl)} disableRestoreFocus
+      TransitionComponent={Fade} transitionDuration={MENU_FADE}
       anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
       transformOrigin={{ vertical: "top", horizontal: "right" }}
       // The controlled id belongs to the actual menu list, not the modal wrapper.
@@ -47,6 +49,7 @@ const NotificationList: React.FC<Props> = ({ anchorEl, items, onClose, onExited 
   );
 };
 const Holder = styled(Menu)`
+  ${hideUntilPlaced}
   .MuiMenuItem-root {
     flex-direction: column;
     align-items: flex-start;

@@ -59,7 +59,7 @@ describe("mode sessions across navigation", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Log out" }));
     await screen.findByRole("heading", { name: "Pick your store" });
     await user.click(header().getByRole("link", { name: "Switch to shopping" }));
-    await inHeader("button", "Hello, Ahmed");
+    await inHeader("button", "Account menu, Ahmed");
     expect(reloaded.store.getState().session).toMatchObject({ buyerId: "acc-ahmed", sellerId: null });
     const buyer = reloaded.store.getState().accounts.find(({ id }) => id === "acc-ahmed");
     expect(buyer?.role === "buyer" && buyer.cart).toEqual(cart);

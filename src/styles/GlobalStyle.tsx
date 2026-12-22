@@ -2,7 +2,7 @@ import { Global, css } from "@emotion/react";
 import { navHeight } from "./navHeight";
 import { media } from "./breakpoints";
 import size from "./size";
-import { Mode, Palette, palettes, fontMono, fontSans } from "./theme";
+import { Mode, Palette, badge, barFill, palettes, fontMono, fontSans } from "./theme";
 import { color } from "./tokens";
 import { visuallyHidden } from "./visuallyHidden";
 
@@ -36,6 +36,13 @@ const style = css`
   :root {
     ${modeVars("light", palettes.light)}
 
+    /* number badges in the top bar, the same in both modes */
+    --color-badge: ${badge.box};
+    --color-on-badge: ${badge.text};
+    --color-fill-bell: ${barFill.bell};
+    --color-fill-saved: ${barFill.saved};
+    --color-fill-cart: ${barFill.cart};
+
     /* fonts */
     --font-sans: ${fontSans};
     --font-mono: ${fontMono};
@@ -57,6 +64,11 @@ const style = css`
 
     /* layout */
     --page-gutter: clamp(16px, 4vw, 48px);
+    /* The right gutter, less the scrollbar when there is one (100vw counts
+       it, 100% doesn't). Content then ends at the same spot on short and long
+       pages, while backgrounds still reach the edge. Only for the padding of
+       full-width blocks: 100% is the parent's width. */
+    --page-gutter-end: max(8px, calc(var(--page-gutter) - (100vw - 100%)));
     --nav-height: ${navHeight("sell", false)}px;
 
     /* sharp edges: square corners, hard shadows */
@@ -88,6 +100,17 @@ const style = css`
     font-family: var(--font-sans);
     /* clip, not hidden: hidden would break the sticky navbar */
     overflow-x: clip;
+  }
+
+  /* An open MUI menu or dialog hides the page's scrollbar (inline styles on
+     body), and the page jumps wider. With a mouse the bar takes up room, so it
+     stays; touch screens have no such bar and keep MUI's scroll lock. */
+  @media (hover: hover) and (pointer: fine) {
+    body {
+      overflow-x: clip !important;
+      overflow-y: visible !important;
+      padding-right: 0 !important;
+    }
   }
 
   h1 {

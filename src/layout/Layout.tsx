@@ -197,7 +197,11 @@ const Holder = styled.div`
     &:focus {
       outline: none;
     }
-    padding: var(--space-l) var(--page-gutter) var(--space-xxl);
+    padding: var(--space-l) var(--page-gutter-end) var(--space-xxl) var(--page-gutter);
+  }
+  /* here 100% is the window without the 200px sidebar */
+  .with-sidebar > .main-component {
+    padding-right: max(8px, calc(var(--page-gutter) - (100vw - 200px - 100%)));
   }
 
   footer {
@@ -210,7 +214,7 @@ const Holder = styled.div`
     align-items: center;
     justify-content: space-between;
     gap: var(--space-s) var(--space-l);
-    padding: var(--space-m) var(--page-gutter);
+    padding: var(--space-m) var(--page-gutter-end) var(--space-m) var(--page-gutter);
     font-size: 0.9em;
 
     .footer-heading { ${font.Bold} font-size: 0.9rem; margin: 0 0 var(--space-m); }

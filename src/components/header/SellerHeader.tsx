@@ -1,15 +1,16 @@
 import { Suspense } from "react";
 import { Link } from "react-router-dom";
 import styled from "@emotion/styled";
-import { IconButton } from "@mui/material";
+import { IconButton, useMediaQuery } from "@mui/material";
 import MenuIcon from "@mui/icons-material/Menu";
 import SVG from "../../assets/svg";
 import { useAppSelector } from "../../app/hooks";
 import { selectActiveStore } from "../../features/selectors";
 import { ROUTES } from "../../constant/routes";
-import { media } from "../../styles/breakpoints";
+import { BREAKPOINT, media } from "../../styles/breakpoints";
 import useIsPhone from "../../hooks/useIsPhone";
 import ModeSwitch from "../ModeSwitch";
+import ThemeSwitch from "../ThemeSwitch";
 import HeaderSearch from "./HeaderSearch";
 import AccountMenu from "./AccountMenu";
 import NotificationBell from "./NotificationBell";
@@ -20,17 +21,20 @@ import useHeaderMenu, { HeaderMenuDrawer, HeaderResetDialog } from "./useHeaderM
 const SellerHeader: React.FC = () => {
   const store = useAppSelector(selectActiveStore);
   const isPhone = useIsPhone();
+  // below wide screens the short switch leaves the search box room to type
+  const isSwitchShort = useMediaQuery(`(max-width: ${BREAKPOINT.shortSwitch}px)`);
   const menu = useHeaderMenu(isPhone);
   const { isLoginOpen, hasOpened, openLogin, closeLogin, onLoginExited } = useHeaderLogin();
   return <>
     <Holder className={isPhone ? "phone seller" : undefined}>
-      {isPhone && <IconButton edge="start" ref={menu.menuButtonRef} aria-label="Open menu"
+      {isPhone && <IconButton className="menu-button" edge="start" ref={menu.menuButtonRef} aria-label="Open menu"
         aria-expanded={menu.isMenuOpen} aria-controls="site-menu" onClick={menu.openMenu}><MenuIcon /></IconButton>}
       <Link className="logo" to={ROUTES.seller} aria-label="A-Store seller centre home"><SVG.Icons.logo />{!isPhone && "Seller centre"}</Link>
       {!isPhone && store && <span className="truncate" title={store.name}>{store.name}</span>}
+      <ModeSwitch compact={isSwitchShort} />
       {!isPhone && store ? <HeaderSearch mode="seller" /> : <span className="spacer" />}
+      {!isPhone && <><ThemeSwitch className="theme-switch" /><span className="divider" /></>}
       <NotificationBell />
-      <ModeSwitch compact={isPhone} />
       <AccountMenu compact onLogIn={openLogin} getLogoutTarget={isPhone ? () => menu.menuButtonRef.current : undefined} />
     </Holder>
     {menu.hasOpened && <Suspense fallback={null}><HeaderMenuDrawer open={menu.isMenuOpen} onClose={menu.closeMenu}

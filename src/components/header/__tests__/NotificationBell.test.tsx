@@ -41,11 +41,11 @@ it("buyer bell in row 1", () => {
   renderWithStore(buyerHeader, { preloadedState: signedIn() });
   const button = bell("Notifications, 2 unread");
   inOrder([
-    button,
     screen.getByRole("link", { name: "Switch to selling" }),
-    screen.getByRole("button", { name: "Hello, Ahmed" }),
+    button,
     screen.getByRole("link", { name: "Saved, 2 items" }),
     screen.getByRole("link", { name: "Cart, 0 items" }),
+    screen.getByRole("button", { name: "Account menu, Ahmed" }),
   ]);
   expect(button.querySelector(".MuiBadge-badge")?.textContent).toBe("2");
   expect(button).toHaveAttribute("id", "notifications-button");
@@ -59,9 +59,9 @@ it("buyer bell in row 1", () => {
   const mode = screen.getByRole("link", { name: "Sell, switch to selling" });
   inOrder([
     screen.getByRole("link", { name: "A-Store home" }),
-    bell("Notifications, 2 unread"), mode,
-    screen.getByRole("button", { name: "Hello, Ahmed" }),
+    mode, bell("Notifications, 2 unread"),
     screen.getByRole("link", { name: "Cart, 0 items" }),
+    screen.getByRole("button", { name: "Account menu, Ahmed" }),
   ]);
   expect(mode.textContent).toBe("Sell");
 });
@@ -91,7 +91,8 @@ it("opening marks read but keeps New until closed", async () => {
   await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
   expect(button).toHaveAccessibleName("Notifications");
   expect(button.querySelector(".MuiBadge-badge")).toBeNull();
-  expect(button).toHaveFocus();
+  // focus comes back once the fade-out has finished
+  await waitFor(() => expect(button).toHaveFocus());
   expect(button).toHaveAttribute("aria-expanded", "false");
 
   await user.click(button);
@@ -105,8 +106,8 @@ it("seller bell", async () => {
   const button = bell("Notifications, 2 unread");
   const mode = screen.getByRole("link", { name: "Switch to shopping" });
   const account = screen.getByRole("button", { name: "Account menu, Mona" });
-  inOrder([button, mode, account]);
-  expect(mode.nextElementSibling).toBe(account);
+  inOrder([mode, button, account]);
+  expect(button.nextElementSibling).toBe(account);
   await user.click(button);
   const menu = await screen.findByRole("menu");
   const [first] = within(menu).getAllByRole("menuitem");

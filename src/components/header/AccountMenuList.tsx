@@ -1,6 +1,6 @@
 import useReturnFocus from "./useReturnFocus";
 import { Link } from "react-router-dom";
-import { Menu } from "@mui/material";
+import { Fade, Menu } from "@mui/material";
 import { MenuItem } from "@mui/material";
 import { Divider } from "@mui/material";
 import styled from "@emotion/styled";
@@ -9,7 +9,7 @@ import useSide from "../../hooks/useSide";
 import { ROUTES } from "../../constant/routes";
 import { color } from "../../styles/tokens";
 import font from "../../styles/font";
-import ThemeMenuItem from "./ThemeMenuItem";
+import { MENU_FADE, hideUntilPlaced } from "./headerStyles";
 
 interface Props {
   anchorEl: HTMLElement | null;
@@ -31,6 +31,7 @@ const AccountMenuList: React.FC<Props> = ({ anchorEl, onClose, onLogIn, getLogou
   return (
     <Holder
       anchorEl={anchorEl} open={Boolean(anchorEl)} disableRestoreFocus
+      TransitionComponent={Fade} transitionDuration={MENU_FADE}
       // The controlled id belongs to the actual menu list, not the modal wrapper.
       MenuListProps={{ id: "account-menu", "aria-labelledby": "account-button" }}
       slotProps={{ paper: { className: side, sx: { borderRadius: 0, boxShadow: "var(--shadow-2)" } } }}
@@ -49,12 +50,12 @@ const AccountMenuList: React.FC<Props> = ({ anchorEl, onClose, onLogIn, getLogou
         </MenuItem>,
       ]}
       {isSignedIn && <Divider role="separator" />}
-      <ThemeMenuItem />
       {isSignedIn && <MenuItem className="secondary" onClick={() => { focus.remember(getLogoutTarget ? getLogoutTarget() : anchorEl); onClose(); logOut(); }}>Log out</MenuItem>}
     </Holder>
   );
 };
 const Holder = styled(Menu)`
+  ${hideUntilPlaced}
   .primary { ${font.Bold} }
   .secondary { color: ${color.fgMuted}; font-size: 0.875rem; }
 `;

@@ -64,6 +64,13 @@ const palettes = {
 };
 type Palette = (typeof palettes)[Mode];
 
+// The top bar's number badges: the bright yellow in both modes, since the
+// light mode's own yellow is too dark to stand out on the coloured bar.
+const badge = { box: colorD.yellowB, text: colorD.bg };
+// What the bar's icons fill with on hover, each to suit its subject. The
+// heart's pink isn't Gruvbox's: its own pink is the selling side's colour.
+const barFill = { bell: colorD.redB, saved: "#f28fa9", cart: colorD.greenB };
+
 const fontSans =
   '"Geist Variable", system-ui, -apple-system, "Segoe UI", sans-serif';
 const fontMono =
@@ -129,5 +136,5 @@ const createAppTheme = (side: Side, mode: Mode): Theme => {
 };
 
 export type { Mode, Side, Palette };
-export { palettes, fontSans, fontMono };
+export { palettes, badge, barFill, fontSans, fontMono };
 export default createAppTheme;

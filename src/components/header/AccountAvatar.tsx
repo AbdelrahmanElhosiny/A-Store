@@ -3,7 +3,7 @@ import font from "../../styles/font";
 import { color as tokens } from "../../styles/tokens";
 
 const AccountAvatar: React.FC<{ letter: string; color: string; size?: number }> = ({ letter, color, size = 32 }) => (
-  <Holder aria-hidden="true" style={{ backgroundColor: color, width: size, height: size }}>
+  <Holder className="avatar" aria-hidden="true" style={{ backgroundColor: color, width: size, height: size }}>
     {letter.toUpperCase()}
   </Holder>
 );

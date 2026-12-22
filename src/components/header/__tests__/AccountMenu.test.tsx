@@ -19,7 +19,7 @@ const signedIn = () => {
   seed.session.sellerId = "acc-mona";
   return seed;
 };
-const items = (menu: HTMLElement) => Array.from(menu.querySelectorAll('[role="menuitem"], [role="menuitemcheckbox"], [role="separator"]'));
+const items = (menu: HTMLElement) => Array.from(menu.querySelectorAll('[role="menuitem"], [role="separator"]'));
 
 it("logged out", async () => {
   const user = userEvent.setup();
@@ -29,7 +29,7 @@ it("logged out", async () => {
   const menu = await screen.findByRole("menu");
   expect(button).toHaveAttribute("aria-expanded", "true");
   expect(button).toHaveAttribute("aria-controls", menu.id);
-  expect(items(menu).map((item) => item.textContent)).toEqual(["Log in", "New here? Create an account", "Dark mode"]);
+  expect(items(menu).map((item) => item.textContent)).toEqual(["Log in", "New here? Create an account"]);
   expect(within(menu).getByRole("menuitem", { name: "New here? Create an account" })).toHaveAttribute("href", "/sign-up");
   await user.click(within(menu).getByRole("menuitem", { name: "Log in" }));
   expect(await screen.findByRole("dialog", { name: "Log in" })).toBeInTheDocument();
@@ -38,37 +38,25 @@ it("logged out", async () => {
 it("logged in", async () => {
   const user = userEvent.setup();
   renderWithStore(header, { preloadedState: signedIn() });
-  await user.click(screen.getByRole("button", { name: "Hello, Ahmed" }));
+  await user.click(screen.getByRole("button", { name: "Account menu, Ahmed" }));
   const menu = await screen.findByRole("menu");
   expect(items(menu).map((item) => item.getAttribute("role") === "separator" ? "separator" : item.textContent))
-    .toEqual(["Your account", "Orders", "Addresses", "Payment methods", "separator", "Dark mode", "Log out"]);
+    .toEqual(["Your account", "Orders", "Addresses", "Payment methods", "separator", "Log out"]);
   const links = [
     ["Your account", "/account"], ["Orders", "/account/orders"],
     ["Addresses", "/account/addresses"], ["Payment methods", "/account/payments"],
   ];
   links.forEach(([name, href]) => expect(within(menu).getByRole("menuitem", { name })).toHaveAttribute("href", href));
   expect(within(menu).getByRole("menuitem", { name: "Your account" })).toHaveClass("primary");
-  expect(within(menu).getByRole("menuitemcheckbox", { name: "Dark mode" })).toHaveClass("secondary");
   expect(within(menu).getByRole("menuitem", { name: "Log out" })).toHaveClass("secondary");
 });
 it("log out signs out of buyer mode only", async () => {
   const user = userEvent.setup();
   const { store } = renderWithStore(header, { preloadedState: signedIn() });
-  await user.click(screen.getByRole("button", { name: "Hello, Ahmed" }));
+  await user.click(screen.getByRole("button", { name: "Account menu, Ahmed" }));
   await user.click(await screen.findByRole("menuitem", { name: "Log out" }));
   expect(store.getState().session).toMatchObject({ buyerId: null, sellerId: "acc-mona" });
   expect(screen.getByRole("button", { name: "Log in" })).toBeInTheDocument();
-});
-it("Dark mode toggles and keeps the menu open", async () => {
-  const user = userEvent.setup();
-  renderWithStore(header);
-  await user.click(screen.getByRole("button", { name: "Log in" }));
-  const theme = await screen.findByRole("menuitemcheckbox", { name: "Dark mode" });
-  expect(theme).toHaveAttribute("aria-checked", "false");
-  await user.click(theme);
-  expect(theme).toHaveAttribute("aria-checked", "true");
-  expect(document.documentElement.dataset.theme).toBe("dark");
-  expect(screen.getByRole("menu")).toBeInTheDocument();
 });
 it("keyboard: arrows, Escape, Tab", async () => {
   const user = userEvent.setup();
@@ -78,22 +66,20 @@ it("keyboard: arrows, Escape, Tab", async () => {
   await user.keyboard("{Enter}");
   const first = await screen.findByRole("menuitem", { name: "Log in" });
   await waitFor(() => expect(first).toHaveFocus());
-  await user.keyboard("{ArrowDown}{ArrowDown}");
-  const theme = screen.getByRole("menuitemcheckbox", { name: "Dark mode" });
-  expect(theme).toHaveFocus();
+  await user.keyboard("{ArrowDown}");
+  expect(screen.getByRole("menuitem", { name: "New here? Create an account" })).toHaveFocus();
   await user.keyboard("{ArrowDown}");
   expect(first).toHaveFocus();
-  await user.keyboard("{ArrowDown}{ArrowDown} ");
-  expect(theme).toHaveAttribute("aria-checked", "true");
   await user.keyboard("{Escape}");
   await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
-  expect(button).toHaveFocus();
+  // focus comes back once the fade-out has finished
+  await waitFor(() => expect(button).toHaveFocus());
   expect(button).toHaveAttribute("aria-expanded", "false");
   await user.keyboard("{Enter}");
   await screen.findByRole("menu");
   await user.tab();
   await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
-  expect(button).toHaveFocus();
+  await waitFor(() => expect(button).toHaveFocus());
   expect(button).toHaveAttribute("aria-expanded", "false");
 });
 it("menu paper carries the mode class", async () => {
@@ -119,7 +105,7 @@ it("login Escape returns focus to the account button", async () => {
 it("logout returns focus to the account button", async () => {
   const user = userEvent.setup();
   renderWithStore(header, { preloadedState: signedIn() });
-  const button = screen.getByRole("button", { name: "Hello, Ahmed" });
+  const button = screen.getByRole("button", { name: "Account menu, Ahmed" });
   await user.click(button);
   const menu = await screen.findByRole("menu");
   const removed = waitForElementToBeRemoved(menu);
@@ -140,7 +126,7 @@ it("account links leave focus on the new page after the menu exits", async () =>
     <Route path={ROUTES.home} element={<h2>Home</h2>} />
     <Route path={ROUTES.accountOrders} element={<Destination />} />
   </Routes></>, { preloadedState: signedIn() });
-  const button = screen.getByRole("button", { name: "Hello, Ahmed" });
+  const button = screen.getByRole("button", { name: "Account menu, Ahmed" });
   await user.click(button);
   const menu = await screen.findByRole("menu");
   const removed = waitForElementToBeRemoved(menu);

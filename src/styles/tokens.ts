@@ -12,6 +12,13 @@ const color = {
   green: "var(--color-green)",
   yellow: "var(--color-yellow)",
   orange: "var(--color-orange)",
+  // the top bar's number badges, the same in both modes
+  badge: "var(--color-badge)",
+  onBadge: "var(--color-on-badge)",
+  // the top bar's icons on hover
+  fillBell: "var(--color-fill-bell)",
+  fillSaved: "var(--color-fill-saved)",
+  fillCart: "var(--color-fill-cart)",
   sell: "var(--sell-color)",
   buy: "var(--buy-color)",
   // the current side's accent (set by the .sell / .buy class)
