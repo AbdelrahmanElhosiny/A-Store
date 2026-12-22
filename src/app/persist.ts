@@ -1,5 +1,6 @@
 import { SEED_IMAGES } from "../seed/images";
 import { SeedData } from "../seed/buildSeed";
+import { isTourStepId } from "../features/tour/stepIds";
 import { NO_TOUR } from "../features/tour/tourSlice";
 import type { TourPlace, TourState } from "../features/types";
 
@@ -102,6 +103,13 @@ const isTour = (tour: unknown): tour is TourState => {
   );
 };
 
+// A place at a step this version doesn't know is dropped; the answers about
+// the popup are kept.
+const readTour = (tour: unknown): TourState => {
+  if (!isTour(tour)) return NO_TOUR;
+  return tour.place && !isTourStepId(tour.place.step) ? { ...tour, place: null } : tour;
+};
+
 // A saved string as the app's data, or undefined when it's broken or from
 // an older version. Used on load and for another tab's saves.
 export const parseSaved = (raw: string): PersistedState | undefined => {
@@ -119,7 +127,7 @@ export const parseSaved = (raw: string): PersistedState | undefined => {
       items,
       orders,
       reviews: reviews ?? [],
-      tour: isTour(tour) ? tour : NO_TOUR,
+      tour: readTour(tour),
     };
   } catch {
     return undefined;

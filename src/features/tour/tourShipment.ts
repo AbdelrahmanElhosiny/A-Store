@@ -1,6 +1,7 @@
 import { Order, Shipment, TourPlace } from "../types";
 
 export const TOUR_STORE_ID = "store-tick-tock";
+export const TOUR_SELLER_ID = "acc-mona";
 export const TOUR_BUYER_ID = "acc-ahmed";
 
 // The shipment the saved tour is waiting for the visitor to send: Tick &

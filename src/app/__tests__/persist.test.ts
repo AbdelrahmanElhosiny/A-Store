@@ -130,7 +130,7 @@ describe("saved data", () => {
     const places = [
       null,
       { step: "intro-sides", startedAt: 7 },
-      { step: "buy-cart", startedAt: 7, itemId: "item-x", priceWas: 40, orderId: "order-x" },
+      { step: "open-cart", startedAt: 7, itemId: "item-x", priceWas: 40, orderId: "order-x" },
     ];
     for (const place of places) {
       const tour = { place, isDone: true, isMuted: true, quietSince: 9 };
@@ -161,6 +161,13 @@ describe("saved data", () => {
       expect(loaded).toEqual({ state: seed, droppedOld: false });
       expect("tour" in loaded.state!.session).toBe(false);
     }
+  });
+
+  it("drops a place at a step this version doesn't know, and keeps the answers", () => {
+    const seed = buildSeed(0);
+    const tour = { place: { step: "buy-cart", startedAt: 7 }, isDone: true, isMuted: true, quietSince: 9 };
+    saveState({ ...seed, tour });
+    expect(loadState()).toEqual({ state: { ...seed, tour: { ...tour, place: null } }, droppedOld: false });
   });
 
   it("a malformed tour loads as never asked, and the rest of the save is kept", () => {
