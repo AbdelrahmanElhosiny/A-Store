@@ -210,7 +210,7 @@ const Holder = styled.div`
     }
   }
 
-  .placeholder {
+  .picture > .placeholder {
     ${font.ItalicBold}
     position: absolute;
     inset: 0;
@@ -239,7 +239,8 @@ const Holder = styled.div`
     }
   }
 
-  .stock {
+  /* > : the cards further down the page have a .stock and .description too */
+  .info > p > .stock {
     ${font.Bold}
     display: inline-block;
     font-size: 0.85rem;
@@ -260,7 +261,7 @@ const Holder = styled.div`
     }
   }
 
-  .description {
+  .info > .description {
     color: ${color.fgMuted};
     line-height: 1.5;
     overflow-wrap: anywhere;
@@ -291,6 +292,9 @@ const Holder = styled.div`
     align-self: stretch;
     max-width: 360px;
     margin-top: var(--space-s);
+
+    /* as tall as the Save button next to it */
+    .stepper-in { height: auto; }
   }
 
   /* -------- customer reviews -------- */

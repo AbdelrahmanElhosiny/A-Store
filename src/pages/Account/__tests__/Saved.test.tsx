@@ -37,7 +37,7 @@ const cards = () => screen.getAllByRole("article");
 it("lists saved products", async () => {
   renderAs("acc-ahmed");
   expect(await screen.findByRole("heading", { name: "Saved", level: 2 })).toBeInTheDocument();
-  expect(document.title).toBe("Saved · A-Store");
+  await waitFor(() => expect(document.title).toBe("Saved · A-Store"));
   expect(cards().map((card) => within(card).getByRole("heading", { level: 3 }).textContent))
     .toEqual(["Diver watch, steel", "Linen throw blanket"]);
   expect(within(cards()[1]).getAllByText("Sold out").length).toBeGreaterThan(0);

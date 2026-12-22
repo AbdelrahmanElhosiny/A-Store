@@ -41,7 +41,8 @@ const Holder = styled.div`
   align-items: start;
   gap: var(--space-xl);
 
-  ul {
+  /* > nav: the pages inside have lists and links of their own */
+  > nav ul {
     display: flex;
     flex-direction: column;
     margin: 0;
@@ -50,7 +51,7 @@ const Holder = styled.div`
     border-left: 1px solid ${color.bg2};
   }
 
-  a {
+  > nav a {
     ${font.Regular}
     display: block;
     padding: var(--space-s) var(--space-m);
@@ -79,14 +80,14 @@ const Holder = styled.div`
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-l);
 
-    ul {
+    > nav ul {
       flex-direction: row;
       flex-wrap: wrap;
       gap: var(--space-s);
       border-left: none;
     }
 
-    a {
+    > nav a {
       margin-left: 0;
       padding: var(--space-xs) var(--space-s);
       font-size: 0.9rem;

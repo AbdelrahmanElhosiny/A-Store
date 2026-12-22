@@ -78,6 +78,7 @@ const Holder = styled.section`
     display: flex;
     flex-direction: column;
     gap: var(--space-xs);
+    box-sizing: border-box; /* or the padding pushes it past its cell */
     height: 100%;
     padding: var(--space-m);
     background-color: ${color.bg1};

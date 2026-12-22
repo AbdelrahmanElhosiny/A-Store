@@ -218,7 +218,9 @@ const Holder = styled.div`
   flex-direction: column;
   gap: var(--space-m);
 
-  .head {
+  /* child selectors: a product card has its own .body, and a plain .body here
+     would restyle it whenever this page's styles load after the card's */
+  > .head {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -230,17 +232,17 @@ const Holder = styled.div`
     }
   }
 
-  .count {
+  > .head > .count {
     margin: 0;
     color: ${color.fgMuted};
   }
 
   /* the sort sits at the end of the row */
-  .head > .MuiFormControl-root {
+  > .head > .MuiFormControl-root {
     margin-left: auto;
   }
 
-  .body {
+  > .body {
     display: grid;
     grid-template-columns: 240px minmax(0, 1fr);
     gap: var(--space-l);
@@ -251,19 +253,19 @@ const Holder = styled.div`
     }
   }
 
-  .grid {
+  > .body > .results > .grid {
     position: relative; /* for the leaving card (popLayout) */
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
     gap: var(--space-l);
   }
   /* the card fills its cell, so cards in a row stay the same height */
-  .cell {
+  > .body > .results > .grid > .cell {
     display: grid;
   }
 
   /* phones: the button stays at the bottom of the screen */
-  .sheet-bar {
+  > .sheet-bar {
     position: sticky;
     bottom: 0;
     z-index: 1;

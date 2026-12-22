@@ -153,7 +153,7 @@ const OrderDetails: React.FC<{ order: Order }> = ({ order }) => {
       </header>
 
       {placedNumber === order.number && (
-        <div className="placed" role="status">
+        <div className="placed-banner" role="status">
           <span className="placed-icon" aria-hidden="true">
             <CheckIcon />
           </span>
@@ -416,7 +416,8 @@ const Holder = styled.section`
   max-width: 800px;
 
   /* -------- just placed -------- */
-  .placed {
+  /* not .placed: that is also a shipment's status class */
+  .placed-banner {
     display: flex;
     align-items: flex-start;
     gap: var(--space-m);

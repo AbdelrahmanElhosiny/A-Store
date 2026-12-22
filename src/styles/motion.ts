@@ -8,13 +8,24 @@ import whenIdle from "../utils/whenIdle";
 // new items and pages simply appear.
 let isMotionReady = false;
 
-const loadMotionFeatures = () =>
+const load = () =>
   whenIdle()
     .then(() => import("./motionFeatures"))
     .then((mod) => {
       isMotionReady = true;
       return mod.default;
     });
+
+// Asked for again by each layout (buying, selling), but waited for once:
+// a second wait would keep the new side's page hidden until it ended.
+let features: ReturnType<typeof load> | null = null;
+const loadMotionFeatures = () => {
+  features ??= load().catch((error) => {
+    features = null; // the next layout tries again
+    throw error;
+  });
+  return features;
+};
 
 // an item in a list or grid: pops in and out, slides when its neighbours change
 const listItem = () => ({
