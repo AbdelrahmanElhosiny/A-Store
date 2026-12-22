@@ -217,14 +217,16 @@ describe("two tabs", () => {
       stops.push(stopCrossTabSync);
       appStore.dispatch(flag);
       appStore.dispatch(startTour({ at: 5 }));
-      takeOneFromStock(appStore);
+      const { id } = takeOneFromStock(appStore);
       appStore.dispatch(resetDemoData(Date.now()));
 
       // no timers advanced: another tab must never see the key empty
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
       expect(saved.tour).toEqual({ ...NO_TOUR, ...kept });
-      expect(saved.items).toHaveLength(appStore.getState().items.length);
-      expect(stockOf(appStore, stockedItem(appStore).id)).toBe(stockedItem(setupStore(buildSeed(0))).stockNum);
+      // the seed's stock, not the one taken before the reset
+      expect(saved.items.find((item: { id: string }) => item.id === id).stockNum).toBe(
+        stockOf(setupStore(buildSeed(0)), id),
+      );
       vi.advanceTimersByTime(1_000);
       expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null")).toEqual(saved);
       vi.useRealTimers();

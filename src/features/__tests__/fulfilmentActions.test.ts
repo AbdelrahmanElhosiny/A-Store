@@ -16,7 +16,7 @@ import { addOrder } from "../ordersSlice";
 import { logOut } from "../sessionSlice";
 import { NO_TOUR, finishTour } from "../tour/tourSlice";
 import { effectiveStatus } from "../shipmentStatus";
-import { Shipment, TourPlace } from "../types";
+import { Order, Shipment, TourPlace } from "../types";
 import { liveOrder, sellerState } from "../../test/sellerState";
 
 const NOW = Date.UTC(2026, 10, 13, 12);
@@ -147,8 +147,8 @@ describe("runAutoShip", () => {
     expect(store.dispatch(runAutoShip(NOW))).toBe(0);
   });
 
-  // Two new Tick & Tock orders of the same watch and one of the other store's
-  // products in the tour's order, all due
+  // The tour's order (a Tick & Tock watch and the other store's backpack) and
+  // another new Tick & Tock order of a different item, all due
   const tourOrders = () => {
     const carryCo = {
       storeId: "store-carry-co",
@@ -203,6 +203,26 @@ describe("runAutoShip", () => {
   it("a place without the product, or started after the order, holds nothing back", () => {
     expect(autoShipWith({ step: "intro-sides", startedAt: NOW - 60_000 }).moved).toBe(3);
     expect(autoShipWith({ ...place, startedAt: NOW - 40_000 }).moved).toBe(3);
+  });
+
+  // a later order of the tour's own product, by the same buyer unless changed
+  const movedAfterAddingSameProduct = (tourPlace: TourPlace, changes: Partial<Order> = {}) => {
+    const seed = sellerState(null, NOW);
+    const store = setupStore({ ...seed, tour: { ...NO_TOUR, place: tourPlace } });
+    const tours = liveOrder(NOW - 50_000, [{}], { id: "order-tour" });
+    const again = liveOrder(NOW - 40_000, [{}], { id: "order-again", number: "A-10015", ...changes });
+    store.dispatch(addOrder(tours));
+    store.dispatch(addOrder(again));
+    store.dispatch(runAutoShip(NOW + 60_000));
+    return [shipmentRef(tours), shipmentRef(again)].map((ref) => shipmentOf(store, ref).status);
+  };
+
+  it("once the place names its order, another order of the product moves", () => {
+    expect(movedAfterAddingSameProduct({ ...place, orderId: "order-tour" })).toEqual(["placed", "shipped"]);
+  });
+
+  it("before that, another buyer's order of the product moves", () => {
+    expect(movedAfterAddingSameProduct(place, { buyerId: "acc-nour" })).toEqual(["placed", "shipped"]);
   });
 
   it("an order placed at the moment the tour started is the tour's", () => {
