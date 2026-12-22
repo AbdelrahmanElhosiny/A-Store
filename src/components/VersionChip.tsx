@@ -59,6 +59,8 @@ const Holder = styled.aside`
   position: fixed;
   left: var(--space-s);
   bottom: var(--space-s);
+  /* it would sit on what the guided tour lights */
+  html[data-touring] & { visibility: hidden; }
   z-index: 90; /* under the navbar (100) and dialogs */
   display: flex;
   align-items: center;

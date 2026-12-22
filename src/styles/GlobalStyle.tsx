@@ -2,7 +2,7 @@ import { Global, css } from "@emotion/react";
 import { navHeight } from "./navHeight";
 import { media } from "./breakpoints";
 import size from "./size";
-import { Mode, Palette, barFill, palettes, fontMono, fontSans } from "./theme";
+import { Mode, Palette, barFill, palettes, fontMono, fontSans, tourColor } from "./theme";
 import { color } from "./tokens";
 import { visuallyHidden } from "./visuallyHidden";
 
@@ -41,6 +41,10 @@ const style = css`
     --color-fill-bell: ${barFill.bell};
     --color-fill-saved: ${barFill.saved};
     --color-fill-cart: ${barFill.cart};
+
+    /* the guided tour, the same in both modes */
+    --color-tour-light: ${tourColor.light};
+    --color-tour-grey: ${tourColor.grey};
 
     /* fonts */
     --font-sans: ${fontSans};

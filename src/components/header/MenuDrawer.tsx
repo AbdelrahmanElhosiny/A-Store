@@ -6,6 +6,7 @@ import { useAppSelector } from "../../app/hooks";
 import { CATEGORIES } from "../../constant/categories";
 import { ROUTES } from "../../constant/routes";
 import { selectActiveStore, selectSavedCount } from "../../features/selectors";
+import { selectIsTourShown } from "../../features/tour/tourSlice";
 import useAuth from "../../hooks/useAuth";
 import useSide from "../../hooks/useSide";
 import font from "../../styles/font";
@@ -29,6 +30,8 @@ const MenuDrawer: React.FC<Props> = ({ open, onClose, onLogIn, onResetDemo, onEx
   const { activeAccount, activeName, isSignedIn, logOut } = useAuth();
   const store = useAppSelector(selectActiveStore);
   const savedCount = useAppSelector(selectSavedCount);
+  // the tour's card is outside the menu, and must be reachable
+  const isTourShown = useAppSelector(selectIsTourShown);
   const navigate = () => onClose("navigation");
   const buyer = role === "buyer";
   const accountLinks = buyer ? [
@@ -40,7 +43,8 @@ const MenuDrawer: React.FC<Props> = ({ open, onClose, onLogIn, onResetDemo, onEx
 
   return <Holder SlideProps={{ onExited }} anchor="left" open={open} disableRestoreFocus
     onClose={() => onClose("user")}
-    PaperProps={{ id: "site-menu", className: side, "aria-label": "Menu", role: "dialog", "aria-modal": true }}>
+    PaperProps={{ id: "site-menu", className: side, "aria-label": "Menu", role: "dialog",
+      "aria-modal": isTourShown ? undefined : true }}>
     <IconButton className="close" aria-label="Close menu" autoFocus onClick={() => onClose("user")}><CloseIcon /></IconButton>
     <div className="greeting">
       {isSignedIn && activeAccount ? <>

@@ -1,4 +1,4 @@
-import { createTheme, Theme } from "@mui/material";
+import { Components, createTheme, Theme } from "@mui/material";
 import { Shadows } from "@mui/material/styles";
 import colorD from "./colorD";
 import colorL from "./colorL";
@@ -73,6 +73,10 @@ type Palette = (typeof palettes)[Mode];
 // colour, and the cart's parcel brown.
 const barFill = { bell: colorD.redB, saved: "#f28fa9", cart: "#c98d5b" };
 
+// The guided tour greys the whole window in either mode, so its light stays
+// the bright yellow in both.
+const tourColor = { light: colorD.yellowB, grey: "rgb(20 20 20 / 0.68)" };
+
 const fontSans =
   '"Geist Variable", system-ui, -apple-system, "Segoe UI", sans-serif';
 const fontMono =
@@ -88,9 +92,34 @@ const hardShadows = [
 ] as Shadows;
 
 // -----------------
+// While the guided tour shows
+// -----------------
+// Above MUI's dialogs (1300) and toasts (1400)
+const TOUR_LAYER_Z = 1500;
+
+const tourComponents: Components = {
+  // the tour's card must be reachable with a dialog open; the tour keeps
+  // Tab between the lit part and the card itself
+  MuiModal: { defaultProps: { disableEnforceFocus: true } },
+  // a list opened from a lit field reaches past the lit part
+  MuiSelect: { defaultProps: { MenuProps: { style: { zIndex: TOUR_LAYER_Z + 1 } } } },
+  // with no room for the card beside them, dialogs move up and leave it some
+  MuiDialog: {
+    styleOverrides: {
+      container: {
+        "@media (max-width: 1159px)": {
+          alignItems: "flex-start",
+          height: "calc(100% - var(--tour-card-room, 0px))",
+        },
+      },
+    },
+  },
+};
+
+// -----------------
 // MUI theme for one side in one mode
 // -----------------
-const createAppTheme = (side: Side, mode: Mode): Theme => {
+const createAppTheme = (side: Side, mode: Mode, isTourShown = false): Theme => {
   const p = palettes[mode];
   const main = side === "sell" ? p.sell : side === "buy" ? p.buy : p.fg;
 
@@ -133,10 +162,11 @@ const createAppTheme = (side: Side, mode: Mode): Theme => {
       MuiBadge: { styleOverrides: { badge: { borderRadius: 0 } } },
       // hover and focus highlights on icon buttons are square too
       MuiIconButton: { styleOverrides: { root: { borderRadius: 0 } } },
+      ...(isTourShown && tourComponents),
     },
   });
 };
 
 export type { Mode, Side, Palette };
-export { palettes, barFill, fontSans, fontMono };
+export { palettes, barFill, tourColor, fontSans, fontMono, TOUR_LAYER_Z };
 export default createAppTheme;

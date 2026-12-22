@@ -61,6 +61,28 @@ export const TOUR_PARTS: Record<1 | 2 | 3 | 4 | 5 | 6, string> = {
   6: "Wrap up",
 };
 
+// What the card says when a step can't simply go on. The keys are settle.ts's.
+export const TOUR_NOTICES = {
+  "product-gone": "Your product can't be bought any more, so this starts with a new one.",
+  "cart-gone": "The product isn't in the cart any more, so add it again.",
+  "order-gone": "The order is gone, so buy the product again.",
+} as const;
+
+export const TOUR_LOST_TEXT = "What you need for this isn't on the screen. Take me there opens its page.";
+
+export const TOUR_ACCOUNT: Record<TourSide, { title: string; text: string; button: string }> = {
+  seller: {
+    title: "This part is Mona's",
+    text: "The tour runs the store Tick & Tock as Mona.",
+    button: "Use Mona's store",
+  },
+  buyer: {
+    title: "This part is Ahmed's",
+    text: "The tour shops as Ahmed.",
+    button: "Use Ahmed's account",
+  },
+};
+
 // -----------------
 // Reading the context
 // -----------------
@@ -73,7 +95,7 @@ const orderNumber = (c: TourContext) => c.order?.number ?? "";
 
 // as the router matches: any case, with or without a slash at the end
 const plainPath = (path: string) => path.toLowerCase().replace(/\/+$/, "") || "/";
-const isAt = (c: TourContext, path: string) => plainPath(c.pathname) === plainPath(path);
+export const isAt = (c: Pick<TourContext, "pathname">, path: string) => plainPath(c.pathname) === plainPath(path);
 const onSellerSide = (c: TourContext) => isSellerPath(c.pathname);
 const onShopSide = (c: TourContext) => !onSellerSide(c);
 const onItemPage = (c: TourContext) => c.item !== null && isAt(c, ROUTES.product(c.item.id));

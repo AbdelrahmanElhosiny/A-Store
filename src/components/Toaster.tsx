@@ -6,6 +6,7 @@ import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import CloseIcon from "@mui/icons-material/Close";
 import useNotification from "../hooks/useNotification";
+import { TOUR_LAYER_Z } from "../styles/theme";
 import { color } from "../styles/tokens";
 
 const icons = {
@@ -32,7 +33,7 @@ const Toaster = () => {
   };
 
   return (
-    <Snackbar
+    <Place
       key={notification.id}
       open={notification.isOpen}
       onClose={handleClose}
@@ -53,9 +54,26 @@ const Toaster = () => {
           <CloseIcon fontSize="small" />
         </IconButton>
       </Holder>
-    </Snackbar>
+    </Place>
   );
 };
+
+// While the guided tour shows (see useTouringPage), toasts sit above its grey
+// and off its card, and fade while the card moves so they never jump.
+const Place = styled(Snackbar)`
+  html[data-touring] && {
+    z-index: ${TOUR_LAYER_Z + 2};
+    bottom: var(--tour-toast-bottom, 24px);
+    transition: opacity 0.16s;
+  }
+  html[data-touring="moving"] && {
+    opacity: 0;
+    transition-duration: 0.13s;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html[data-touring] && { transition: none; }
+  }
+`;
 
 // inverted colours stand out on either theme; the bar shows the kind
 const Holder = styled.div`

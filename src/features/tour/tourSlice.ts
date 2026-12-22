@@ -81,6 +81,11 @@ const tourViewSlice = createSlice({
   },
 });
 
+// Whether the tour covers this tab's page now. Its place is gone, though the
+// view isn't told, after a reset in another tab.
+export const selectIsTourShown = ({ tour, tourView }: { tour: TourState; tourView: TourView }): boolean =>
+  tourView.mode === "finished" || (tourView.mode === "running" && tour.place !== null);
+
 export const { startTour, continueTour, setTourPlace, finishTour, quietTour, muteTour } =
   tourSlice.actions;
 export const { openTourDialog, closeTourDialog, showTour, showTourFinish, hideTour } =

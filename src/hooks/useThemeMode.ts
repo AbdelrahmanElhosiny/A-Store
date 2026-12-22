@@ -1,4 +1,6 @@
 import { createContext, useContext, useMemo } from "react";
+import { useAppSelector } from "../app/hooks";
+import { selectIsTourShown } from "../features/tour/tourSlice";
 import createAppTheme, { Mode, Side } from "../styles/theme";
 
 type Preference = Mode | "system";
@@ -20,7 +22,8 @@ const useThemeMode = () => {
 // MUI theme for a side (Sell / Buy) in the current mode
 const useSideTheme = (side: Side) => {
   const { mode } = useThemeMode();
-  return useMemo(() => createAppTheme(side, mode), [side, mode]);
+  const isTourShown = useAppSelector(selectIsTourShown);
+  return useMemo(() => createAppTheme(side, mode, isTourShown), [side, mode, isTourShown]);
 };
 
 export type { Preference, ThemeModeValue };

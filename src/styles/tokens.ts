@@ -17,6 +17,9 @@ const color = {
   fillBell: "var(--color-fill-bell)",
   fillSaved: "var(--color-fill-saved)",
   fillCart: "var(--color-fill-cart)",
+  // the guided tour: the lit part's outline, and the grey over the rest
+  tourLight: "var(--color-tour-light)",
+  tourGrey: "var(--color-tour-grey)",
   sell: "var(--sell-color)",
   buy: "var(--buy-color)",
   // the current side's accent (set by the .sell / .buy class)

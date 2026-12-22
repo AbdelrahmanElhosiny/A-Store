@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ThemeProvider } from "@mui/material";
+import { useAppSelector } from "../app/hooks";
+import { selectIsTourShown } from "../features/tour/tourSlice";
 import createAppTheme, { Mode } from "./theme";
 import { Preference, ThemeModeContext } from "../hooks/useThemeMode";
 
@@ -68,7 +70,11 @@ const ThemeModeProvider: React.FC<Props> = ({ children }) => {
     () => ({ mode, preference, setPreference }),
     [mode, preference, setPreference]
   );
-  const neutralTheme = useMemo(() => createAppTheme("neutral", mode), [mode]);
+  const isTourShown = useAppSelector(selectIsTourShown);
+  const neutralTheme = useMemo(
+    () => createAppTheme("neutral", mode, isTourShown),
+    [mode, isTourShown]
+  );
 
   return (
     <ThemeModeContext.Provider value={value}>
