@@ -89,7 +89,7 @@ export const HeaderBar = styled.div`
     svg { width: 2.6em; flex-shrink: 0; overflow: visible; transform-origin: 38% 90%; transition: transform 0.2s; }
     /* the logo's own red is lost on the coloured bar */
     svg * { fill: currentColor; }
-    svg .basket { fill: ${color.badge}; opacity: 0; transition: opacity 0.2s; }
+    svg .basket { fill: ${color.yellow}; opacity: 0; transition: opacity 0.2s; }
     /* hover: the basket fills and the cart tips back */
     @media (hover: hover) {
       &:hover svg { transform: rotate(-12deg); }
@@ -103,8 +103,8 @@ export const HeaderBar = styled.div`
   .MuiBadge-badge {
     top: -2px;
     right: -4px;
-    background: ${color.badge};
-    color: ${color.onBadge};
+    background: ${color.yellow};
+    color: ${color.onYellow};
     box-shadow: 0 0 0 2px ${color.primary};
   }
   /* the other side's colour, outlined so it doesn't blend into the bar */
@@ -147,13 +147,12 @@ export const HeaderBar = styled.div`
   > .bell { --fill: ${color.fillBell}; --move: rotate(14deg); }
   > .saved { --fill: ${color.fillSaved}; --move: scale(1.18); }
   > .cart { --fill: ${color.fillCart}; --move: rotate(-12deg); }
-  > .account { --fill: ${color.badge}; --move: translateY(3px); }
+  > .account { --fill: ${color.yellow}; --move: translateY(3px); }
   /* the usual ring is the bar's own colour */
   > a, > button { &:focus-visible, &.Mui-focusVisible { outline-color: ${color.bg}; } }
   .divider { width: 2px; height: 28px; background: currentColor; opacity: 0.35; }
   > .theme-switch { --track: ${color.bg}; --on: ${color.fg}; }
   > .mode-switch:focus-visible, > .mode-switch.Mui-focusVisible { outline-offset: 4px; }
-  > form:focus-within { outline-color: ${color.bg}; }
   ${media.narrow} { gap: var(--space-s); }
   &.phone {
     gap: var(--space-xs);

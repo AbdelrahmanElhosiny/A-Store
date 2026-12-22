@@ -45,6 +45,10 @@ const Holder = styled.div`
     align-items: center;
     gap: var(--space-m);
     overflow-x: auto;
+    /* room for the focus ring on the end links, which scrolling cuts off */
+    padding-inline: 4px;
+    margin-inline: -4px;
+    scroll-padding-inline: 4px;
     scrollbar-width: none;
     &::-webkit-scrollbar { display: none; }
     white-space: nowrap;

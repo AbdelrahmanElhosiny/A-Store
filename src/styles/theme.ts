@@ -22,6 +22,8 @@ const accessible = {
   // light: greenB / orangeB darkened a little (were 3.6 and 4.5 on bg1)
   greenL: "#66611a",
   orangeL: "#aa3a05",
+  // light: small text on the gold, a step darker than Gruvbox's darkest (4.4)
+  onYellowL: "#161819",
   // dark: cards, nav and dialogs use Gruvbox bg0_s instead of bg1, so the
   // bright accents read better on them (purple 4.8, blue 4.9, grey 4.7;
   // red 3.8, up from 3.4)
@@ -43,6 +45,7 @@ const palettes = {
     onRed: colorD.bgH,
     green: colorD.greenB,
     yellow: colorD.yellowB,
+    onYellow: colorD.bg,
     orange: colorD.orangeB,
     shadow: colorD.bgH,
   },
@@ -58,18 +61,17 @@ const palettes = {
     onRed: colorL.bg,
     green: accessible.greenL,
     yellow: colorL.yellowB,
+    onYellow: accessible.onYellowL,
     orange: accessible.orangeL,
     shadow: colorL.bg3,
   },
 };
 type Palette = (typeof palettes)[Mode];
 
-// The top bar's number badges: the bright yellow in both modes, since the
-// light mode's own yellow is too dark to stand out on the coloured bar.
-const badge = { box: colorD.yellowB, text: colorD.bg };
-// What the bar's icons fill with on hover, each to suit its subject. The
-// heart's pink isn't Gruvbox's: its own pink is the selling side's colour.
-const barFill = { bell: colorD.redB, saved: "#f28fa9", cart: colorD.greenB };
+// What the bar's icons fill with on hover, each to suit its subject. Two
+// aren't Gruvbox's: the heart's pink, as Gruvbox's own is the selling side's
+// colour, and the cart's parcel brown.
+const barFill = { bell: colorD.redB, saved: "#f28fa9", cart: "#c98d5b" };
 
 const fontSans =
   '"Geist Variable", system-ui, -apple-system, "Segoe UI", sans-serif';
@@ -136,5 +138,5 @@ const createAppTheme = (side: Side, mode: Mode): Theme => {
 };
 
 export type { Mode, Side, Palette };
-export { palettes, badge, barFill, fontSans, fontMono };
+export { palettes, barFill, fontSans, fontMono };
 export default createAppTheme;

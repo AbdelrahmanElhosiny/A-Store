@@ -2,7 +2,7 @@ import { Global, css } from "@emotion/react";
 import { navHeight } from "./navHeight";
 import { media } from "./breakpoints";
 import size from "./size";
-import { Mode, Palette, badge, barFill, palettes, fontMono, fontSans } from "./theme";
+import { Mode, Palette, barFill, palettes, fontMono, fontSans } from "./theme";
 import { color } from "./tokens";
 import { visuallyHidden } from "./visuallyHidden";
 
@@ -25,6 +25,7 @@ const modeVars = (mode: Mode, p: Palette) => css`
   --color-on-red: ${p.onRed};
   --color-green: ${p.green};
   --color-yellow: ${p.yellow};
+  --color-on-yellow: ${p.onYellow};
   --color-orange: ${p.orange};
   --color-shadow: ${p.shadow};
 
@@ -36,9 +37,7 @@ const style = css`
   :root {
     ${modeVars("light", palettes.light)}
 
-    /* number badges in the top bar, the same in both modes */
-    --color-badge: ${badge.box};
-    --color-on-badge: ${badge.text};
+    /* the top bar's icons on hover, the same in both modes */
     --color-fill-bell: ${barFill.bell};
     --color-fill-saved: ${barFill.saved};
     --color-fill-cart: ${barFill.cart};

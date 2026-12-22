@@ -26,6 +26,9 @@ const HeaderSearch: React.FC<{ mode: "buyer" | "seller"; showScope?: boolean; cl
     setQuery(onSearch ? new URLSearchParams(search).get("q") ?? "" : "");
   }, [pathname, search]);
   const [scope, setScope] = useState<SearchScope>("all");
+  // Browsers can treat a list opened with the mouse as reached by keyboard,
+  // which would leave it lit after a pick.
+  const [isListByMouse, setIsListByMouse] = useState(false);
   const buyer = mode === "buyer";
 
   // A category page sets the scope; a picked scope stays until the route
@@ -50,7 +53,11 @@ const HeaderSearch: React.FC<{ mode: "buyer" | "seller"; showScope?: boolean; cl
         value={query} onChange={(event) => setQuery(event.target.value)} />
       {buyer && showScope && <>
         <label htmlFor={scopeId} className="visually-hidden">Search in</label>
-        <select id={scopeId} value={scope} onChange={(event) => setScope(event.target.value as SearchScope)}>
+        <select id={scopeId} className={isListByMouse ? "by-mouse" : undefined} value={scope}
+          onPointerDown={() => setIsListByMouse(true)}
+          onKeyDown={(event) => { if (event.key !== "Escape") setIsListByMouse(false); }}
+          onBlur={() => setIsListByMouse(false)}
+          onChange={(event) => setScope(event.target.value as SearchScope)}>
           <option value="all">All categories</option>
           {CATEGORIES.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
         </select>
@@ -71,7 +78,6 @@ const Holder = styled.form`
   background: ${color.bg};
   border: 1px solid ${color.bg2};
   border-radius: 0;
-  &:focus-within { outline: 2px solid ${color.primary}; outline-offset: 2px; }
   input, select {
     min-width: 0;
     color: ${color.fg};
@@ -80,8 +86,16 @@ const Holder = styled.form`
     border: 0;
     border-radius: 0;
     padding-inline: var(--space-s);
-    /* the ring sits on the whole form */
+    /* The part in use gets a line along its bottom. A list clicked with the
+       mouse doesn't, so it isn't left lit. */
+    transition: box-shadow 0.16s;
     &:focus { outline: none; }
+    &:focus-visible:not(.by-mouse) {
+      box-shadow: inset 0 -3px ${color.yellow};
+      /* seen only in forced colours, which drop the line */
+      outline: 2px solid transparent;
+      outline-offset: -2px;
+    }
   }
   input { flex: 1; width: 0; }
   input::placeholder { color: ${color.fgMuted}; opacity: 1; }
@@ -100,6 +114,11 @@ const Holder = styled.form`
     svg { transition: none; }
     @media (hover: hover) {
       &:hover { color: ${color.bg}; background-color: ${color.primary}; }
+    }
+    &.Mui-focusVisible {
+      color: ${color.bg};
+      background-color: ${color.primary};
+      outline: 2px solid transparent;
     }
   }
   ${media.narrow} { select { max-width: 8rem; } }

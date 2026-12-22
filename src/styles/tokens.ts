@@ -11,10 +11,8 @@ const color = {
   onRed: "var(--color-on-red)", // text on a red background
   green: "var(--color-green)",
   yellow: "var(--color-yellow)",
+  onYellow: "var(--color-on-yellow)",
   orange: "var(--color-orange)",
-  // the top bar's number badges, the same in both modes
-  badge: "var(--color-badge)",
-  onBadge: "var(--color-on-badge)",
   // the top bar's icons on hover
   fillBell: "var(--color-fill-bell)",
   fillSaved: "var(--color-fill-saved)",

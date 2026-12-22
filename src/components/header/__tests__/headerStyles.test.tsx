@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup } from "@testing-library/react";
 import { Badge } from "@mui/material";
-import { badge, palettes } from "../../../styles/theme";
+import { palettes } from "../../../styles/theme";
 import { renderWithStore } from "../../../test/renderWithStore";
 import { HeaderBar } from "../headerStyles";
 
@@ -27,8 +27,8 @@ describe("the coloured bar", () => {
     expect(contrast(bg, sell)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("has a readable number in the badge", () => {
-    expect(contrast(badge.text, badge.box)).toBeGreaterThanOrEqual(4.5);
+  it.each(["light", "dark"] as const)("has a readable number in the badge (%s)", (mode) => {
+    expect(contrast(palettes[mode].onYellow, palettes[mode].yellow)).toBeGreaterThanOrEqual(4.5);
   });
 
   it("shows no badge for a count of 0", () => {

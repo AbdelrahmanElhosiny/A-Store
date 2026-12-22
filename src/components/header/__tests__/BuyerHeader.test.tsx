@@ -163,3 +163,17 @@ it("search input shows the current query and clears when leaving search", async 
   await user.click(screen.getByRole("link", { name: "A-Store home" }));
   expect(input).toHaveValue("");
 });
+it("the category list is marked only while the mouse opened it", async () => {
+  const user = userEvent.setup();
+  renderWithStore(header);
+  const list = screen.getByRole("combobox", { name: "Search in" });
+  await user.click(list);
+  expect(list).toHaveClass("by-mouse");
+  await user.keyboard("{Escape}");
+  expect(list).toHaveClass("by-mouse");
+  await user.keyboard("{ArrowDown}");
+  expect(list).not.toHaveClass("by-mouse");
+  await user.click(list);
+  await user.tab();
+  expect(list).not.toHaveClass("by-mouse");
+});
