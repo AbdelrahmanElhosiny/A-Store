@@ -60,6 +60,23 @@ Tasks 2, 3 and 4 don't depend on the look, so they can go ahead while the user i
 - [ ] **Step 2:** Check it in Chrome: every hover, the fade frame by frame, 1280 and 390 px.
 - [ ] **Step 3:** Give the user the link and wait for their pick. Write the picked values into this file under this task.
 
+**Picked on 2026-12-23: card B (Signpost), icon 2 (compass), colour 3 (lime).**
+
+**Tour button:** `BarIcon` with MUI `ExploreOutlined` over `Explore`. Fill `#b8bb26` in both themes (a `barFill.tour` / `color.fillTour` token beside the others). Hover or open: the icon fills and turns `rotate(40deg)`, 0.2s, none under reduced motion.
+
+**Card B:**
+- 300px wide; on phones 10px from each side. Background `color.bg`, text `color.fg`, no border, `--shadow-2`, radius 0. Body padding 14px 16px, text 15px/1.45, title 18px bold.
+- Top strip in the side's colour (`color.primary`) with `color.bg` text, mono bold 13px, padding 7px 16px: "Part 3 of 6 · Ship it" on the left; on the right six small blocks, 12x6px with a 1px outline, filled up to the current part. The intro has no part number: no blocks.
+- Actions: "Exit tour" as an underlined text button on the left; Next as the site's contained button on the right.
+- Arrow: a 26x14px triangle. Pointing up it joins the strip, so it takes the side's colour; pointing down it joins the body, so it takes `color.bg`.
+- 24px between the lit part and the card.
+
+**Light:** a 3px outline in bright yellow `#fabd2f` in both themes, 5px clear of the lit part. Grey: `rgb(20 20 20 / 0.68)`.
+
+**Between steps:** the hole fades to grey (0.13s), everything jumps to the new place while hidden, then the hole and the card fade back in (0.16s) with the card rising 4px. Nothing slides across the page. None of it under reduced motion.
+
+**Popup:** the site's normal dialog. Start is the contained button, Later the outlined one, Don't show again an underlined text button.
+
 ---
 
 ### Task 2: Saved place, and the old tour out
