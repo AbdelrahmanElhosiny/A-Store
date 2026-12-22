@@ -248,8 +248,9 @@ describe("resetDemoData", () => {
     store.dispatch(removeItem(HEADPHONES));
 
     store.dispatch(resetDemoData(5));
-    const { notification, ...persisted } = store.getState();
+    const { notification, tourView, ...persisted } = store.getState();
     expect(notification).toBeDefined();
+    expect(tourView).toBeDefined();
     expect(persisted).toEqual(buildSeed(5));
   });
 });

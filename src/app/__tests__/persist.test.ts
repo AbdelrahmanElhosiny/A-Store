@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { STORAGE_KEY, loadState, parseSaved, saveState } from "../persist";
 import { buildSeed } from "../../seed/buildSeed";
 import { SEED_IMAGES } from "../../seed/images";
+import { NO_TOUR } from "../../features/tour/tourSlice";
 
 describe("saved data", () => {
   it("round-trips the five slices", () => {
@@ -122,46 +123,70 @@ describe("saved data", () => {
     expect(loadState()).toEqual({ state: undefined, droppedOld: true });
   });
 
-  it("a save without session.tour loads", () => {
-    const seed = buildSeed(0);
-    expect("tour" in seed.session).toBe(false);
-    saveState(seed);
-    const loaded = loadState();
-    expect(loaded.droppedOld).toBe(false);
-    expect(loaded.state?.session.tour).toBeUndefined();
-  });
+  const savedData = () => JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}");
 
-  it("an active tour round-trips", () => {
+  it("round-trips the tour, without a new version", () => {
     const seed = buildSeed(0);
-    const session = { ...seed.session, tour: { status: "active" as const, startedAt: 7 } };
-    saveState({ ...seed, session });
-    expect(loadState()).toEqual({ state: { ...seed, session }, droppedOld: false });
-  });
-
-  it("a malformed tour is dropped, and the rest of the save kept", () => {
-    const seed = buildSeed(0);
-    const session = { ...seed.session, buyerId: "acc-ahmed" };
-    saveState({ ...seed, session });
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}");
-    for (const tour of [
-      { status: "active" },
-      { status: "active", startedAt: "7" },
-      { status: "paused" },
-      "done",
+    const places = [
       null,
-      [],
-    ]) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...saved, session: { ...saved.session, tour } }));
-      expect(loadState()).toEqual({ state: { ...seed, session }, droppedOld: false });
+      { step: "intro-sides", startedAt: 7 },
+      { step: "buy-cart", startedAt: 7, itemId: "item-x", priceWas: 40, orderId: "order-x" },
+    ];
+    for (const place of places) {
+      const tour = { place, isDone: true, isMuted: true, quietSince: 9 };
+      saveState({ ...seed, tour });
+      expect(savedData().version).toBe(2);
+      expect(loadState()).toEqual({ state: { ...seed, tour }, droppedOld: false });
     }
   });
 
-  it("a hidden or done tour round-trips", () => {
+  it("a save without a tour loads as never asked, with everything else kept", () => {
     const seed = buildSeed(0);
-    for (const tour of [{ status: "hidden" as const }, { status: "done" as const }]) {
-      const session = { ...seed.session, tour };
-      saveState({ ...seed, session });
-      expect(loadState()).toEqual({ state: { ...seed, session }, droppedOld: false });
+    const session = { ...seed.session, buyerId: "acc-ahmed" };
+    saveState({ ...seed, session });
+    const saved = savedData();
+    delete saved.tour;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+    expect(loadState()).toEqual({ state: { ...seed, session, tour: NO_TOUR }, droppedOld: false });
+  });
+
+  it("drops the old tour's session.tour, whatever its shape", () => {
+    const seed = buildSeed(0);
+    saveState(seed);
+    const saved = savedData();
+    delete saved.tour;
+    for (const tour of [{ status: "active", startedAt: 7 }, { status: "done" }, { status: "hidden" }, "done", null]) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...saved, session: { ...saved.session, tour } }));
+      const loaded = loadState();
+      expect(loaded).toEqual({ state: seed, droppedOld: false });
+      expect("tour" in loaded.state!.session).toBe(false);
+    }
+  });
+
+  it("a malformed tour loads as never asked, and the rest of the save is kept", () => {
+    const seed = buildSeed(0);
+    const session = { ...seed.session, buyerId: "acc-ahmed" };
+    saveState({ ...seed, session });
+    const saved = savedData();
+    const place = { step: "intro-sides", startedAt: 7 };
+    for (const tour of [
+      null,
+      "done",
+      [],
+      {},
+      { ...NO_TOUR, isDone: "yes" },
+      { ...NO_TOUR, isMuted: undefined },
+      { ...NO_TOUR, quietSince: "7" },
+      { ...NO_TOUR, place: undefined },
+      { ...NO_TOUR, place: "intro-sides" },
+      { ...NO_TOUR, place: { startedAt: 7 } },
+      { ...NO_TOUR, place: { step: "intro-sides" } },
+      { ...NO_TOUR, place: { ...place, itemId: 1 } },
+      { ...NO_TOUR, place: { ...place, priceWas: "40" } },
+      { ...NO_TOUR, place: { ...place, orderId: null } },
+    ]) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...saved, tour }));
+      expect(loadState()).toEqual({ state: { ...seed, session, tour: NO_TOUR }, droppedOld: false });
     }
   });
 

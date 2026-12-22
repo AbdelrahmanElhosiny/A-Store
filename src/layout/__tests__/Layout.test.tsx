@@ -10,8 +10,6 @@ import { buildSeed } from "../../seed/buildSeed";
 import { ROUTES } from "../../constant/routes";
 import { CATEGORIES } from "../../constant/categories";
 import { EXTERNAL_LINK } from "../../constant/linkConstant";
-import { TOUR_PANEL_FOCUS_ID } from "../../features/tour";
-import TourCard from "../../components/tour/TourCard";
 
 beforeEach(() => setViewportWidth(1280));
 afterEach(cleanup);
@@ -104,30 +102,4 @@ it("the lazy footer reset dialog still opens and cancels", async () => {
   await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(reset).toHaveFocus();
-});
-
-const touring = () => {
-  const seed = buildSeed(0);
-  seed.session.tour = { status: "active", startedAt: Date.now() - 60_000 };
-  return seed;
-};
-it("makes room under the footer for the tour panel on wide screens only", async () => {
-  const wide = renderWithStore(layout("buy"), { preloadedState: touring() });
-  await screen.findByRole("complementary", { name: "Guided tour" });
-  expect(document.querySelector(".buy.touring")).not.toBeNull();
-  wide.unmount();
-  renderWithStore(layout("buy"));
-  expect(document.querySelector(".touring")).toBeNull();
-});
-it("leaves the phone layout alone while touring", async () => {
-  setViewportWidth(360);
-  renderWithStore(layout("buy"), { preloadedState: touring() });
-  await screen.findByRole("complementary", { name: "Guided tour" });
-  expect(document.querySelector(".touring")).toBeNull();
-});
-it("Start the tour moves focus to the panel once its code loads", async () => {
-  const user = userEvent.setup();
-  renderWithStore(<Routes><Route element={<BuyerLayout />}><Route path="*" element={<TourCard />} /></Route></Routes>);
-  await user.click(screen.getByRole("button", { name: "Start the tour" }));
-  await waitFor(() => expect(document.activeElement?.id).toBe(TOUR_PANEL_FOCUS_ID));
 });

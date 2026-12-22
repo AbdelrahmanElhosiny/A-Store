@@ -9,7 +9,9 @@ import {
   SellerAccount,
   SessionState,
   Store,
+  TourState,
 } from "../features/types";
+import { NO_TOUR } from "../features/tour/tourSlice";
 import { withVariantTotals } from "../features/variants";
 import { SEED_BUYERS, SEED_ITEMS, SEED_STORES } from "./catalogue";
 import { SEED_IMAGES } from "./images";
@@ -24,6 +26,7 @@ export interface SeedData {
   items: Item[];
   orders: Order[];
   reviews: Review[];
+  tour: TourState;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -147,6 +150,7 @@ export const buildSeed = (now: number): SeedData => {
     items,
     orders,
     reviews,
+    tour: NO_TOUR,
   };
 };
 

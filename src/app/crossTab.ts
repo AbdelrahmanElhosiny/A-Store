@@ -10,14 +10,15 @@ export interface CrossTabSync {
   markSaved: (state: PersistedState) => void;
 }
 
-// the six saved slices of a state, without the rest (notification)
-const persistedOf = ({ accounts, session, stores, items, orders, reviews }: PersistedState): SyncBase => ({
+// the seven saved slices of a state, without the rest (notification, tourView)
+const persistedOf = ({ accounts, session, stores, items, orders, reviews, tour }: PersistedState): SyncBase => ({
   accounts,
   session,
   stores,
   items,
   orders,
   reviews,
+  tour,
 });
 
 // Keeps this tab in step with the others. When another tab saves, its save is
@@ -26,10 +27,11 @@ const persistedOf = ({ accounts, session, stores, items, orders, reviews }: Pers
 // through saveNow; any other slice takes the other tab's. Invalid saves are
 // ignored. When the key is cleared (Reset demo data in another tab, or
 // localStorage.clear(), which arrives with a null key), this tab resets to the
-// seed too, through the app's own reset. The reset listener only clears
-// storage, which is already empty, so nothing is written back. If the other
-// tab has already saved again, the key is not empty any more and its save's
-// own event does the work.
+// seed too, through the app's own reset. The reset listener then only clears
+// storage, which is already empty, and writes nothing back unless this tab's
+// tour is finished or muted. If the other tab has already saved again (it does
+// at once when its tour is), the key is not empty any more and its save's own
+// event does the work.
 export const startCrossTabSync = (store: AppStore, saveNow: () => void = () => {}): CrossTabSync => {
   let base = persistedOf(store.getState());
 

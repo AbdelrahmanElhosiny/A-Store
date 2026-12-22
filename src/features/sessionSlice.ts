@@ -45,24 +45,6 @@ const sessionSlice = createSlice({
     setGuestCart: (state, action: PayloadAction<CartLine[]>) => {
       state.guestCart = action.payload;
     },
-
-    // The guided tour. The time comes in the payload: a reducer never
-    // reads the clock.
-    startTour: (state, action: PayloadAction<{ at: number }>) => {
-      state.tour = { status: "active", startedAt: action.payload.at };
-    },
-    // completed: the card says it's been seen; ended early: as if never started
-    endTour: (state, action: PayloadAction<{ completed: boolean }>) => {
-      if (action.payload.completed) state.tour = { status: "done" };
-      else delete state.tour;
-    },
-    hideTourCard: (state) => {
-      state.tour = { status: "hidden" };
-    },
-    // the footer's "Try the whole flow": the card again, unless a tour runs
-    showTourCard: (state) => {
-      if (state.tour?.status !== "active") delete state.tour;
-    },
   },
   extraReducers: (builder) => {
     builder.addCase(resetDemoData, (_, { payload }) => buildSeed(payload.now).session);
@@ -91,9 +73,5 @@ export const {
   logOut,
   rememberPath,
   setGuestCart,
-  startTour,
-  endTour,
-  hideTourCard,
-  showTourCard,
 } = sessionSlice.actions;
 export default sessionSlice.reducer;

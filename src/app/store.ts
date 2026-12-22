@@ -13,6 +13,7 @@ import storesSlice from "../features/storesSlice";
 import itemSlice from "../features/itemSlice";
 import ordersSlice from "../features/ordersSlice";
 import reviewsSlice from "../features/reviewsSlice";
+import tourSlice, { tourViewReducer } from "../features/tour/tourSlice";
 import notificationSlice, {
   showNotification,
 } from "../features/notificationSlice";
@@ -29,6 +30,8 @@ const rootReducer = combineReducers({
   items: itemSlice,
   orders: ordersSlice,
   reviews: reviewsSlice,
+  tour: tourSlice,
+  tourView: tourViewReducer,
   notification: notificationSlice,
 });
 
@@ -103,13 +106,18 @@ persistListener.startListening({
   effect: () => save(),
 });
 
-// a reset forgets the saved data, so the next visit starts fresh too
+// A reset forgets the saved data, so the next visit starts fresh too. The
+// tour's "finished" and "Don't show again" must survive it, so then the seed
+// is written back in the same step: another tab never sees the key empty.
 persistListener.startListening({
   actionCreator: resetDemoData,
   effect: () => {
     save.cancel();
     clearTimeout(warningTimer);
     clearState();
+    const state = store.getState();
+    if ((state.tour.isDone || state.tour.isMuted) && saveState(state))
+      sync.markSaved(state);
     hasWarnedStorageFull = false;
   },
 });

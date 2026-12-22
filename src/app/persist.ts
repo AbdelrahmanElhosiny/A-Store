@@ -1,18 +1,20 @@
 import { SEED_IMAGES } from "../seed/images";
 import { SeedData } from "../seed/buildSeed";
-import type { TourState } from "../features/types";
+import { NO_TOUR } from "../features/tour/tourSlice";
+import type { TourPlace, TourState } from "../features/types";
 
 // The data slices are saved in localStorage so a visitor's changes survive
 // a refresh. Bump VERSION when the saved shape changes: older data is
-// dropped, and the app says so once. A slice added since (reviews) is
+// dropped, and the app says so once. A slice added since (reviews, tour) is
 // optional instead, so a save from before it keeps the visitor's data.
 export const STORAGE_KEY = "a-store-data";
 const VERSION = 2;
 
 export type PersistedState = SeedData;
-interface SavedData extends Omit<PersistedState, "reviews"> {
+interface SavedData extends Omit<PersistedState, "reviews" | "tour"> {
   version: number;
   reviews?: PersistedState["reviews"];
+  tour?: TourState;
 }
 
 // The bundled seed pictures get a new hashed URL on every build, so they are
@@ -72,14 +74,32 @@ const isValid = (data: Partial<SavedData>): data is SavedData => {
   );
 };
 
-// A tour that isn't one of TourState's shapes is dropped; the rest of the
-// save is kept, since an absent tour only means "never started".
+const isOptional = (value: unknown, type: "string" | "number") =>
+  value === undefined || typeof value === type;
+
+const isPlace = (place: unknown): place is TourPlace => {
+  if (typeof place !== "object" || place === null) return false;
+  const { step, startedAt, itemId, priceWas, orderId } = place as Partial<Record<keyof TourPlace, unknown>>;
+  return (
+    typeof step === "string" &&
+    typeof startedAt === "number" &&
+    isOptional(itemId, "string") &&
+    isOptional(priceWas, "number") &&
+    isOptional(orderId, "string")
+  );
+};
+
+// A missing or broken tour counts as "never asked"; the rest of the save is
+// kept.
 const isTour = (tour: unknown): tour is TourState => {
   if (typeof tour !== "object" || tour === null) return false;
-  const { status, startedAt } = tour as { status?: unknown; startedAt?: unknown };
-  return status === "active"
-    ? typeof startedAt === "number"
-    : status === "done" || status === "hidden";
+  const { place, isDone, isMuted, quietSince } = tour as Partial<Record<keyof TourState, unknown>>;
+  return (
+    (place === null || isPlace(place)) &&
+    typeof isDone === "boolean" &&
+    typeof isMuted === "boolean" &&
+    (quietSince === null || typeof quietSince === "number")
+  );
 };
 
 // A saved string as the app's data, or undefined when it's broken or from
@@ -88,10 +108,19 @@ export const parseSaved = (raw: string): PersistedState | undefined => {
   try {
     const data = JSON.parse(raw, fromSaved) as Partial<SavedData> | null;
     if (typeof data !== "object" || data === null || !isValid(data)) return undefined;
-    const { accounts, stores, items, orders, reviews } = data;
-    const { tour, ...rest } = data.session;
-    const session = tour === undefined || isTour(tour) ? data.session : rest;
-    return { accounts, session, stores, items, orders, reviews: reviews ?? [] };
+    const { accounts, stores, items, orders, reviews, tour } = data;
+    const session = { ...data.session };
+    // the old tour kept its state here
+    delete (session as { tour?: unknown }).tour;
+    return {
+      accounts,
+      session,
+      stores,
+      items,
+      orders,
+      reviews: reviews ?? [],
+      tour: isTour(tour) ? tour : NO_TOUR,
+    };
   } catch {
     return undefined;
   }
@@ -117,7 +146,7 @@ export const loadState = (): {
 // returns false when the browser refused to save (usually storage is full)
 export const saveState = (state: PersistedState): boolean => {
   try {
-    const { accounts, session, stores, items, orders, reviews } = state;
+    const { accounts, session, stores, items, orders, reviews, tour } = state;
     const data: SavedData = {
       version: VERSION,
       accounts,
@@ -126,6 +155,7 @@ export const saveState = (state: PersistedState): boolean => {
       items,
       orders,
       reviews,
+      tour,
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data, toSaved));
     return true;

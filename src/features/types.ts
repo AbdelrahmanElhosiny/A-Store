@@ -71,10 +71,6 @@ export interface SellerAccount extends AccountBase {
 
 export type Account = BuyerAccount | SellerAccount;
 
-// The guided demo tour. Absent: never started, so the store home shows its
-// card. "hidden" and "done" keep the card away (done shows it as seen).
-export type TourState = { status: "active"; startedAt: number } | { status: "done" | "hidden" };
-
 // Who is signed in, per mode. The mode itself comes from the address.
 export interface SessionState {
   buyerId: string | null;
@@ -82,7 +78,25 @@ export interface SessionState {
   guestCart: CartLine[];
   // the last page in each mode, for the mode switch
   lastPath: { buyer: string; seller: string };
-  tour?: TourState;
+}
+
+// -----------------
+// The guided tour
+// -----------------
+// Where an unfinished tour is, and its own product and order once they exist
+export interface TourPlace {
+  step: string; // a TourStepId; checked against the list on load
+  startedAt: number;
+  itemId?: string;
+  priceWas?: number; // the product's price when it was first saved
+  orderId?: string;
+}
+
+export interface TourState {
+  place: TourPlace | null;
+  isDone: boolean;
+  isMuted: boolean; // Don't show again
+  quietSince: number | null; // last Later or Exit
 }
 
 // -----------------

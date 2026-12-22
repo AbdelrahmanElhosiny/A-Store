@@ -1,9 +1,9 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useId, useMemo } from "react";
+import { Link } from "react-router-dom";
 import styled from "@emotion/styled";
 import { Button } from "@mui/material";
 import countBy from "lodash/countBy";
-import { useAppDispatch, useAppSelector } from "../../app/hooks";
+import { useAppSelector } from "../../app/hooks";
 import { CATEGORIES } from "../../constant/categories";
 import { ROUTES } from "../../constant/routes";
 import {
@@ -20,11 +20,9 @@ import {
 import { applyListing } from "../../features/listing/applyListing";
 import { EMPTY_QUERY } from "../../features/listing/listingQuery";
 import { NO_RATING } from "../../features/reviews";
-import { showTourCard } from "../../features/sessionSlice";
 import BuyCard from "../../components/BuyCard";
 import RecentlyViewedRow from "../../components/RecentlyViewedRow";
 import StoreCard from "../../components/StoreCard";
-import TourCard from "../../components/tour/TourCard";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
 import { media } from "../../styles/breakpoints";
 import font from "../../styles/font";
@@ -48,8 +46,7 @@ const productsLabel = (count: number) =>
 // -----------------
 // JSX
 // -----------------
-// The store home: a banner, the guided tour's card, the categories, deals,
-// the stores and what's new
+// The store home: a banner, the categories, deals, the stores and what's new
 const Home = () => {
   useDocumentTitle("Shop");
   const items = useAppSelector(selectShopItems);
@@ -65,33 +62,6 @@ const Home = () => {
   const categoriesId = useId();
   const storesId = useId();
   const newId = useId();
-
-  // The footer's "Try the whole flow" (?tour=1): the tour card comes back
-  // (unless a tour is running), the param goes, and focus moves to the
-  // card's heading. The focus waits for the next render, the one that shows
-  // the card; Phase D's useRouteFocus then leaves it there.
-  const dispatch = useAppDispatch();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const askedForTour = searchParams.get("tour") === "1";
-  const tourHeading = useRef<HTMLHeadingElement>(null);
-  const [focusTour, setFocusTour] = useState(false);
-  useEffect(() => {
-    if (!askedForTour) return;
-    dispatch(showTourCard());
-    setFocusTour(true);
-    setSearchParams(
-      (params) => {
-        params.delete("tour");
-        return params;
-      },
-      { replace: true },
-    );
-  }, [askedForTour, dispatch, setSearchParams]);
-  useEffect(() => {
-    if (!focusTour) return;
-    setFocusTour(false);
-    tourHeading.current?.focus();
-  }, [focusTour]);
 
   // each category's picture: its best-selling item in stock
   const tiles = useMemo(
@@ -137,8 +107,6 @@ const Home = () => {
           </Button>
         </div>
       </section>
-
-      <TourCard headingRef={tourHeading} />
 
       <section aria-labelledby={categoriesId}>
         <h2 id={categoriesId}>Shop by category</h2>

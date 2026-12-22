@@ -40,6 +40,17 @@ describe("mergeIncoming", () => {
     expect(keptLocal).toEqual(["items"]);
   });
 
+  it("browsing in one tab keeps the tour's new place from the other", () => {
+    const base = buildSeed(0);
+    const local = { ...base, session: { ...base.session, lastPath: { ...base.session.lastPath, buyer: "/search" } } };
+    const tour = { ...base.tour, place: { step: "intro-sides", startedAt: 7 } };
+    const incoming = roundTrip({ ...base, tour });
+    const { merged, keptLocal } = mergeIncoming(local, base, incoming);
+    expect(merged.session).toBe(local.session);
+    expect(merged.tour).toEqual(tour);
+    expect(keptLocal).toEqual(["session"]);
+  });
+
   it("the other tab wins when both changed the same slice", () => {
     const base = buildSeed(0);
     const local = { ...base, items: base.items.slice(1) };

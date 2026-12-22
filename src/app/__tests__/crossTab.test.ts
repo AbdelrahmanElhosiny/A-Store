@@ -6,6 +6,8 @@ import { buildSeed } from "../../seed/buildSeed";
 import { showNotification } from "../../features/notificationSlice";
 import { adjustStock } from "../../features/itemSlice";
 import { markPacked } from "../../features/ordersSlice";
+import resetDemoData from "../resetDemoData";
+import { NO_TOUR, finishTour, muteTour, startTour } from "../../features/tour/tourSlice";
 
 // the real saveState, watched, so "hydrate does not save" can count calls
 vi.mock("../persist", async (importOriginal) => {
@@ -58,6 +60,7 @@ const otherTabSave = (): { raw: string; saved: PersistedState } => {
     items: seed.items.slice(1),
     orders: packedA10013(seed.orders),
     reviews: seed.reviews.slice(1),
+    tour: { ...NO_TOUR, quietSince: 1 },
   };
   return { raw: savedRaw(saved), saved };
 };
@@ -119,6 +122,7 @@ describe("two tabs", () => {
     expect(state.items).toEqual(saved.items);
     expect(state.orders).toEqual(saved.orders);
     expect(state.reviews).toEqual(saved.reviews);
+    expect(state.tour).toEqual(saved.tour);
     expect(state.notification).toBe(notification);
   });
 
@@ -200,6 +204,62 @@ describe("two tabs", () => {
     vi.advanceTimersByTime(1_000);
     expect(persist.saveState).toHaveBeenCalledTimes(0);
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+  });
+
+  it("a reset with done or muted writes the seed and those flags back at once", async () => {
+    for (const [flag, kept] of [
+      [finishTour(), { isDone: true }],
+      [muteTour(), { isMuted: true }],
+    ] as const) {
+      vi.useFakeTimers();
+      vi.resetModules();
+      const { default: appStore, stopCrossTabSync } = await import("../store");
+      stops.push(stopCrossTabSync);
+      appStore.dispatch(flag);
+      appStore.dispatch(startTour({ at: 5 }));
+      takeOneFromStock(appStore);
+      appStore.dispatch(resetDemoData(Date.now()));
+
+      // no timers advanced: another tab must never see the key empty
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
+      expect(saved.tour).toEqual({ ...NO_TOUR, ...kept });
+      expect(saved.items).toHaveLength(appStore.getState().items.length);
+      expect(stockOf(appStore, stockedItem(appStore).id)).toBe(stockedItem(setupStore(buildSeed(0))).stockNum);
+      vi.advanceTimersByTime(1_000);
+      expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null")).toEqual(saved);
+      vi.useRealTimers();
+      localStorage.clear();
+    }
+  });
+
+  it("a reset with neither flag leaves storage empty", async () => {
+    vi.useFakeTimers();
+    vi.resetModules();
+    const { default: appStore, stopCrossTabSync } = await import("../store");
+    stops.push(stopCrossTabSync);
+    appStore.dispatch(startTour({ at: 5 }));
+    expect(localStorage.getItem(STORAGE_KEY)).not.toBeNull();
+    appStore.dispatch(resetDemoData(Date.now()));
+    vi.advanceTimersByTime(1_000);
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+  });
+
+  it("another tab's Reset with a flag: the clear event, then the save event, end on the seed with the flag", () => {
+    const store = syncedStore();
+    fire(STORAGE_KEY, otherTabSave().raw);
+    expect(a10013(store).status).toBe("packed");
+
+    const reset = { ...buildSeed(0), tour: { ...NO_TOUR, isMuted: true } };
+    saveState(reset);
+    const raw = localStorage.getItem(STORAGE_KEY) ?? "";
+    // both events arrive once the other tab has written again
+    fire(STORAGE_KEY, null);
+    fire(STORAGE_KEY, raw);
+
+    expect(a10013(store).status).toBe("placed");
+    expect(store.getState().session.buyerId).toBeNull();
+    expect(store.getState().tour).toEqual(reset.tour);
+    localStorage.clear();
   });
 
   it("stops listening when unsubscribed", () => {

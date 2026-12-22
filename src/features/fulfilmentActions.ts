@@ -13,7 +13,7 @@ import {
 } from "./ordersSlice";
 import { selectActiveStore, selectShipmentsForStore } from "./selectors";
 import { effectiveStatus } from "./shipmentStatus";
-import { TOUR_STORE_ID } from "./tour";
+import { isTourShipment } from "./tour/tourShipment";
 import { Shipment, ShipmentStatus } from "./types";
 
 // The only way the seller centre moves a shipment. Each thunk reads the
@@ -114,24 +114,26 @@ export const declineShipmentReturn =
   };
 
 // One Auto-ship tick: the signed-in seller's store (in either mode) is left
-// for them to ship by hand, and so is Tick & Tock while the guided tour
-// runs (or it would ship the tour's order first). Returns how many
-// shipments moved.
+// for them to ship by hand, and so is the saved tour's shipment (or it would
+// ship before the visitor does). Returns how many shipments moved.
 export const runAutoShip =
   (now: number, random?: () => number): AppThunk<number> =>
   (dispatch, getState) => {
     const state = getState();
-    const stores =
-      state.session.tour?.status === "active"
-        ? state.stores.map((store) => (store.id === TOUR_STORE_ID ? { ...store, autoShip: false } : store))
-        : state.stores;
+    const { place } = state.tour;
+    const isHeld = ({ orderId, shipmentId }: ShipmentRef) => {
+      if (!place) return false;
+      const order = state.orders.find(({ id }) => id === orderId)!;
+      const shipment = order.shipments.find(({ id }) => id === shipmentId)!;
+      return isTourShipment(place, order, shipment);
+    };
     const changes = autoShipStep(
       state.orders,
-      stores,
+      state.stores,
       selectActiveStore(state)?.id ?? null,
       now,
       random,
-    );
+    ).filter((change) => !isHeld(change));
     if (changes.length > 0) dispatch(autoShipApply(changes));
     return changes.length;
   };

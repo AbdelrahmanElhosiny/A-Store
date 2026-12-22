@@ -13,9 +13,10 @@ import {
 } from "../fulfilmentActions";
 import { removeItem, updateItem } from "../itemSlice";
 import { addOrder } from "../ordersSlice";
-import { endTour, logOut } from "../sessionSlice";
+import { logOut } from "../sessionSlice";
+import { NO_TOUR, finishTour } from "../tour/tourSlice";
 import { effectiveStatus } from "../shipmentStatus";
-import { Shipment } from "../types";
+import { Shipment, TourPlace } from "../types";
 import { liveOrder, sellerState } from "../../test/sellerState";
 
 const NOW = Date.UTC(2026, 10, 13, 12);
@@ -146,27 +147,66 @@ describe("runAutoShip", () => {
     expect(store.dispatch(runAutoShip(NOW))).toBe(0);
   });
 
-  it("the tour keeps Auto-ship off Tick & Tock", () => {
-    const seed = sellerState(null, NOW);
-    const store = setupStore({ ...seed, session: { ...seed.session!, tour: { status: "active", startedAt: NOW - 60_000 } } });
-    const tickTock = liveOrder(NOW - 50_000, [{}], { id: "order-tt" });
-    const carryCo = liveOrder(
+  // Two new Tick & Tock orders of the same watch and one of the other store's
+  // products in the tour's order, all due
+  const tourOrders = () => {
+    const carryCo = {
+      storeId: "store-carry-co",
+      lines: [{ itemId: "item-cc-city-backpack", name: "City backpack", price: 65, quantity: 1 }],
+    };
+    const tours = liveOrder(NOW - 50_000, [{}, carryCo], { id: "order-tour" });
+    const other = liveOrder(
       NOW - 50_000,
-      [{ storeId: "store-carry-co", lines: [{ itemId: "item-cc-city-backpack", name: "City backpack", price: 65, quantity: 1 }] }],
-      { id: "order-cc", number: "A-10015" },
+      [{ lines: [{ itemId: "item-other", name: "Other watch", price: 30, quantity: 1 }] }],
+      { id: "order-other", number: "A-10015" },
     );
-    store.dispatch(addOrder(tickTock));
-    store.dispatch(addOrder(carryCo));
-    const tt = { orderId: tickTock.id, shipmentId: tickTock.shipments[0].id };
-    const cc = { orderId: carryCo.id, shipmentId: carryCo.shipments[0].id };
+    return { tours, other };
+  };
+  const shipmentRef = (order: ReturnType<typeof liveOrder>, index = 0) => ({
+    orderId: order.id,
+    shipmentId: order.shipments[index].id,
+  });
+  const autoShipWith = (place: TourPlace | null) => {
+    const seed = sellerState(null, NOW);
+    const store = setupStore({ ...seed, tour: { ...NO_TOUR, place } });
+    const { tours, other } = tourOrders();
+    store.dispatch(addOrder(tours));
+    store.dispatch(addOrder(other));
+    const moved = store.dispatch(runAutoShip(NOW));
+    const statuses = [shipmentRef(tours), shipmentRef(tours, 1), shipmentRef(other)].map(
+      (ref) => shipmentOf(store, ref).status,
+    );
+    return { store, moved, statuses, tourRef: shipmentRef(tours) };
+  };
+  const place: TourPlace = {
+    step: "intro-sides",
+    startedAt: NOW - 60_000,
+    itemId: "item-tt-kids-digital-watch",
+  };
 
-    expect(store.dispatch(runAutoShip(NOW))).toBe(1);
-    expect(shipmentOf(store, cc).status).toBe("shipped");
-    expect(shipmentOf(store, tt).status).toBe("placed");
+  it("Auto-ship never ships the saved tour's shipment, only that one", () => {
+    const { store, moved, statuses, tourRef } = autoShipWith(place);
+    expect(moved).toBe(2);
+    expect(statuses).toEqual(["placed", "shipped", "shipped"]);
+    expect(store.dispatch(runAutoShip(NOW + 60_000))).toBe(0);
+    expect(shipmentOf(store, tourRef).status).toBe("placed");
 
-    store.dispatch(endTour({ completed: false }));
+    store.dispatch(finishTour());
     expect(store.dispatch(runAutoShip(NOW))).toBe(1);
-    expect(shipmentOf(store, tt).status).toBe("shipped");
+    expect(shipmentOf(store, tourRef).status).toBe("shipped");
+  });
+
+  it("with no place, nothing is held back", () => {
+    expect(autoShipWith(null).statuses).toEqual(["shipped", "shipped", "shipped"]);
+  });
+
+  it("a place without the product, or started after the order, holds nothing back", () => {
+    expect(autoShipWith({ step: "intro-sides", startedAt: NOW - 60_000 }).moved).toBe(3);
+    expect(autoShipWith({ ...place, startedAt: NOW - 40_000 }).moved).toBe(3);
+  });
+
+  it("an order placed at the moment the tour started is the tour's", () => {
+    expect(autoShipWith({ ...place, startedAt: NOW - 50_000 }).moved).toBe(2);
   });
 });
 

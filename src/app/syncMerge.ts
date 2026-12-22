@@ -1,8 +1,8 @@
 import type { PersistedState } from "./persist";
 
-// The six saved slices.
+// The seven saved slices.
 export type SliceKey = keyof PersistedState;
-export const SLICE_KEYS: SliceKey[] = ["accounts", "session", "stores", "items", "orders", "reviews"];
+export const SLICE_KEYS: SliceKey[] = ["accounts", "session", "stores", "items", "orders", "reviews", "tour"];
 
 // The slices as this tab last wrote them to storage, or read them from it.
 export type SyncBase = PersistedState;

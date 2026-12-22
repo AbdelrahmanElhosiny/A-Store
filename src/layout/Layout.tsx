@@ -13,12 +13,9 @@ import Toaster from "../components/Toaster";
 import ErrorFallback from "../components/ErrorFallback";
 import PageTransition from "../components/PageTransition";
 import MotionProvider from "../components/MotionProvider";
-import { loadTourPanel } from "../components/tour/tourPanelLoader";
-import { useAppSelector } from "../app/hooks";
 import { retryImport } from "../utils/retryImport";
 
 const ResetDemoDialog = lazy(() => retryImport(() => import("../components/ResetDemoDialog")));
-const TourPanel = lazy(() => retryImport(loadTourPanel));
 
 interface LayoutProps {
   NavBar: React.ReactElement;
@@ -34,14 +31,12 @@ const Layout: React.FC<LayoutProps> = ({ NavBar, MainComponent, Theme, Sidebar }
   const { pathname } = useLocation();
   const isPhone = useIsPhone();
   const wideBuyer = Theme === "buy" && !isPhone;
-  // mounted only while a tour runs, so its clock doesn't tick otherwise
-  const isTouring = useAppSelector((state) => state.session.tour?.status === "active");
 
   return (
     // animations live here, not around the whole app: the home page has
     // none, so it doesn't download the animation code
     <MotionProvider>
-      <Holder className={`${Theme}${isTouring && !isPhone ? " touring" : ""}`}>
+      <Holder className={Theme}>
         <a href="#main" className="skip-link">
           Skip to content
         </a>
@@ -117,12 +112,6 @@ const Layout: React.FC<LayoutProps> = ({ NavBar, MainComponent, Theme, Sidebar }
           </div>
           </section>
         </footer>
-        {isTouring && (
-          // the tour is optional: a panel that fails to load just isn't shown
-          <ErrorBoundary fallback={null}>
-            <Suspense fallback={null}><TourPanel /></Suspense>
-          </ErrorBoundary>
-        )}
         {isResetOpen && <Suspense fallback={null}><ResetDemoDialog
           isOpen={isResetOpen}
           onClose={() => setIsResetOpen(false)}
@@ -141,12 +130,6 @@ const Holder = styled.div`
   flex-direction: column;
   min-height: 100vh;
   min-height: 100dvh;
-
-  /* the wide tour panel is fixed over the bottom-right corner: leave room
-     under the footer so it can scroll clear (panel ~300px + 16px + gap = 336px) */
-  &.touring {
-    padding-bottom: calc(var(--space-xxl) * 7);
-  }
 
   .nav-bar {
     position: sticky;
