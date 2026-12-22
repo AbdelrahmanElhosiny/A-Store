@@ -131,7 +131,7 @@ const ProductView: React.FC<{ item: Item }> = ({ item }) => {
           {selected && <VariantPicker item={item} selected={selected} onSelect={select} />}
           <div className="cart">
             {/* keyed: another variant starts its button afresh */}
-            <CartControl key={selected?.id} item={item} variantId={selected?.id} />
+            <CartControl key={selected?.id} item={item} variantId={selected?.id} marker="add-to-cart" />
             <SaveButton item={item} labelled />
           </div>
         </div>

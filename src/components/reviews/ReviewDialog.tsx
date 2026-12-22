@@ -6,6 +6,7 @@ import { Button } from "@mui/material";
 import AppDialog from "../AppDialog";
 import FocusFirstError from "../form/FocusFirstError";
 import TextFiled from "../form/TextField";
+import FormikTourForm from "../tour/FormikTourForm";
 import { REVIEW_TEXT_MAX } from "../../features/reviews";
 import { color } from "../../styles/tokens";
 import StarInput from "./StarInput";
@@ -54,7 +55,8 @@ const ReviewForm: React.FC<Omit<Props, "isOpen" | "itemName">> = ({ onClose, ini
       onSubmit={(values) => onSubmit({ stars: values.stars as number, text: values.text })}
     >
       {({ values, errors, touched, setFieldValue, setFieldTouched }) => (
-        <Holder noValidate ref={formRef}>
+        <Holder noValidate ref={formRef} data-tour="review-form">
+          <FormikTourForm id="review" />
           <FocusFirstError formRef={formRef} names={FIELD_ORDER} />
           <StarInput
             name="stars"

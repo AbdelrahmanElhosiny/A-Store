@@ -39,7 +39,7 @@ const BuyerHeader: React.FC = () => {
         aria-expanded={menu.isMenuOpen} aria-controls="site-menu" onClick={menu.openMenu}><MenuIcon /></IconButton>}
       <Link className="logo" to={homePath} aria-label="A-Store home"><SVG.Icons.logo /></Link>
       {/* the site's own controls, then after the line the shopper's things */}
-      <ModeSwitch compact={isSwitchShort} />
+      <ModeSwitch compact={isSwitchShort} marker="mode-switch" />
       {isPhone ? <span className="spacer" /> : <>
         <HeaderSearch mode="buyer" />
         <ThemeSwitch className="theme-switch" />
@@ -50,10 +50,10 @@ const BuyerHeader: React.FC = () => {
         aria-label={`Saved, ${savedCount} ${savedCount === 1 ? "item" : "items"}`}>
         <Badge badgeContent={savedCount} color="primary"><BarIcon outline={FavoriteBorder} solid={Favorite} /></Badge>
       </IconButton>}
-      <IconButton className="cart" component={Link} to={ROUTES.cart} aria-label={`Cart, ${count} items`}>
+      <IconButton className="cart" data-tour="cart-button" component={Link} to={ROUTES.cart} aria-label={`Cart, ${count} items`}>
         <Badge badgeContent={count} color="primary"><BarIcon outline={ShoppingCartOutlined} solid={ShoppingCart} /></Badge>
       </IconButton>
-      <AccountMenu compact={isPhone} onLogIn={openLogin} getLogoutTarget={isPhone ? () => menu.menuButtonRef.current : undefined} />
+      <AccountMenu compact={isPhone} marker="account-button" onLogIn={openLogin} getLogoutTarget={isPhone ? () => menu.menuButtonRef.current : undefined} />
     </HeaderBar>
     {isPhone ? <PhoneSearchRow data-row="search"><HeaderSearch mode="buyer" showScope={false} /></PhoneSearchRow> : <CategoryRow />}
     {menu.hasOpened && <Suspense fallback={null}><HeaderMenuDrawer open={menu.isMenuOpen} onClose={menu.closeMenu}

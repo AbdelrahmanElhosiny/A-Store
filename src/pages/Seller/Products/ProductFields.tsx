@@ -52,14 +52,16 @@ const StatusField: React.FC<{ isNew: boolean }> = ({ isNew }) => {
 const ProductFields: React.FC<Props> = ({ minStock, isNew, itemId, usedVariantIds }) => {
   const { values } = useFormikContext<ProductFormFields>();
   const hasOptions = values.options.length > 0;
+  // the guided tour adds a product; an existing one's form isn't part of it
+  const marker = (name: string) => (isNew ? name : undefined);
   return (
     <Holder>
-      <TextField name="name" label="Name" />
-      <TextField name="description" label="Description" multiline minRows={2} />
+      <TextField name="name" label="Name" data-tour={marker("product-text")} />
+      <TextField name="description" label="Description" multiline minRows={2} data-tour={marker("product-text")} />
       {hasOptions ? (
         <p className="per-variant">Price and stock are set per variant below.</p>
       ) : (
-        <div className="row">
+        <div className="row" data-tour={marker("product-price")}>
           <PriceField name="price" label="Price" />
           <StockField name="stockNum" label="Stock" min={minStock} />
         </div>
@@ -84,7 +86,9 @@ const ProductFields: React.FC<Props> = ({ minStock, isNew, itemId, usedVariantId
       </div>
       <VariantsEditor itemId={itemId} usedIds={usedVariantIds} />
       <StatusField isNew={isNew} />
-      <ImageField name="image" label="Picture (optional)" />
+      <div data-tour={marker("product-picture")}>
+        <ImageField name="image" label="Picture (optional)" />
+      </div>
     </Holder>
   );
 };

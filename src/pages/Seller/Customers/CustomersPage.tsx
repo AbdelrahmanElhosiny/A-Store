@@ -78,7 +78,7 @@ const CustomersPage = () => {
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={row.buyerId}>
+              <tr key={row.buyerId} data-tour={`customer:${row.buyerId}`}>
                 <td data-label="Name" className="name">
                   <Link to={ROUTES.sellerCustomer(row.buyerId)}>{row.name}</Link>
                 </td>

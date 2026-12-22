@@ -163,12 +163,12 @@ const OrderDetails: React.FC<{ entry: StoreShipment }> = ({ entry }) => {
         status === "return-requested") && (
         <div className="actions">
           {status === "placed" && (
-            <Button variant="contained" onClick={pack}>
+            <Button variant="contained" data-tour="mark-packed" onClick={pack}>
               Mark packed
             </Button>
           )}
           {status === "packed" && (
-            <Button variant="contained" onClick={() => openForm("ship")}>
+            <Button variant="contained" data-tour="mark-shipped" onClick={() => openForm("ship")}>
               Mark shipped
             </Button>
           )}
@@ -184,7 +184,7 @@ const OrderDetails: React.FC<{ entry: StoreShipment }> = ({ entry }) => {
           )}
           {status === "return-requested" && (
             <>
-              <Button variant="contained" onClick={() => setDialog("approve")}>
+              <Button variant="contained" data-tour="approve-return" onClick={() => setDialog("approve")}>
                 Approve return
               </Button>
               <Button variant="outlined" color="error" className="error-outline" onClick={() => openForm("decline")}>
@@ -375,6 +375,7 @@ const OrderDetails: React.FC<{ entry: StoreShipment }> = ({ entry }) => {
         subtitle={`Order ${order.number}`}
         text="The order is marked Returned and the stock goes back."
         confirmLabel="Approve return"
+        confirmMarker="approve-confirm"
         onConfirm={approve}
       />
       {usedForms.includes("decline") && (

@@ -23,7 +23,7 @@ const PickStore = () => {
           // The button holds just the name, so its name is what it shows;
           // it stretches over the card, so the whole card is still the target.
           return (
-            <div key={store.id} className="store">
+            <div key={store.id} className="store" data-tour={`pick-store:${store.id}`}>
               <span className="logo" style={{ backgroundColor: store.logoColor }} aria-hidden="true">{store.logoLetter}</span>
               <strong>
                 <button

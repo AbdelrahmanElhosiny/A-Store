@@ -8,7 +8,13 @@ import { ROUTES } from "../constant/routes";
 import useSide from "../hooks/useSide";
 import { useSideTheme } from "../hooks/useThemeMode";
 
-const ModeSwitch: React.FC<{ compact?: boolean; onNavigate?: () => void }> = ({ compact = false, onNavigate }) => {
+interface Props {
+  compact?: boolean;
+  onNavigate?: () => void;
+  marker?: string; // the guided tour's name for it; the drawer's copy has none
+}
+
+const ModeSwitch: React.FC<Props> = ({ compact = false, onNavigate, marker }) => {
   const { role } = useSide();
   const toSeller = role === "buyer";
   const otherRole = toSeller ? "seller" : "buyer";
@@ -28,6 +34,7 @@ const ModeSwitch: React.FC<{ compact?: boolean; onNavigate?: () => void }> = ({ 
         variant="contained"
         color="primary"
         className={`mode-switch ${otherSide}`}
+        data-tour={marker}
         aria-label={compact ? `${short}, ${label.toLowerCase()}` : undefined}
         onClick={onNavigate}
         sx={{

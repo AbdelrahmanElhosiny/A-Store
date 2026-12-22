@@ -14,6 +14,7 @@ import {
 import AppDialog from "../../../components/AppDialog";
 import FocusFirstError from "../../../components/form/FocusFirstError";
 import TextFiled from "../../../components/form/TextField";
+import FormikTourForm from "../../../components/tour/FormikTourForm";
 import { RETURN_REASONS } from "../../../features/returns";
 import { ReturnReasonId } from "../../../features/types";
 
@@ -58,7 +59,8 @@ const ReturnForm: React.FC<Pick<Props, "onClose" | "onSend">> = ({ onClose, onSe
       {({ values, errors, touched, setFieldValue }) => {
         const reasonError = touched.reason ? errors.reason : undefined;
         return (
-          <Holder noValidate ref={formRef}>
+          <Holder noValidate ref={formRef} data-tour="return-form">
+            <FormikTourForm id="return" />
             <FocusFirstError formRef={formRef} names={FIELD_ORDER} />
             <FormControl error={Boolean(reasonError)}>
               <FormLabel id={reasonLabelId}>Why are you returning it?</FormLabel>

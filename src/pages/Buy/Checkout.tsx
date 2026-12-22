@@ -146,7 +146,7 @@ const CheckoutSteps: React.FC<StepsProps> = ({ buyer, rows, isPlacing, onPlace }
       <h2>Checkout</h2>
 
       {/* -------- 1. Ship to -------- */}
-      <section className="step" aria-labelledby={ids.ship}>
+      <section className="step" aria-labelledby={ids.ship} data-tour="checkout-details">
         <div className="step-head">
           <h3 id={ids.ship}>1. Ship to</h3>
           {buyer.addresses.length > 0 && (
@@ -222,7 +222,7 @@ const CheckoutSteps: React.FC<StepsProps> = ({ buyer, rows, isPlacing, onPlace }
       </section>
 
       {/* -------- 2. Pay with -------- */}
-      <section className="step" aria-labelledby={ids.pay}>
+      <section className="step" aria-labelledby={ids.pay} data-tour="checkout-details">
         <div className="step-head">
           <h3 id={ids.pay}>2. Pay with</h3>
           <Button
@@ -371,6 +371,7 @@ const CheckoutSteps: React.FC<StepsProps> = ({ buyer, rows, isPlacing, onPlace }
           variant="contained"
           size="large"
           className="place"
+          data-tour="place-order"
           disabled={!address || totals.units === 0 || isPlacing}
           onClick={() => address && handlePlace(address)}
         >

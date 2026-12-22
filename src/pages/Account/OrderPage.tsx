@@ -219,6 +219,7 @@ const OrderDetails: React.FC<{ order: Order }> = ({ order }) => {
                 {step >= 0 && (
                   <div
                     className="progress"
+                    data-tour={`tracker:${shipment.id}`}
                     style={{ "--progress": step / (TRACK_STEPS.length - 1) } as React.CSSProperties}
                   >
                     <div className="track" aria-hidden="true">
@@ -303,6 +304,7 @@ const OrderDetails: React.FC<{ order: Order }> = ({ order }) => {
                             ) : (
                               <Button
                                 id={reviewButtonId(shipment.id, line.itemId)}
+                                data-tour={`write-review:${shipment.id}:${line.itemId}`}
                                 variant="outlined"
                                 size="small"
                                 aria-describedby={nameId}
@@ -347,6 +349,7 @@ const OrderDetails: React.FC<{ order: Order }> = ({ order }) => {
                         variant="outlined"
                         size="small"
                         aria-describedby={headingId}
+                        data-tour={`request-return:${shipment.id}`}
                         onClick={() => openDialog("return", shipment.id)}
                       >
                         Request a return

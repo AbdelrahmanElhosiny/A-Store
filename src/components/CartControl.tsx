@@ -22,6 +22,7 @@ interface Props {
   item: Item;
   // the variant the product page picked; an item with variants needs one
   variantId?: string;
+  marker?: string; // the guided tour's name for it
 }
 
 // -----------------
@@ -32,7 +33,7 @@ interface Props {
 // cart". Sold out with none in the cart: a disabled "Sold out". An item
 // with variants and none picked (a listing card): "Choose options", a link
 // to its product page.
-const CartControl: React.FC<Props> = ({ item, variantId }) => {
+const CartControl: React.FC<Props> = ({ item, variantId, marker }) => {
   const dispatch = useAppDispatch();
   const key = lineKey({ itemId: item.id, variantId });
   const quantity = useAppSelector(
@@ -102,7 +103,7 @@ const CartControl: React.FC<Props> = ({ item, variantId }) => {
   }
 
   return (
-    <Holder>
+    <Holder data-tour={marker}>
       <span className="visually-hidden" aria-live="polite">
         {announcement}
       </span>

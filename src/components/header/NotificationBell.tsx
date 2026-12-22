@@ -56,7 +56,7 @@ const NotificationBell: React.FC = () => {
     : list.map((item) => ({ ...item, isUnread: item.at > seenAtOnOpen }));
 
   return <>
-    <Bell id="notifications-button" className="bell" aria-haspopup="menu" aria-expanded={isOpen}
+    <Bell id="notifications-button" className="bell" data-tour="bell" aria-haspopup="menu" aria-expanded={isOpen}
       aria-controls={isOpen ? "notifications-menu" : undefined}
       aria-label={count > 0 ? `Notifications, ${count} unread` : "Notifications"}
       onClick={(event) => {

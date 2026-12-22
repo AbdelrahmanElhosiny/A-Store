@@ -57,7 +57,7 @@ const ShipForm: React.FC<Omit<Props, "isOpen" | "orderNumber">> = ({ onClose, on
       onSubmit={(values) => onShip(values.carrier, cleanTrackingNo(values.trackingNo))}
     >
       {({ values, setFieldValue }) => (
-        <Holder noValidate ref={formRef}>
+        <Holder noValidate ref={formRef} data-tour="ship-form">
           <FocusFirstError formRef={formRef} names={FIELD_ORDER} />
           <FormControl>
             <FormLabel id={carrierLabelId}>Carrier</FormLabel>

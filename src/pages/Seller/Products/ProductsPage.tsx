@@ -207,6 +207,7 @@ const ProductsPage = () => {
           component={Link}
           to={ROUTES.sellerProductNew}
           state={fromList}
+          data-tour="add-product"
         >
           Add product
         </Button>

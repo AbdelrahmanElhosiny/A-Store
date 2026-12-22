@@ -76,6 +76,8 @@ const SaveButton: React.FC<Props> = ({ item, labelled = false }) => {
         aria-pressed={isSaved}
         aria-label={`Save ${item.name}`}
         data-save-button=""
+        // the product page's own button, not the cards' hearts
+        data-tour={labelled ? "save-product" : undefined}
         onClick={handleClick}
       >
         {isSaved ? <Favorite aria-hidden="true" /> : <FavoriteBorder aria-hidden="true" />}

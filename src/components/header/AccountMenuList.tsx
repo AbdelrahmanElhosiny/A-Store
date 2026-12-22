@@ -44,7 +44,7 @@ const AccountMenuList: React.FC<Props> = ({ anchorEl, onClose, onLogIn, getLogou
       {isSignedIn ? links.map(({ name, path }, index) => (
         <MenuItem key={path} component={Link} to={path} className={index === 0 ? "primary" : undefined} onClick={onClose}>{name}</MenuItem>
       )) : [
-        <MenuItem key="login" onClick={() => { onClose(); onLogIn(); }}>Log in</MenuItem>,
+        <MenuItem key="login" data-tour={role === "buyer" ? "menu-login" : undefined} onClick={() => { onClose(); onLogIn(); }}>Log in</MenuItem>,
         <MenuItem key="signup" component={Link} to={signUpPath} state={{ from: pathname }} onClick={onClose}>
           {role === "buyer" ? "New here? Create an account" : "New here? Create a store"}
         </MenuItem>,

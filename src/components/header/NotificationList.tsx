@@ -9,6 +9,10 @@ import font from "../../styles/font";
 import { MENU_FADE, hideUntilPlaced } from "./headerStyles";
 import useReturnFocus from "./useReturnFocus";
 
+// "notification:<shipment>:<kind>": the id without its time, which the
+// guided tour can't know
+const markerOf = ({ id }: AppNotification) => `notification:${id.slice(0, id.lastIndexOf(":"))}`;
+
 interface Props {
   anchorEl: HTMLElement | null;
   items: AppNotification[];
@@ -37,7 +41,7 @@ const NotificationList: React.FC<Props> = ({ anchorEl, items, onClose, onExited 
       }}
     >
       {items.length === 0 ? <MenuItem disabled>No notifications yet</MenuItem> : items.map((item) => (
-        <MenuItem key={item.id} component={Link} to={item.href} onClick={onClose}>
+        <MenuItem key={item.id} data-tour={markerOf(item)} component={Link} to={item.href} onClick={onClose}>
           <span className="text">{item.text}</span>
           <span className="meta">
             <span className="when">{formatDateTime(item.at)}</span>

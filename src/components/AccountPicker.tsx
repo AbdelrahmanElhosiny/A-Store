@@ -31,7 +31,7 @@ const AccountPicker: React.FC<Props> = ({ onPick, className }) => {
         const logoColor = store?.logoColor ?? account.avatarColor;
         return (
           <li key={id}>
-            <button type="button" className="account" onClick={() => onPick(id)}>
+            <button type="button" className="account" data-tour={`account:${id}`} onClick={() => onPick(id)}>
               <span
                 className="avatar"
                 aria-hidden="true"

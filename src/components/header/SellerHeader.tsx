@@ -27,11 +27,12 @@ const SellerHeader: React.FC = () => {
   const { isLoginOpen, hasOpened, openLogin, closeLogin, onLoginExited } = useHeaderLogin();
   return <>
     <Holder className={isPhone ? "phone seller" : undefined}>
-      {isPhone && <IconButton className="menu-button" edge="start" ref={menu.menuButtonRef} aria-label="Open menu"
+      {/* marked on this side only: the tour uses the seller centre's links */}
+      {isPhone && <IconButton className="menu-button" data-tour="menu-button" edge="start" ref={menu.menuButtonRef} aria-label="Open menu"
         aria-expanded={menu.isMenuOpen} aria-controls="site-menu" onClick={menu.openMenu}><MenuIcon /></IconButton>}
       <Link className="logo" to={ROUTES.seller} aria-label="A-Store seller centre home"><SVG.Icons.logo />{!isPhone && "Seller centre"}</Link>
       {!isPhone && store && <span className="truncate" title={store.name}>{store.name}</span>}
-      <ModeSwitch compact={isSwitchShort} />
+      <ModeSwitch compact={isSwitchShort} marker="mode-switch" />
       {!isPhone && store ? <HeaderSearch mode="seller" /> : <span className="spacer" />}
       {!isPhone && <><ThemeSwitch className="theme-switch" /><span className="divider" /></>}
       <NotificationBell />

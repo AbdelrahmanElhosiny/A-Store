@@ -141,6 +141,7 @@ const Cart = () => {
             component={Link}
             to={ROUTES.checkout}
             disabled={units === 0}
+            data-tour="checkout-button"
           >
             Checkout
           </Button>

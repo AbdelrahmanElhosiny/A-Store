@@ -23,8 +23,9 @@ interface Props {
   compact?: boolean;
   onLogIn: () => void;
   getLogoutTarget?: () => HTMLElement | null;
+  marker?: string; // the guided tour's name for it
 }
-const AccountMenu: React.FC<Props> = ({ compact = false, onLogIn, getLogoutTarget }) => {
+const AccountMenu: React.FC<Props> = ({ compact = false, onLogIn, getLogoutTarget, marker }) => {
   const isNarrow = useMediaQuery(`(max-width: ${BREAKPOINT.narrow}px)`);
   const { activeAccount, isSignedIn } = useAuth();
   const store = useAppSelector(selectActiveStore);
@@ -38,7 +39,7 @@ const AccountMenu: React.FC<Props> = ({ compact = false, onLogIn, getLogoutTarge
   const avatar = activeAccount && <AccountAvatar {...accountAvatarProps(activeAccount, store)} />;
 
   return <>
-    <Holder id="account-button" aria-haspopup="menu"
+    <Holder id="account-button" data-tour={marker} aria-haspopup="menu"
       aria-expanded={Boolean(anchorEl)} aria-controls={anchorEl ? "account-menu" : undefined}
       className={compact ? "account compact" : "account"}
       onClick={(event) => { setHasOpened(true); setAnchorEl(event.currentTarget); }}>

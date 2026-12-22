@@ -168,7 +168,7 @@ const StoreSettings = () => {
               </div>
               <ImageField name="banner" label="Banner picture (optional)" />
             </section>
-            <section>
+            <section data-tour="store-running">
               <h3>Running the store</h3>
               <TextField
                 name="lowStockAt"

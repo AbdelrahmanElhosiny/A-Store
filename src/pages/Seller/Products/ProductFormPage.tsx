@@ -7,6 +7,7 @@ import { Form, Formik, FormikHelpers, useFormikContext } from "formik";
 import { v4 as uuid } from "uuid";
 import { useAppDispatch, useAppSelector } from "../../../app/hooks";
 import FocusFirstError from "../../../components/form/FocusFirstError";
+import FormikTourForm from "../../../components/tour/FormikTourForm";
 import { addNewItem, updateItem } from "../../../features/itemSlice";
 import { nextSku } from "../../../features/products";
 import { selectItemsForStore } from "../../../features/selectors";
@@ -142,7 +143,9 @@ const ProductForm: React.FC<{ item: Item | null }> = ({ item }) => {
         )}
       </header>
       <Formik initialValues={initialValues} validationSchema={schema} onSubmit={submit}>
-        <Form noValidate ref={formRef}>
+        <Form noValidate ref={formRef} data-tour={isNew ? "product-form" : undefined}>
+          {/* new products only: the guided tour must never fill in one that exists */}
+          {isNew && <FormikTourForm id="product" />}
           <FocusFirstProductError formRef={formRef} />
           <ProductFields
             minStock={isNew ? 1 : 0}
@@ -151,7 +154,7 @@ const ProductForm: React.FC<{ item: Item | null }> = ({ item }) => {
             usedVariantIds={usedVariantIds}
           />
           <div className="buttons">
-            <Button variant="contained" size="large" type="submit">
+            <Button variant="contained" size="large" type="submit" data-tour={isNew ? "product-save" : undefined}>
               Save
             </Button>
             <Button variant="outlined" size="large" component={Link} to={backTo}>

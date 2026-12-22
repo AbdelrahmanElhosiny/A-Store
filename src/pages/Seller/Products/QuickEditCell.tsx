@@ -1,9 +1,10 @@
 import styled from "@emotion/styled";
 import { Formik, useFormikContext } from "formik";
-import { useId } from "react";
+import { useId, useMemo, useRef } from "react";
 import { useAppDispatch } from "../../../app/hooks";
 import PriceField from "../../../components/form/PriceField";
 import StockField from "../../../components/form/StockField";
+import { useTourForm } from "../../../components/tour/tourForms";
 import { updateItem } from "../../../features/itemSlice";
 import { validateQuickEdit } from "./quickEdit";
 import { Item } from "../../../features/types";
@@ -22,11 +23,34 @@ interface Props {
 
 const LABEL: Record<Field, string> = { stockNum: "Stock", price: "Price" };
 
+// Lets the guided tour type a price in the cell. The focus stays in it, so
+// Enter saves; filling it in saves nothing.
+const PriceTourForm: React.FC<{ itemId: string; inputRef: React.RefObject<HTMLInputElement> }> = ({
+  itemId,
+  inputRef,
+}) => {
+  const { values, errors, touched, setFieldValue } = useFormikContext<Values>();
+  const api = useMemo(
+    () => ({
+      fill: (filled: Record<string, unknown>) => {
+        setFieldValue("price", String(filled.price ?? ""));
+        inputRef.current?.focus();
+      },
+      isReady: (fields: string[]) => fields.every(() => validateQuickEdit("price", values.price).ok),
+      hasFailed: () => Boolean(touched.price && errors.price),
+    }),
+    [values.price, errors.price, touched.price, setFieldValue, inputRef],
+  );
+  useTourForm(`price:${itemId}`, api);
+  return null;
+};
+
 const Cell: React.FC<Props> = ({ item, field, tone }) => {
   const dispatch = useAppDispatch();
   const { showNotification } = useNotification();
   const { values, resetForm, setFieldTouched } = useFormikContext<Values>();
   const id = useId();
+  const priceRef = useRef<HTMLInputElement>(null);
 
   // a valid, changed value is saved; an invalid one shows the form's message
   const commit = () => {
@@ -68,6 +92,7 @@ const Cell: React.FC<Props> = ({ item, field, tone }) => {
   return (
     <Holder
       className={tone ? `quick ${tone}` : "quick"}
+      data-tour={field === "price" ? `price:${item.id}` : undefined}
       onKeyDown={handleKeyDown}
       onBlur={handleBlur}
       // a click on an arrow keeps the focus in the field (Safari doesn't
@@ -80,7 +105,10 @@ const Cell: React.FC<Props> = ({ item, field, tone }) => {
       {field === "stockNum" ? (
         <StockField id={id} name={field} size="small" />
       ) : (
-        <PriceField id={id} name={field} size="small" />
+        <>
+          <PriceTourForm itemId={item.id} inputRef={priceRef} />
+          <PriceField id={id} name={field} size="small" inputRef={priceRef} />
+        </>
       )}
     </Holder>
   );

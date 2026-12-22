@@ -98,7 +98,7 @@ const DashboardPage = () => {
     <Holder>
       <h2>{store.name}</h2>
 
-      <section aria-labelledby="dash-todo">
+      <section aria-labelledby="dash-todo" data-tour="todo">
         <h3 id="dash-todo">To do</h3>
         <ul className="todo">
           {todoLinks.map(({ label, count, to: path, alert }) => (
@@ -114,7 +114,7 @@ const DashboardPage = () => {
         </ul>
       </section>
 
-      <section aria-labelledby="dash-sales">
+      <section aria-labelledby="dash-sales" data-tour="sales">
         <div className="sales-head">
           <h3 id="dash-sales">Sales</h3>
           <div className="periods" role="group" aria-label="Period">

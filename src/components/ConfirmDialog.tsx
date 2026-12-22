@@ -12,6 +12,7 @@ interface Props {
   confirmLabel: string; // the action itself: "Remove", not "OK"
   cancelLabel?: string;
   tone?: "error" | "primary"; // error for something that can't be undone
+  confirmMarker?: string; // the guided tour's name for the confirm button
   onConfirm: () => void;
 }
 
@@ -25,6 +26,7 @@ const ConfirmDialog: React.FC<Props> = ({
   confirmLabel,
   cancelLabel = "Cancel",
   tone = "primary",
+  confirmMarker,
   onConfirm,
 }) => {
   const handleConfirm = () => {
@@ -40,7 +42,7 @@ const ConfirmDialog: React.FC<Props> = ({
           <Button variant="outlined" onClick={onClose}>
             {cancelLabel}
           </Button>
-          <Button variant="contained" color={tone} onClick={handleConfirm}>
+          <Button variant="contained" color={tone} data-tour={confirmMarker} onClick={handleConfirm}>
             {confirmLabel}
           </Button>
         </div>

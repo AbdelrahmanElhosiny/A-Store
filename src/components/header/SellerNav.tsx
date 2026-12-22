@@ -15,15 +15,15 @@ const SellerNav: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
   const store = useAppSelector(selectActiveStore);
   const count = useAppSelector((state) => selectToShipCount(state, store?.id ?? ""));
   const links = [
-    { label: "Home", path: ROUTES.seller, icon: <HomeOutlined /> },
-    { label: "Orders", path: ROUTES.sellerOrders, icon: <ReceiptLongOutlined /> },
-    { label: "Products", path: ROUTES.sellerProducts, icon: <Inventory2Outlined /> },
-    { label: "Customers", path: ROUTES.sellerCustomers, icon: <PeopleOutline /> },
-    { label: "Store settings", path: ROUTES.sellerStore, icon: <StorefrontOutlined /> },
+    { label: "Home", marker: "nav:home", path: ROUTES.seller, icon: <HomeOutlined /> },
+    { label: "Orders", marker: "nav:orders", path: ROUTES.sellerOrders, icon: <ReceiptLongOutlined /> },
+    { label: "Products", marker: "nav:products", path: ROUTES.sellerProducts, icon: <Inventory2Outlined /> },
+    { label: "Customers", marker: "nav:customers", path: ROUTES.sellerCustomers, icon: <PeopleOutline /> },
+    { label: "Store settings", marker: "nav:store", path: ROUTES.sellerStore, icon: <StorefrontOutlined /> },
   ];
   return <Holder aria-label="Seller centre"><ul>
-    {links.map(({ label, path, icon }) => <li key={path}>
-      <NavLink to={path} end={path === ROUTES.seller} onClick={onNavigate}
+    {links.map(({ label, marker, path, icon }) => <li key={path}>
+      <NavLink to={path} data-tour={marker} end={path === ROUTES.seller} onClick={onNavigate}
         aria-label={label === "Orders" && count > 0 ? `Orders, ${count} open` : undefined}>
         {/* the space keeps "Orders 2" two words, as in the name "Orders, 2 open" */}
         {icon}<span>{label}</span>{" "}

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import styled from "@emotion/styled";
 import { IconButton } from "@mui/material";
@@ -7,6 +7,7 @@ import { CATEGORIES, CategoryId } from "../../constant/categories";
 import { ROUTES } from "../../constant/routes";
 import { color } from "../../styles/tokens";
 import { media } from "../../styles/breakpoints";
+import { useTourForm } from "../tour/tourForms";
 import { SearchScope, sellerSearchPath, storeSearchPath } from "./searchPaths";
 
 // The category the current page is about: /c/<id> or /search?category=<id>.
@@ -14,6 +15,17 @@ const routeCategory = (pathname: string, search: string): CategoryId | null => {
   const path = pathname.toLowerCase().replace(/\/+$/, "");
   const param = path === ROUTES.search() ? new URLSearchParams(search).get("category") : null;
   return CATEGORIES.find(({ id }) => ROUTES.category(id) === path || id === param)?.id ?? null;
+};
+
+// Lets the guided tour type in the shop's search box; it never searches
+const SearchTourForm: React.FC<{ query: string; setQuery: (query: string) => void }> = ({ query, setQuery }) => {
+  const api = useMemo(() => ({
+    fill: (values: Record<string, unknown>) => setQuery(String(values.query ?? "")),
+    isReady: (fields: string[]) => fields.every(() => query.trim() !== ""), // it has the one field
+    hasFailed: () => false,
+  }), [query, setQuery]);
+  useTourForm("search", api);
+  return null;
 };
 
 const HeaderSearch: React.FC<{ mode: "buyer" | "seller"; showScope?: boolean; className?: string }> = ({ mode, showScope = true, className }) => {
@@ -43,11 +55,13 @@ const HeaderSearch: React.FC<{ mode: "buyer" | "seller"; showScope?: boolean; cl
 
   return (
     // named, so it stands apart from a page's own search (Orders, Products)
-    <Holder role="search" aria-label="Site search" className={className} onSubmit={(event) => {
+    <Holder role="search" aria-label="Site search" className={className}
+      data-tour={buyer ? "site-search" : undefined} onSubmit={(event) => {
       event.preventDefault();
       const path = buyer ? storeSearchPath(query, showScope ? scope : "all") : sellerSearchPath(query);
       if (path) navigate(path);
     }}>
+      {buyer && <SearchTourForm query={query} setQuery={setQuery} />}
       <input type="search" aria-label={buyer ? "Search A-Store" : "Search orders and products"}
         placeholder={buyer ? "Search products and stores" : "Order number, buyer or product"}
         value={query} onChange={(event) => setQuery(event.target.value)} />
