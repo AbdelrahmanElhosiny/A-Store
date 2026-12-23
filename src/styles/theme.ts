@@ -71,7 +71,7 @@ type Palette = (typeof palettes)[Mode];
 // What the bar's icons fill with on hover, each to suit its subject. Two
 // aren't Gruvbox's: the heart's pink, as Gruvbox's own is the selling side's
 // colour, and the cart's parcel brown.
-const barFill = { bell: colorD.redB, saved: "#f28fa9", cart: "#c98d5b" };
+const barFill = { tour: colorD.greenB, bell: colorD.redB, saved: "#f28fa9", cart: "#c98d5b" };
 
 // The guided tour greys the whole window in either mode, so its light stays
 // the bright yellow in both.

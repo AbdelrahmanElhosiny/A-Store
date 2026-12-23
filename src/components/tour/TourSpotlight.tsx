@@ -65,8 +65,6 @@ const Spotlight: React.FC<{ current: CurrentStep; onExit: () => void }> = ({ cur
   const ifCurrent = (act: () => void) => () => {
     if (sceneKey === content.key) act();
   };
-  // Next is off until the fields are ready. The form checks itself a few ms
-  // after a change, so a wrong value can slip past; Save refuses it.
   const skip = () => {
     closeTopModal();
     goOn();
@@ -104,6 +102,9 @@ const Spotlight: React.FC<{ current: CurrentStep; onExit: () => void }> = ({ cur
             actions={<>
               <button type="button" className="plain" onClick={onExit}>Exit tour</button>
               {scene.canSkip && <button type="button" className="plain" onClick={ifCurrent(skip)}>Skip this step</button>}
+              {/* Off until the fields are ready. The form checks itself a few
+                  ms after a change, so a wrong value can slip past; Save
+                  refuses it. */}
               {scene.hasNext && <Button variant="contained" disabled={!scene.isNextReady} onClick={ifCurrent(goOn)}>Next</Button>}
             </>}
           >

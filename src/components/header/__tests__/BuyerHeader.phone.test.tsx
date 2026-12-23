@@ -77,6 +77,15 @@ it("drawer order: greeting, switch, categories, then account links", async () =>
     ...links, drawer.getByRole("button", { name: "Log out" }), drawer.getByRole("checkbox", { name: "Dark mode" }),
     drawer.getByRole("button", { name: "Reset demo data" })]);
 });
+it.each(["signed in", "a guest"])("the tour is in the menu, not in the bar, %s", async (who) => {
+  const user = userEvent.setup();
+  const { store } = renderWithStore(header, { preloadedState: who === "a guest" ? undefined : signedIn() });
+  expect(screen.queryByRole("button", { name: "Guided tour" })).toBeNull();
+  const drawer = await openMenu(user);
+  await user.click(within(drawer).getByRole("button", { name: "Guided tour" }));
+  expect(store.getState().tourView.dialog).toBe("button");
+  await waitForElementToBeRemoved(drawer);
+});
 it("guest greeting", async () => {
   const user = userEvent.setup();
   renderWithStore(header);

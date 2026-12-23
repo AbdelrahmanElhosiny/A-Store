@@ -68,7 +68,8 @@ export const HeaderBar = styled.div`
   display: flex;
   flex-wrap: nowrap;
   > * { flex-shrink: 0; }
-  > form { flex-shrink: 1; margin-right: auto; }
+  /* enough to type in: a long store name gives way first */
+  > form { flex-shrink: 1; min-width: 140px; margin-right: auto; }
   .spacer { flex: 1; min-width: 0; }
   align-items: center;
   gap: var(--space-m);
@@ -122,7 +123,7 @@ export const HeaderBar = styled.div`
   }
   /* The other buttons light up like the logo: the icon fills with its own
      colour and makes a small move. They stay lit while their menu is open. */
-  > .bell, > .saved, > .cart, > .account {
+  > .tour, > .bell, > .saved, > .cart, > .account {
     color: inherit;
     border-radius: 0;
     &, &:hover { background-color: transparent; }
@@ -144,6 +145,7 @@ export const HeaderBar = styled.div`
       && { .bar-icon, .arrow { transform: none; } }
     }
   }
+  > .tour { --fill: ${color.fillTour}; --move: rotate(40deg); }
   > .bell { --fill: ${color.fillBell}; --move: rotate(14deg); }
   > .saved { --fill: ${color.fillSaved}; --move: scale(1.18); }
   > .cart { --fill: ${color.fillCart}; --move: rotate(-12deg); }

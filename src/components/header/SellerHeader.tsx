@@ -14,6 +14,7 @@ import ThemeSwitch from "../ThemeSwitch";
 import HeaderSearch from "./HeaderSearch";
 import AccountMenu from "./AccountMenu";
 import NotificationBell from "./NotificationBell";
+import TourButton from "./TourButton";
 import { HeaderBar, truncate } from "./headerStyles";
 import useHeaderLogin, { HeaderLoginDialog } from "./useHeaderLogin";
 import useHeaderMenu, { HeaderMenuDrawer, HeaderResetDialog } from "./useHeaderMenu";
@@ -34,7 +35,7 @@ const SellerHeader: React.FC = () => {
       {!isPhone && store && <span className="truncate" title={store.name}>{store.name}</span>}
       <ModeSwitch compact={isSwitchShort} marker="mode-switch" />
       {!isPhone && store ? <HeaderSearch mode="seller" /> : <span className="spacer" />}
-      {!isPhone && <><ThemeSwitch className="theme-switch" /><span className="divider" /></>}
+      {!isPhone && <><TourButton /><ThemeSwitch className="theme-switch" /><span className="divider" /></>}
       <NotificationBell />
       <AccountMenu compact onLogIn={openLogin} getLogoutTarget={isPhone ? () => menu.menuButtonRef.current : undefined} />
     </Holder>

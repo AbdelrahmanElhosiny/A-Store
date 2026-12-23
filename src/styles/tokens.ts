@@ -14,6 +14,7 @@ const color = {
   onYellow: "var(--color-on-yellow)",
   orange: "var(--color-orange)",
   // the top bar's icons on hover
+  fillTour: "var(--color-fill-tour)",
   fillBell: "var(--color-fill-bell)",
   fillSaved: "var(--color-fill-saved)",
   fillCart: "var(--color-fill-cart)",

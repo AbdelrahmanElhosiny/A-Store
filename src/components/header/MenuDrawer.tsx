@@ -2,11 +2,11 @@ import { Link } from "react-router-dom";
 import { Button, Divider, Drawer, IconButton } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import styled from "@emotion/styled";
-import { useAppSelector } from "../../app/hooks";
+import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { CATEGORIES } from "../../constant/categories";
 import { ROUTES } from "../../constant/routes";
 import { selectActiveStore, selectSavedCount } from "../../features/selectors";
-import { selectIsTourShown } from "../../features/tour/tourSlice";
+import { openTourDialog, selectIsTourShown } from "../../features/tour/tourSlice";
 import useAuth from "../../hooks/useAuth";
 import useSide from "../../hooks/useSide";
 import font from "../../styles/font";
@@ -26,6 +26,7 @@ interface Props {
   onExited: () => void;
 }
 const MenuDrawer: React.FC<Props> = ({ open, onClose, onLogIn, onResetDemo, onExited }) => {
+  const dispatch = useAppDispatch();
   const { side, role, signUpPath, pathname } = useSide();
   const { activeAccount, activeName, isSignedIn, logOut } = useAuth();
   const store = useAppSelector(selectActiveStore);
@@ -66,6 +67,7 @@ const MenuDrawer: React.FC<Props> = ({ open, onClose, onLogIn, onResetDemo, onEx
         {accountLinks.map(({ name, path }) => <Link key={path} to={path} onClick={navigate}>{name}</Link>)}
         <button type="button" onClick={() => { onClose("user"); logOut(); }}>Log out</button>
       </>}
+      <button type="button" onClick={() => { navigate(); dispatch(openTourDialog("button")); }}>Guided tour</button>
       <ThemeSwitch label="Dark mode" />
       <button className="reset" type="button" onClick={() => { navigate(); onResetDemo(); }}>Reset demo data</button>
     </div>

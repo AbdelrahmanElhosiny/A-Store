@@ -19,6 +19,7 @@ import HeaderSearch from "./HeaderSearch";
 import BarIcon from "./BarIcon";
 import AccountMenu from "./AccountMenu";
 import NotificationBell from "./NotificationBell";
+import TourButton from "./TourButton";
 import CategoryRow from "./CategoryRow";
 import { HeaderBar, PhoneSearchRow } from "./headerStyles";
 import useHeaderLogin, { HeaderLoginDialog } from "./useHeaderLogin";
@@ -42,6 +43,7 @@ const BuyerHeader: React.FC = () => {
       <ModeSwitch compact={isSwitchShort} marker="mode-switch" />
       {isPhone ? <span className="spacer" /> : <>
         <HeaderSearch mode="buyer" />
+        <TourButton />
         <ThemeSwitch className="theme-switch" />
         <span className="divider" />
       </>}

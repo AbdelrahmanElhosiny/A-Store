@@ -45,6 +45,17 @@ it("row 1 in order", () => {
   expect(within(elements[3]).getAllByRole("option").map((option) => option.textContent))
     .toEqual(["All categories", ...CATEGORIES.map(({ label }) => label)]);
 });
+it("the tour button is between the search and the theme switch", () => {
+  const { store } = renderWithStore(header);
+  const button = screen.getByRole("button", { name: "Guided tour" });
+  const [search, theme] = [screen.getByRole("search"), screen.getByRole("checkbox", { name: "Dark mode" })];
+  expect(search.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(button.compareDocumentPosition(theme) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(button).toHaveAttribute("aria-expanded", "false");
+  act(() => button.click());
+  expect(store.getState().tourView.dialog).toBe("button");
+  expect(button).toHaveAttribute("aria-expanded", "true");
+});
 it("Saved count", () => {
   const { store } = renderWithStore(header, { preloadedState: signedIn() });
   expect(screen.getByRole("link", { name: "Saved, 2 items" })).toHaveAttribute("href", ROUTES.accountSaved);

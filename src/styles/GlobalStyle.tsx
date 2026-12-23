@@ -38,6 +38,7 @@ const style = css`
     ${modeVars("light", palettes.light)}
 
     /* the top bar's icons on hover, the same in both modes */
+    --color-fill-tour: ${barFill.tour};
     --color-fill-bell: ${barFill.bell};
     --color-fill-saved: ${barFill.saved};
     --color-fill-cart: ${barFill.cart};

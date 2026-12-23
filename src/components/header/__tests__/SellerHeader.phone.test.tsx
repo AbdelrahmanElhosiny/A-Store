@@ -47,6 +47,15 @@ it("drawer holds the sidebar items", async () => {
   expect(drawer.getByRole("checkbox", { name: "Dark mode" })).toBeInTheDocument();
   expect(drawer.getByRole("button", { name: "Reset demo data" })).toBeInTheDocument();
 });
+it.each(["signed in", "a guest"])("the tour is in the menu, not in the bar, %s", async (who) => {
+  const user = userEvent.setup();
+  const { store } = renderWithStore(header, { route: ROUTES.seller, preloadedState: who === "a guest" ? undefined : signedIn() });
+  expect(screen.queryByRole("button", { name: "Guided tour" })).toBeNull();
+  const drawer = await openMenu(user);
+  await user.click(within(drawer).getByRole("button", { name: "Guided tour" }));
+  expect(store.getState().tourView.dialog).toBe("button");
+  await waitForElementToBeRemoved(drawer);
+});
 it("drawer closes after a sidebar link", async () => {
   const user = userEvent.setup();
   renderWithStore(header, { route: ROUTES.seller, preloadedState: signedIn() });

@@ -34,6 +34,13 @@ it("top bar", () => {
   expect(screen.queryByRole("link", { name: /cart/i })).toBeNull();
   expect(screen.queryByRole("navigation", { name: "Categories" })).toBeNull();
 });
+it.each(["signed in", "a guest"])("the tour button is just before the theme switch, %s", (who) => {
+  renderWithStore(header, { route: ROUTES.seller, preloadedState: who === "a guest" ? undefined : signedIn() });
+  const button = screen.getByRole("button", { name: "Guided tour" });
+  expect(button.nextElementSibling).toContainElement(screen.getByRole("checkbox", { name: "Dark mode" }));
+  const search = screen.queryByRole("search");
+  if (search) expect(search.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
 it("seller search goes to orders", async () => {
   const user = userEvent.setup();
   renderWithStore(header, { route: ROUTES.seller, preloadedState: signedIn() });
