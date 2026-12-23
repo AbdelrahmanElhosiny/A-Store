@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { isOnOtherSide, missingProductFill, reachableTrail } from "../../features/tour/reach";
+import { isOutOfReach, missingProductFill, reachableTrail } from "../../features/tour/reach";
 import { TOUR_ACCOUNT, TOUR_LOST_TEXT, TOUR_NOTICES, TOUR_PARTS } from "../../features/tour/steps";
 import { useTourFormApi } from "./tourForms";
 import { useLitTarget } from "./useLitTarget";
@@ -33,7 +33,7 @@ export const useStepContent = ({ step, context, notice, account, hasMarker }: Cu
   const lit = useLitTarget(trail);
 
   const isCentred = step.trail(context).length === 0;
-  const isElsewhere = !account && isOnOtherSide(step, context);
+  const isElsewhere = !account && isOutOfReach(step, context);
   const isMissing = !account && !isCentred && lit.marker === null;
   const where = `${step.id} ${pathname}`;
   const isSlow = useIsMissingFor(SLOW_MS, isMissing, where);
@@ -49,7 +49,8 @@ export const useStepContent = ({ step, context, notice, account, hasMarker }: Cu
     id === context.state.session[account === "seller" ? "sellerId" : "buyerId"]);
 
   const content = {
-    key: `${step.id}|${account ?? (isLost ? "lost" : isSlow ? "slow" : lit.marker ?? "")}`,
+    // a problem has a title of its own
+    key: `${step.id}|${step.title}|${account ?? (isLost ? "lost" : isSlow ? "slow" : lit.marker ?? "")}`,
     isReady: account !== null || isCentred || isLost || isSlow || lit.marker !== null,
     elements: lit.elements,
     marker: lit.marker,

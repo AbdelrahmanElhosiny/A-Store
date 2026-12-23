@@ -13,7 +13,7 @@ import { useHasMarker } from "./useLitTarget";
 type Notice = NonNullable<Settled["notice"]>;
 
 export interface CurrentStep {
-  step: TourStep;
+  step: TourStep; // with its problem's texts and trail, while it has one
   context: TourContext;
   notice: Notice | null; // why the tour went back to this step
   account: TourSide | null; // the wrong one is signed in
@@ -59,9 +59,10 @@ export const useTourStep = (saved: TourPlace): CurrentStep | null => {
   const place = settled.place;
   const step = place && TOUR_STEPS.find(({ id }) => id === place.step);
   if (!place || !step) return null;
+  const context = tourContext(place, world);
   return {
-    step,
-    context: tourContext(place, world),
+    step: { ...step, ...step.problem?.(context) },
+    context,
     notice: settled.notice ?? (gone?.step === step.id ? gone.notice : null),
     account: settled.account,
     goOn,

@@ -87,10 +87,21 @@ export const useTourFocus = ({ sceneKey, lit, cardRef, layerRef }: Args): void =
       else goToStart.current();
     };
 
+    // The focus starts in a form's first field. Leaving it empty shows its
+    // error, which moves a button below from under the press: it stays then.
+    const onMouseDown = (event: MouseEvent) => {
+      const active = document.activeElement;
+      const isInEmptyField = active instanceof HTMLInputElement && active.value === "" && isLit(active);
+      const button = event.target instanceof Element ? event.target.closest("button") : null;
+      if (isInEmptyField && isLit(button)) event.preventDefault();
+    };
+
     window.addEventListener("keydown", onKeyDown, true);
+    document.addEventListener("mousedown", onMouseDown);
     document.addEventListener("focusin", onFocusIn);
     return () => {
       window.removeEventListener("keydown", onKeyDown, true);
+      document.removeEventListener("mousedown", onMouseDown);
       document.removeEventListener("focusin", onFocusIn);
     };
   }, [cardRef, layerRef]);

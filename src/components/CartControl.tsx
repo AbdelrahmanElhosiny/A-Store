@@ -103,7 +103,8 @@ const CartControl: React.FC<Props> = ({ item, variantId, marker }) => {
   }
 
   return (
-    <Holder data-tour={marker}>
+    // sold out, there's nothing in it for the tour to have pressed
+    <Holder data-tour={stockNum > 0 ? marker : undefined}>
       <span className="visually-hidden" aria-live="polite">
         {announcement}
       </span>

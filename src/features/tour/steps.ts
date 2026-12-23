@@ -7,6 +7,7 @@ import { effectiveStatus } from "../shipmentStatus";
 import type { BuyerAccount, Item, Order, Shipment, ShipmentStatus, TourPlace } from "../types";
 import { hasVariants } from "../variants";
 import { PRODUCT_FILL, RETURN_FILL, REVIEW_FILL, tourSalePrice } from "./fills";
+import { TourProblem, checkoutProblem, searchProblem } from "./problems";
 import type { TourStepId } from "./stepIds";
 import { TOUR_BUYER_ID, TOUR_SELLER_ID } from "./tourShipment";
 
@@ -45,6 +46,7 @@ export interface TourStep {
   isDone?: (c: TourContext) => boolean;
   isImpossible?: (c: TourContext) => boolean;
   isRequired?: true; // no Skip
+  problem?: (c: TourContext) => TourProblem | null; // said and lit instead, while there is one
   form?: {
     id: (c: TourContext) => string;
     fields: string[]; // the ones that must be filled in; an optional one isn't here
@@ -116,13 +118,15 @@ const hasArrived = (c: TourContext) =>
 const tourBuyer = (c: TourContext): BuyerAccount | undefined =>
   selectBuyerAccounts(c.state).find(({ id }) => id === TOUR_BUYER_ID);
 
-export const isInTourCart = (c: TourContext): boolean =>
-  c.item !== null && (tourBuyer(c)?.cart ?? []).some((line) => line.itemId === c.item?.id);
+const orderable = (c: TourContext) =>
+  joinCart(tourBuyer(c)?.cart ?? [], selectItemsById(c.state)).filter(({ orderableNum }) => orderableNum > 0);
 
-const ordersOtherItems = (c: TourContext) =>
-  joinCart(tourBuyer(c)?.cart ?? [], selectItemsById(c.state)).some(
-    ({ item, orderableNum }) => item.id !== itemId(c) && orderableNum > 0,
-  );
+// A line that can't be ordered doesn't count: with options, the one in the
+// cart can sell out while another is still for sale, and Checkout is off then
+export const isInTourCart = (c: TourContext): boolean =>
+  c.item !== null && orderable(c).some(({ item }) => item.id === c.item?.id);
+
+const ordersOtherItems = (c: TourContext) => orderable(c).some(({ item }) => item.id !== itemId(c));
 
 // Too late to ask, or asked already. Before the parcel arrives it's only early.
 const cantAskReturn = (c: TourContext) =>
@@ -320,6 +324,7 @@ export const TOUR_STEPS: TourStep[] = [
     needs: "item",
     isDone: boughtOr((c) =>
       onItemPage(c) || (hasItem(c) && isAt(c, ROUTES.search()) && c.hasMarker(`product-card:${itemId(c)}`))),
+    problem: searchProblem,
     form: { id: () => "search", fields: ["query"], fill: (c) => ({ query: itemName(c) }) },
   },
   {
@@ -366,7 +371,7 @@ export const TOUR_STEPS: TourStep[] = [
     id: "check-out", part: 2, kind: "do",
     title: "Check out",
     text: (c) =>
-      `You can still change how many you want here. When you're ready, press Checkout.${
+      `A shopper can change how many they want here. When you're ready, press Checkout.${
         ordersOtherItems(c) ? " The other items in the cart are ordered too." : ""
       }`,
     trail: () => ["checkout-button"],
@@ -384,6 +389,8 @@ export const TOUR_STEPS: TourStep[] = [
     account: "buyer",
     needs: "cart",
     isDone: hasOrder,
+    // nothing saved to look at: the next step has it put right
+    isImpossible: (c) => checkoutProblem(c) !== null,
   },
   {
     id: "place-order", part: 2, kind: "do", isRequired: true,
@@ -394,6 +401,7 @@ export const TOUR_STEPS: TourStep[] = [
     account: "buyer",
     needs: "cart",
     isDone: hasOrder,
+    problem: checkoutProblem,
   },
   {
     id: "follow-order", part: 2, kind: "look",

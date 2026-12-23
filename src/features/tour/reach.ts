@@ -1,4 +1,6 @@
 import { isSellerPath } from "../../constant/routes";
+import { notificationsFor } from "../notifications";
+import { selectActiveBuyer, selectActiveSeller, selectAllOrders, selectStores } from "../selectors";
 import { TOUR_STEPS, TourContext, TourStep, isAt } from "./steps";
 
 // What of a step can be used from where the visitor stands.
@@ -14,10 +16,26 @@ export const isOnOtherSide = (step: TourStep, c: TourContext): boolean =>
   step.page !== undefined &&
   isSellerPath(step.page(c)) !== isSellerPath(c.pathname);
 
+// The bell lists the newest messages only. Once enough others came after, the
+// step's own isn't in it, and the bell would lead nowhere.
+const isBellWithoutIt = (step: TourStep, c: TourContext): boolean => {
+  const [first, ...messages] = step.trail(c);
+  if (first !== "bell") return false;
+  const { state, now } = c;
+  const account = step.account === "seller" ? selectActiveSeller(state) : selectActiveBuyer(state);
+  return account !== null &&
+    !notificationsFor(account, selectAllOrders(state), selectStores(state), now).some(({ id }) =>
+      messages.some((marker) => `notification:${id}`.startsWith(`${marker}:`)));
+};
+
+// Waiting for the page won't bring it: Take me there is offered at once
+export const isOutOfReach = (step: TourStep, c: TourContext): boolean =>
+  isOnOtherSide(step, c) || isBellWithoutIt(step, c);
+
 // The step's trail, empty where nothing on it leads on
 export const reachableTrail = (step: TourStep, c: TourContext): string[] => {
   const trail = step.trail(c);
-  if (isOnOtherSide(step, c)) return [];
+  if (isOutOfReach(step, c)) return [];
   const needsPage = trail.some((name) => PAGE_MARKERS.includes(name));
   return needsPage && step.page && !isAt(c, step.page(c)) ? [] : trail;
 };

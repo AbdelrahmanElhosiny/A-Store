@@ -16,6 +16,7 @@ const Search = () => {
       items={items}
       title={query.q ? `Results for "${query.q}"` : "All products"}
       showCategoryFilter
+      marker="search-results"
     />
   );
 };

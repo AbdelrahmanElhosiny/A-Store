@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ROUTES } from "../../../constant/routes";
 import { startVisitor } from "../../../test/tourVisitor";
+import { addOrder } from "../../ordersSlice";
 import { PRODUCT_FILL } from "../fills";
-import { isOnOtherSide, missingProductFill, reachableTrail } from "../reach";
+import { isOnOtherSide, isOutOfReach, missingProductFill, reachableTrail } from "../reach";
 import type { TourStepId } from "../stepIds";
 import { TOUR_STEPS } from "../steps";
 
@@ -41,6 +42,35 @@ describe("reachableTrail", () => {
     expect(reachableTrail(there.step, own)).toEqual(there.step.trail(own));
     expect(reachableTrail(there.step, { ...there.c, pathname: elsewhere })).toEqual([]);
   });
+});
+
+describe("a message the bell no longer lists", () => {
+  // it keeps the newest 20
+  const buyMore = (visitor: ReturnType<typeof startVisitor>, seller = false) => {
+    const { shipment } = visitor.context();
+    for (let n = 0; n < 20; n += 1) {
+      const at = Date.now() + n + 1;
+      visitor.store.dispatch(addOrder({
+        ...visitor.context().order!, id: `order-more-${n}`, number: `A-2${n}`, placedAt: at,
+        shipments: [{
+          ...shipment!, id: `more-${n}`, deliverAt: undefined,
+          history: [{ status: "placed", at }, ...(seller ? [] : [{ status: "shipped" as const, at }])],
+        }],
+      }));
+    }
+  };
+
+  it.each<[TourStepId, boolean]>([["new-order", true], ["open-order", false]])(
+    "leaves %s with nothing to light", (id, seller) => {
+      const visitor = startVisitor();
+      visitor.walkTo(id);
+      const step = TOUR_STEPS.find((one) => one.id === id)!;
+      expect(isOutOfReach(step, visitor.context())).toBe(false);
+      expect(reachableTrail(step, visitor.context())[0]).toBe("bell");
+      buyMore(visitor, seller);
+      expect(isOutOfReach(step, visitor.context())).toBe(true);
+      expect(reachableTrail(step, visitor.context())).toEqual([]);
+    });
 });
 
 describe("missingProductFill", () => {

@@ -1433,6 +1433,7 @@ Not run: the two-window hand checks from entry 38.
 - `TourHost.tsx`: the focus goes back to where the visitor was after the popup, and to the page when the tour stops without them (a crash, another tab, a reset). A tour that can't be downloaded says so if the visitor asked for it.
 - `tourTab.ts`: a page brought back by Back no longer takes the tour from a tab that has it, and waits 300 ms for one that's letting go.
 - `useTourOffer.ts`: `/?tour=1` doesn't open the popup a second time if the visitor was quicker.
+- `problems.ts`: when the lit button can't work (a search that misses the product, no address, a declined card), the card says what to fix and lights it instead.
 - README: "Guided tour" and "Your data and open tabs".
 
 **Check:**

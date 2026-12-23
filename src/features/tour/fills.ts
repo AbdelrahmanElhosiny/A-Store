@@ -17,6 +17,7 @@ export const REVIEW_FILL = { stars: 5, text: "Light, slim and just as described.
 export const RETURN_FILL: { reason: ReturnReasonId; note: string } = { reason: "changed-mind", note: "" };
 
 // $10 less, or half when that would leave little or nothing. In whole cents:
-// the price field refuses more than 2 decimals.
+// the price field refuses more than 2 decimals. One cent has no half, and the
+// same price again would change nothing: that goes up.
 export const tourSalePrice = (price: number): number =>
-  Math.round((price <= 20 ? price / 2 : price - 10) * 100) / 100;
+  price <= 0.01 ? 1 : Math.round((price <= 20 ? price / 2 : price - 10) * 100) / 100;

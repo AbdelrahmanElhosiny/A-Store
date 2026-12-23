@@ -145,8 +145,14 @@ const CheckoutSteps: React.FC<StepsProps> = ({ buyer, rows, isPlacing, onPlace }
     <Holder>
       <h2>Checkout</h2>
 
+      {/* The guided tour lights the parts named by data-tour: one that keeps
+          the order from being placed has its own name until it's put right. */}
       {/* -------- 1. Ship to -------- */}
-      <section className="step" aria-labelledby={ids.ship} data-tour="checkout-details">
+      <section
+        className="step"
+        aria-labelledby={ids.ship}
+        data-tour={address ? "checkout-details" : "checkout-address"}
+      >
         <div className="step-head">
           <h3 id={ids.ship}>1. Ship to</h3>
           {buyer.addresses.length > 0 && (
@@ -222,7 +228,11 @@ const CheckoutSteps: React.FC<StepsProps> = ({ buyer, rows, isPlacing, onPlace }
       </section>
 
       {/* -------- 2. Pay with -------- */}
-      <section className="step" aria-labelledby={ids.pay} data-tour="checkout-details">
+      <section
+        className="step"
+        aria-labelledby={ids.pay}
+        data-tour={method.id === declinedId ? "checkout-payment" : "checkout-details"}
+      >
         <div className="step-head">
           <h3 id={ids.pay}>2. Pay with</h3>
           <Button
@@ -388,22 +398,24 @@ const CheckoutSteps: React.FC<StepsProps> = ({ buyer, rows, isPlacing, onPlace }
         width={560}
       >
         <Suspense fallback={<DialogLoading />}>
-          {dialog?.kind === "edit-address" ? (
-            <AddressForm
-              key={dialog.address.id}
-              initial={dialog.address}
-              submitLabel="Save address"
-              onSubmit={handleEditAddress(dialog.address.id)}
-              onCancel={close}
-            />
-          ) : (
-            <AddressForm
-              submitLabel="Add address"
-              showMakeDefault={buyer.addresses.length > 0}
-              onSubmit={handleAddAddress}
-              onCancel={close}
-            />
-          )}
+          <div data-tour="checkout-form">
+            {dialog?.kind === "edit-address" ? (
+              <AddressForm
+                key={dialog.address.id}
+                initial={dialog.address}
+                submitLabel="Save address"
+                onSubmit={handleEditAddress(dialog.address.id)}
+                onCancel={close}
+              />
+            ) : (
+              <AddressForm
+                submitLabel="Add address"
+                showMakeDefault={buyer.addresses.length > 0}
+                onSubmit={handleAddAddress}
+                onCancel={close}
+              />
+            )}
+          </div>
         </Suspense>
       </AppDialog>
 
@@ -414,7 +426,9 @@ const CheckoutSteps: React.FC<StepsProps> = ({ buyer, rows, isPlacing, onPlace }
         width={520}
       >
         <Suspense fallback={<DialogLoading />}>
-          <AddCardForm onDone={handleAddCard} onCancel={close} />
+          <div data-tour="checkout-form">
+            <AddCardForm onDone={handleAddCard} onCancel={close} />
+          </div>
         </Suspense>
       </AppDialog>
     </Holder>

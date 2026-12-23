@@ -18,12 +18,20 @@ const routeCategory = (pathname: string, search: string): CategoryId | null => {
 };
 
 // Lets the guided tour type in the shop's search box; it never searches
-const SearchTourForm: React.FC<{ query: string; setQuery: (query: string) => void }> = ({ query, setQuery }) => {
+const SearchTourForm: React.FC<{
+  query: string;
+  setQuery: (query: string) => void;
+  setScope: (scope: SearchScope) => void;
+}> = ({ query, setQuery, setScope }) => {
   const api = useMemo(() => ({
-    fill: (values: Record<string, unknown>) => setQuery(String(values.query ?? "")),
+    fill: (values: Record<string, unknown>) => {
+      setQuery(String(values.query ?? ""));
+      // a category page's own scope could leave the product out
+      setScope("all");
+    },
     isReady: (fields: string[]) => fields.every(() => query.trim() !== ""), // it has the one field
     hasFailed: () => false,
-  }), [query, setQuery]);
+  }), [query, setQuery, setScope]);
   useTourForm("search", api);
   return null;
 };
@@ -61,13 +69,13 @@ const HeaderSearch: React.FC<{ mode: "buyer" | "seller"; showScope?: boolean; cl
       const path = buyer ? storeSearchPath(query, showScope ? scope : "all") : sellerSearchPath(query);
       if (path) navigate(path);
     }}>
-      {buyer && <SearchTourForm query={query} setQuery={setQuery} />}
+      {buyer && <SearchTourForm query={query} setQuery={setQuery} setScope={setScope} />}
       <input type="search" aria-label={buyer ? "Search A-Store" : "Search orders and products"}
         placeholder={buyer ? "Search products and stores" : "Order number, buyer or product"}
         value={query} onChange={(event) => setQuery(event.target.value)} />
       {buyer && showScope && <>
         <label htmlFor={scopeId} className="visually-hidden">Search in</label>
-        <select id={scopeId} className={isListByMouse ? "by-mouse" : undefined} value={scope}
+        <select id={scopeId} data-tour="search-scope" className={isListByMouse ? "by-mouse" : undefined} value={scope}
           onPointerDown={() => setIsListByMouse(true)}
           onKeyDown={(event) => { if (event.key !== "Escape") setIsListByMouse(false); }}
           onBlur={() => setIsListByMouse(false)}

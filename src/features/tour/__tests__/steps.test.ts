@@ -68,6 +68,14 @@ describe("texts that follow the state", () => {
     expect(text()).toMatch(/other items in the cart are ordered too/);
   });
 
+  it("2.8 doesn't offer what the grey is over", () => {
+    const visitor = startVisitor();
+    visitor.walkTo("check-out");
+    expect(step("check-out").text(visitor.context())).toBe(
+      "A shopper can change how many they want here. When you're ready, press Checkout.",
+    );
+  });
+
   it("5.3 counts down to the arrival", () => {
     const visitor = startVisitor();
     visitor.walkTo("arrive");
@@ -123,6 +131,8 @@ describe("fill values", () => {
     expect(tourSalePrice(15)).toBe(7.5);
     // whole cents: the price field takes 2 decimals at most
     expect(tourSalePrice(15.25)).toBe(7.63);
+    // half a cent rounds back up to the same price, which would change nothing
+    expect(tourSalePrice(0.01)).not.toBe(0.01);
   });
 
   it("only the steps with a form to fill offer it", () => {

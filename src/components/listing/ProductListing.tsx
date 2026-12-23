@@ -39,6 +39,7 @@ interface Props {
   title: string;
   showStoreFilter?: boolean;
   showCategoryFilter?: boolean;
+  marker?: string; // the guided tour's name for the results
 }
 
 // the first row on a wide screen: their pictures load before the rest
@@ -60,6 +61,7 @@ const ProductListing: React.FC<Props> = ({
   title,
   showStoreFilter = true,
   showCategoryFilter = false,
+  marker,
 }) => {
   const { query: urlQuery, setQuery } = useListingQuery();
   const storesById = useAppSelector(selectStoresById);
@@ -149,7 +151,7 @@ const ProductListing: React.FC<Props> = ({
           </aside>
         )}
 
-        <div className="results">
+        <div className="results" data-tour={marker}>
           {results.length === 0 ? (
             <EmptyState
               icon={<SearchOffIcon />}
