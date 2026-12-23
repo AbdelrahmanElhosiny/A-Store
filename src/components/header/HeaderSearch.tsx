@@ -17,21 +17,37 @@ const routeCategory = (pathname: string, search: string): CategoryId | null => {
   return CATEGORIES.find(({ id }) => ROUTES.category(id) === path || id === param)?.id ?? null;
 };
 
-// Lets the guided tour type in the shop's search box; it never searches
+// What the page's address says was searched for
+const routeQuery = (pathname: string, search: string): string => {
+  const onSearch = pathname.toLowerCase().replace(/\/+$/, "") === ROUTES.search();
+  return onSearch ? new URLSearchParams(search).get("q") ?? "" : "";
+};
+
+// Lets the guided tour type in the shop's search box and search
 const SearchTourForm: React.FC<{
   query: string;
+  hasTyped: boolean;
+  isNew: boolean; // it would open another page than this one
+  onSearch: () => void;
   setQuery: (query: string) => void;
   setScope: (scope: SearchScope) => void;
-}> = ({ query, setQuery, setScope }) => {
+}> = ({ query, hasTyped, isNew, onSearch, setQuery, setScope }) => {
+  const latestSearch = useRef(onSearch);
+  useEffect(() => {
+    latestSearch.current = onSearch;
+  });
   const api = useMemo(() => ({
     fill: (values: Record<string, unknown>) => {
       setQuery(String(values.query ?? ""));
       // a category page's own scope could leave the product out
       setScope("all");
     },
-    isReady: (fields: string[]) => fields.every(() => query.trim() !== ""), // it has the one field
+    // "change" is asked for after a search that didn't find it
+    isReady: (fields: string[]) => fields.every((name) => (name === "change" ? isNew : query.trim() !== "")),
     hasFailed: () => false,
-  }), [query, setQuery, setScope]);
+    submit: () => latestSearch.current(),
+    hasTyped: () => hasTyped,
+  }), [query, hasTyped, isNew, setQuery, setScope]);
   useTourForm("search", api);
   return null;
 };
@@ -41,10 +57,7 @@ const HeaderSearch: React.FC<{ mode: "buyer" | "seller"; showScope?: boolean; cl
   const navigate = useNavigate();
   const scopeId = useId();
   const [query, setQuery] = useState("");
-  useEffect(() => {
-    const onSearch = pathname.toLowerCase().replace(/\/+$/, "") === ROUTES.search();
-    setQuery(onSearch ? new URLSearchParams(search).get("q") ?? "" : "");
-  }, [pathname, search]);
+  useEffect(() => setQuery(routeQuery(pathname, search)), [pathname, search]);
   const [scope, setScope] = useState<SearchScope>("all");
   // Browsers can treat a list opened with the mouse as reached by keyboard,
   // which would leave it lit after a pick.
@@ -61,15 +74,20 @@ const HeaderSearch: React.FC<{ mode: "buyer" | "seller"; showScope?: boolean; cl
     lastCategory.current = category;
   }, [category]);
 
+  const path = buyer ? storeSearchPath(query, showScope ? scope : "all") : sellerSearchPath(query);
+  const goSearch = () => {
+    if (path) navigate(path);
+  };
+
   return (
     // named, so it stands apart from a page's own search (Orders, Products)
     <Holder role="search" aria-label="Site search" className={className}
       data-tour={buyer ? "site-search" : undefined} onSubmit={(event) => {
       event.preventDefault();
-      const path = buyer ? storeSearchPath(query, showScope ? scope : "all") : sellerSearchPath(query);
-      if (path) navigate(path);
+      goSearch();
     }}>
-      {buyer && <SearchTourForm query={query} setQuery={setQuery} setScope={setScope} />}
+      {buyer && <SearchTourForm query={query} hasTyped={query !== routeQuery(pathname, search)}
+        isNew={path !== null && path !== pathname + search} onSearch={goSearch} setQuery={setQuery} setScope={setScope} />}
       <input type="search" aria-label={buyer ? "Search A-Store" : "Search orders and products"}
         placeholder={buyer ? "Search products and stores" : "Order number, buyer or product"}
         value={query} onChange={(event) => setQuery(event.target.value)} />

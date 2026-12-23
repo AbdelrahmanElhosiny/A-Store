@@ -1,8 +1,23 @@
 # Guided tour: design
 
-**Status:** approved 2026-12-23.
+**Status:** approved 2026-12-23. Changed the same day, after the user tried it (see the next section).
 
 Items marked **(call)** were not discussed with the user. They are the writer's choices, open to correction.
+
+## Changed after trying it
+
+The user tried the tour and got stuck at the price, which was filled in but saved only with Enter. What changed, with the rows below brought up to date:
+
+- **The product page is one step.** The visitor no longer goes through it box by box.
+- **Nothing needs the keyboard.** Next saves the price and searches, so the mouse alone is enough.
+- **One main button.** It says **Next**, or **Fill form** while the lit form still needs filling in. After filling, the visitor stays to see it, and the same button says Next. Emptying a field brings Fill form back. What the visitor typed is kept.
+- **Next is on every card** where there's something to go on with, and does what the lit part does, one part at a time. It's switched off while that can't work, such as before the parcel arrives. This replaces the rule that the tour never presses the site's buttons: it does when the visitor presses Next.
+- **Previous is on every card but the first.** It only looks back: the card says "You've done this one.", nothing is undone or saved, and Next comes forward again. It opens the step's page, unless a dialog is open or something typed would be lost. If the step's part is gone, the card is in the centre.
+- **Arrow keys.** Right presses the main button and Left presses Previous, unless the focus is where arrows have a job (text fields, lists, radios, stars). At a form the focus starts on the main button, not in a field, so Right alone leads through the whole tour. A field the visitor goes to keeps its arrows.
+- **A draft doesn't go on by mistake.** While Draft is picked in the form, the card asks for Active and Fill form sets it. A product saved as a draft anyway is put in the shop by the card's **Make it active**, so there's no second product.
+- **Leaving the form without saving** goes back to filling in the product. The card says nothing was saved and offers Take me there at once.
+- **Nothing half done is left behind.** A price that was filled in but not saved goes back to the saved one when the tour goes away. Looking back stays on the checkout page once an address or card was picked there, or a card was declined.
+- **The card's strip shows two things:** the part ("Part 2 of 6 · Go shopping") and, as blocks, the steps of that part.
 
 ## Why
 
@@ -17,7 +32,7 @@ A-Store is a demo marketplace with two sides, and a visitor who lands on it sees
 
 **Not goals:** coupons (not wanted now), a separate practice copy of the site, a tour library, platform admin, and covering every setting. The finish card links to what was left out.
 
-**It fails if:** the visitor gets stuck with a grey page and nothing to press, the tour presses the site's buttons for them, the popup nags, or the animation is showy. The user has rejected sliding, flashing and boxed effects before. Small fades and moves only.
+**It fails if:** the visitor gets stuck with a grey page and nothing to press, the tour presses the site's buttons without being asked to, the popup nags, or the animation is showy. The user has rejected sliding, flashing and boxed effects before. Small fades and moves only.
 
 ## Approaches
 
@@ -69,14 +84,14 @@ It's checked once, after the page has loaded and settled. It never opens in the 
 │░░░░░░░│ Pack the order            │░░░░░░░░░░░│
 │░░░░░░░│ Press Mark packed once    │░░░░░░░░░░░│
 │░░░░░░░│ it's in the box.          │░░░░░░░░░░░│
-│░░░░░░░│ Exit tour                 │░░░░░░░░░░░│
+│░░░░░░░│ Exit tour [Previous][Next]│░░░░░░░░░░░│
 │░░░░░░░└───────────────────────────┘░░░░░░░░░░░│
 └───────────────────────────────────────────────┘
 ```
 
 - Four grey panels surround the lit part, so the real button stays clickable and everything else is blocked. The page scrolls to bring the lit part into view, clear of the sticky bar.
 - A card with an arrow sits beside the lit part. On phones it docks at the top or bottom, whichever doesn't cover the lit part.
-- The card always shows the part's name and number, one short instruction, and **Exit tour**. Where they apply, it also shows **Next**, **Fill it in for me**, **Take me there** or **Skip this step**.
+- The card always shows the part's name and number, a block for each step of the part, one short instruction, and **Exit tour**. Where they apply, it also shows **Previous**, the main button (**Next** or **Fill form**), **Take me there** or **Skip this step**.
 - The spotlight fades and moves a little between steps, with no movement under reduced motion.
 - Its colours follow the side the visitor is on. Gruvbox, sharp corners, hard shadow, both themes.
 - The exact look of the card, the arrow and the tour button (icon and fill colour) is picked by the user from hoverable options on a private page. **That is the first task of the plan**, before any of these are built.
@@ -104,11 +119,9 @@ A do step whose result is already true is passed over silently.
 | 1.3 | What needs doing | Look | Home's "To do" tiles | Next |
 | 1.4 | Open Products | Do | sidebar Products | on the products page |
 | 1.5 | Add a product | Do | Add product | on the new product form |
-| 1.6 | Name and description | Look, with the fields usable | both fields | Next, once both are valid |
-| 1.7 | Price and stock | as above | both fields | as above |
-| 1.8 | Picture, optional | as above | picture field | Next |
-| 1.9 | Save it | Do | Save | the product exists and is in the shop |
-| 1.10 | Change its price from the list | Do | its price cell | its price changed |
+| 1.6 | Fill in the product | Look, with the fields usable | the whole form | Next, once the name, description, price and stock are valid and the status is Active, or the form's own Save |
+| 1.7 | Save it | Do | Save | the product exists and is in the shop |
+| 1.8 | Change its price from the list | Do | its price cell | its price changed |
 | | **2. Go shopping** (buying) | | | |
 | 2.1 | Go to the shop | Do | switch button | on a shop page |
 | 2.2 | Log in as Ahmed | Do | account button, Log in in its menu, then Ahmed in the dialog | signed in as Ahmed |
@@ -149,17 +162,17 @@ That is about 40 presses on a computer and a few more on phones, plus typing if 
 
 Notes on single steps:
 
-- **1.8:** the visitor can use their own picture, take ours, or go on without one.
-- **1.9:** if saving fails, the whole form lights up, so the field with the error can be reached.
-- **1.10:** the cell has no Save button. It saves on Enter or when the visitor leaves it, so the card says to press Enter. The fill button puts the price in the cell and leaves the focus there.
+- **1.6:** the visitor can use their own picture, take ours, or go on without one. With options, each variant has its own price and stock, so only the name and description are asked for.
+- **1.7:** if saving fails, the whole form lights up and the card says something needs fixing. The first field with an error gets the focus, clear of the card.
+- **1.8:** the cell has no Save button. Next saves it, and so do Enter and leaving the cell. Going to the card doesn't.
 - **2.2:** on phones the account button is only an icon, so the card describes the icon.
 - **2.9:** checkout's sections stay as they are. Ahmed has a complete address and a working card.
 - **5.2:** switching sides often lands straight on the order page. The step is then passed over.
-- **5.3:** a parcel arrives 30 seconds after it ships, so part 4 usually covers the wait. If it's still on its way, the card says about how many seconds are left. If it already arrived, the step is passed over.
+- **5.3:** a parcel arrives 30 seconds after it ships, so part 4 usually covers the wait. If it's still on its way, the card says about how many seconds are left. Next goes on to the review, which then waits for the parcel with Next switched off. If it already arrived, the step is passed over.
 
-### Fill it in for me
+### Fill form
 
-Shown on 1.6 to 1.8, 1.10, 2.3 and the forms of 5.4 and 5.5. The shipping form (3.4) opens already filled in, so it doesn't need it. It fills the form only: the visitor still saves, searches or sends it. It must go through the form's own values, not by faking typing in the page.
+The main button on 1.6, 1.8, 2.3 and the forms of 5.4 and 5.5, for as long as something needed is empty or wrong. The shipping form (3.4) opens already filled in, so it doesn't need it. It fills only what's empty or wrong, and nothing else happens until the visitor presses Next, or saves, searches or sends it themselves. It must go through the form's own values, not by faking typing in the page.
 
 | Where | Value |
 |---|---|
@@ -208,8 +221,8 @@ Between steps, and between visits, anything can change. The rules, in order:
 1. **The result is already true:** go on to the next step.
 2. **Something the step needs is gone** (product deleted, archived or sold out, order cancelled): say so in one line and go back to the step that makes it, 1.4 for the product, 2.6 if it left the cart before checkout, and 2.3 for the order.
 3. **The wrong account is signed in:** show the account button (see Accounts).
-4. **Nothing on the trail is on the screen:** wait up to 3 seconds for the page to load. Then the card moves to the centre with **Take me there**, which opens the step's page, and **Skip this step**.
-   Skip isn't offered on the steps the rest of the story needs: signing in (1.2, 2.2), saving the product (1.9), adding it to the cart (2.6), placing the order (2.10), packing (3.3) and shipping (3.4). Those offer Take me there and Exit tour **(call)**.
+4. **Nothing on the trail is on the screen:** wait up to 3 seconds for the page to load, or not at all when the product form was left. Then the card moves to the centre with **Take me there**, which opens the step's page, and **Skip this step**.
+   Skip isn't offered on the steps the rest of the story needs: signing in (1.2, 2.2), filling in and saving the product (1.6, 1.7), adding it to the cart (2.6), placing the order (2.10), packing (3.3) and shipping (3.4). Those offer Take me there and Exit tour **(call)**.
 5. **The step can no longer be done** (the return was declined, or the 14 days have passed): skip it and every later step that depends on it. Skipping the return request (5.5) goes straight to the finish. A tour with skipped steps still counts as finished.
 
 Exit tour is on every card, saves the place, removes the grey at once, and puts focus back on the page. The browser's Back button, a reload or a crash of the tour itself must never leave the page grey. If the tour's code fails to load, the site works as usual without it.
@@ -217,7 +230,8 @@ Exit tour is on every card, saves the place, removes the grey at once, and puts 
 ## Keyboard and screen readers
 
 - Tab moves between the lit part and the card only. Enter presses the lit button as normal.
-- Each new step is announced, and focus goes to the lit control, or to the card when there's nothing to press. This has to win over the site's own habit of focusing the page heading after navigation (`useRouteFocus`).
+- The right and left arrow keys press the main button and Previous (see Changed after trying it). A key held down counts once.
+- Each new step is announced, and focus goes to the lit control, to the card's main button at a form, or to the card when there's nothing to press. This has to win over the site's own habit of focusing the page heading after navigation (`useRouteFocus`).
 - Esc closes an open menu or dialog as usual. It never ends the tour.
 - The card must be reachable while a dialog or menu is open. MUI holds focus inside its dialogs and hides everything else from screen readers, so a card placed simply on top would be visible but unreachable.
 - The grey, the lit part's outline and the card's text meet the site's contrast rules in both themes.

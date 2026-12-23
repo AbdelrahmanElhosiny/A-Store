@@ -1,7 +1,8 @@
 import { isSellerPath } from "../../constant/routes";
 import { notificationsFor } from "../notifications";
 import { selectActiveBuyer, selectActiveSeller, selectAllOrders, selectStores } from "../selectors";
-import { TOUR_STEPS, TourContext, TourStep, isAt } from "./steps";
+import { PRODUCT_FILL } from "./fills";
+import { TourContext, TourStep, isAt, productFields } from "./steps";
 
 // What of a step can be used from where the visitor stands.
 
@@ -40,16 +41,24 @@ export const reachableTrail = (step: TourStep, c: TourContext): string[] => {
   return needsPage && step.page && !isAt(c, step.page(c)) ? [] : trail;
 };
 
-// After a refused save: our values for the product's fields that are empty or
-// wrong, null when none are. `isShown` leaves out fields the form doesn't have.
+// Our values for a form's fields that are empty or wrong. All of them when
+// none is, yet the form can't go on: the search found something else.
+export const missingFill = (
+  values: Record<string, unknown>,
+  isReady: (fields: string[]) => boolean,
+): Record<string, unknown> => {
+  const missing = Object.entries(values).filter(([name]) => !isReady([name]));
+  return missing.length > 0 ? Object.fromEntries(missing) : values;
+};
+
+// Our values for the product's fields that are empty or wrong, so what the
+// visitor typed stays. Empty when none are.
 export const missingProductFill = (
   c: TourContext,
   isReady: (fields: string[]) => boolean,
-  isShown: (marker: string) => boolean,
-): Record<string, unknown> | null => {
-  const missing = TOUR_STEPS.filter(({ id }) => id === "product-text" || id === "product-price")
-    .filter((step) => step.trail(c).every(isShown))
-    .flatMap(({ form }) =>
-      Object.entries(form?.fill?.(c) ?? {}).filter(([name]) => !isReady([name])));
-  return missing.length > 0 ? Object.fromEntries(missing) : null;
+  hasPicture: boolean, // the picture too, though it's optional
+): Record<string, unknown> => {
+  const names = [...productFields(c), ...(hasPicture ? ["image"] : [])];
+  const missing = names.filter((name) => !isReady([name]));
+  return Object.fromEntries(Object.entries({ ...PRODUCT_FILL, status: "active" }).filter(([name]) => missing.includes(name)));
 };

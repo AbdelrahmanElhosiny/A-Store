@@ -9,9 +9,21 @@ const isLeaving = (modal: Element): boolean =>
     ({ style }) => style.opacity === "0" || style.transform.startsWith("translate"),
   );
 
-const modals = () => Array.from(document.querySelectorAll(".MuiModal-root"));
+// Not the ones kept in the page while they're closed
+const modals = () => Array.from(document.querySelectorAll(".MuiModal-root:not(.MuiModal-hidden)"));
 
 export const isAnyModalLeaving = (): boolean => modals().some(isLeaving);
+
+// While a page's code loads, <main> is empty or keeps the last page hidden.
+// Across the sides the whole last side is hidden.
+export const isPageLoading = (): boolean => {
+  const main = document.querySelector("main");
+  return !main || main.childElementCount === 0 || main.getBoundingClientRect().width === 0 ||
+    Array.from(main.children).some((child) => child instanceof HTMLElement && child.style.display === "none");
+};
+
+// a dialog, a menu or the phone's drawer
+export const isAnyModalOpen = (): boolean => modals().some((modal) => !isLeaving(modal));
 
 // Closes the open dialog or menu the way its own Esc does, so it isn't left
 // over a step it has nothing to do with
@@ -80,3 +92,13 @@ export const visibleBox = (elements: HTMLElement[]): Box | null =>
       return shown ? [shown] : [];
     }),
   );
+
+// the first field a form marks as wrong, or a message of the whole form's
+export const firstError = (elements: HTMLElement[]): HTMLElement | null =>
+  elements[0]?.querySelector<HTMLElement>("[aria-invalid=true], [data-error-for]") ?? null;
+
+export const focusedIn = (elements: HTMLElement[]): HTMLElement | null => {
+  const active = document.activeElement;
+  return active instanceof HTMLElement && elements.some((element) => element !== active && element.contains(active))
+    ? active : null;
+};

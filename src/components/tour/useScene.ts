@@ -15,6 +15,7 @@ export interface Scene {
   key: string;
   isReady: boolean; // false: nothing to show yet, all grey
   elements: HTMLElement[]; // what to bring into view first
+  findKeep?: () => HTMLElement | null; // the part of it that must be seen
 }
 
 // `scene` is the one to draw: the current one, or the last one as it was
@@ -48,7 +49,7 @@ export const useScene = <T extends Scene>(
       setDrawnKey(key);
       return;
     }
-    bringIntoView(latest.current.elements);
+    bringIntoView(latest.current.elements, latest.current.findKeep?.() ?? null);
     const start = Date.now();
     let was = "";
     let steady = 0;

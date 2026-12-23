@@ -8,6 +8,7 @@ import DialogLoading from "../../components/DialogLoading";
 import LineName from "../../components/LineName";
 import ProductThumb from "../../components/ProductThumb";
 import RequireBuyer from "../../components/RequireBuyer";
+import { useTourPicks } from "../../components/tour/tourForms";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { ROUTES } from "../../constant/routes";
 import { AddressFields, addAddress, updateAddress } from "../../features/accountsSlice";
@@ -100,6 +101,13 @@ const CheckoutSteps: React.FC<StepsProps> = ({ buyer, rows, isPlacing, onPlace }
   const now = Date.now();
   const address = pickAddress(buyer.addresses, addressId);
   const method = pickPayment(buyer.paymentMethods, paymentId, now);
+  // kept only here, so the guided tour must not leave the page to look back
+  useTourPicks(
+    "checkout",
+    declinedId !== null ||
+      address?.id !== pickAddress(buyer.addresses, null)?.id ||
+      method.id !== pickPayment(buyer.paymentMethods, null, now).id,
+  );
   const groups = groupCartByStore(rows, storesById);
   const totals = checkoutTotals(groups);
   const skipped = rows.filter(({ orderableNum }) => orderableNum === 0);

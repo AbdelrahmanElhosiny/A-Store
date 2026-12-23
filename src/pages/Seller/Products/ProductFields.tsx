@@ -32,7 +32,7 @@ const StatusField: React.FC<{ isNew: boolean }> = ({ isNew }) => {
   const labelId = useId();
   const choices = STATUS_CHOICES.filter(({ value }) => !isNew || value !== "archived");
   return (
-    <div className="status">
+    <div className="status" data-tour={isNew && field.value === "draft" ? "product-draft" : undefined}>
       <span className="group-label" id={labelId}>Status</span>
       <RadioGroup {...field} aria-labelledby={labelId}>
         {choices.map(({ value, label, hint }) => (
@@ -56,8 +56,8 @@ const ProductFields: React.FC<Props> = ({ minStock, isNew, itemId, usedVariantId
   const marker = (name: string) => (isNew ? name : undefined);
   return (
     <Holder>
-      <TextField name="name" label="Name" data-tour={marker("product-text")} />
-      <TextField name="description" label="Description" multiline minRows={2} data-tour={marker("product-text")} />
+      <TextField name="name" label="Name" />
+      <TextField name="description" label="Description" multiline minRows={2} />
       {hasOptions ? (
         <p className="per-variant">Price and stock are set per variant below.</p>
       ) : (
@@ -86,7 +86,7 @@ const ProductFields: React.FC<Props> = ({ minStock, isNew, itemId, usedVariantId
       </div>
       <VariantsEditor itemId={itemId} usedIds={usedVariantIds} />
       <StatusField isNew={isNew} />
-      <ImageField name="image" label="Picture (optional)" data-tour={marker("product-picture")} />
+      <ImageField name="image" label="Picture (optional)" />
     </Holder>
   );
 };

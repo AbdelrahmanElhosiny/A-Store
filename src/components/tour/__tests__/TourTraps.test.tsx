@@ -98,10 +98,21 @@ describe("the search", () => {
     const { step } = await openAt("search", { route: ROUTES.category("phones") });
     await isLit("site-search");
     expect(scope()).toHaveValue("phones");
-    fireEvent.click(cardButton("Fill it in for me"));
+    fireEvent.click(cardButton("Fill form"));
     expect(box()).toHaveValue("Nile dress watch");
     expect(scope()).toHaveValue("all");
     search();
+    await waitFor(() => expect(step()).toBe("open-product"));
+  });
+
+  it("typed wrong, the card offers to fill in the right name", async () => {
+    const { step } = await openAt("search", { route: ROUTES.search("nothing like it") });
+    await waitFor(() => expect(card()).toHaveTextContent("It isn't in these results"));
+    // searching for the same again would lead nowhere
+    fireEvent.click(cardButton("Fill form"));
+    expect(box()).toHaveValue("Nile dress watch");
+    await wait(500);
+    fireEvent.click(cardButton("Next"));
     await waitFor(() => expect(step()).toBe("open-product"));
   });
 

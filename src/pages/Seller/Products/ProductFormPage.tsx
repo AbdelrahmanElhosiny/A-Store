@@ -29,6 +29,9 @@ import {
 } from "./productForm";
 import useDuplicateProduct from "./useDuplicateProduct";
 
+// the guided tour's product has to be in the shop
+const TOUR_NEEDS = { status: "active" };
+
 // what the toast says once saved
 const savedMessage = (saved: Item, before: Item | null) => {
   if (saved.status === "draft") return `${saved.name} saved as a draft`;
@@ -145,7 +148,7 @@ const ProductForm: React.FC<{ item: Item | null }> = ({ item }) => {
       <Formik initialValues={initialValues} validationSchema={schema} onSubmit={submit}>
         <Form noValidate ref={formRef} data-tour={isNew ? "product-form" : undefined}>
           {/* new products only: the guided tour must never fill in one that exists */}
-          {isNew && <FormikTourForm id="product" />}
+          {isNew && <FormikTourForm id="product" needs={TOUR_NEEDS} />}
           <FocusFirstProductError formRef={formRef} />
           <ProductFields
             minStock={isNew ? 1 : 0}

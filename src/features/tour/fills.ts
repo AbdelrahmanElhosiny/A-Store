@@ -1,7 +1,7 @@
 import { SEED_IMAGES } from "../../seed/images";
 import type { ReturnReasonId } from "../types";
 
-// What "Fill it in for me" puts in the forms, as the forms keep it (the
+// What "Fill form" puts in the forms, as the forms keep it (the
 // product's numbers are text).
 
 export const PRODUCT_FILL = {

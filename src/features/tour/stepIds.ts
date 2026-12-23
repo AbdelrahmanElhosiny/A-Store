@@ -3,8 +3,8 @@
 export const TOUR_STEP_IDS = [
   "intro-sides", "intro-order", "intro-plan",
   // 1. Open shop
-  "to-seller", "pick-store", "todo", "open-products", "add-product", "product-text",
-  "product-price", "product-picture", "product-save", "change-price",
+  "to-seller", "pick-store", "todo", "open-products", "add-product", "product-form",
+  "product-save", "change-price",
   // 2. Go shopping
   "to-shop", "log-in", "search", "open-product", "save-product", "add-to-cart",
   "open-cart", "check-out", "address-payment", "place-order", "follow-order",
@@ -22,3 +22,12 @@ export type TourStepId = (typeof TOUR_STEP_IDS)[number];
 
 export const isTourStepId = (id: string): id is TourStepId =>
   (TOUR_STEP_IDS as readonly string[]).includes(id);
+
+// The product page used to be three steps
+const OLD_PRODUCT_STEPS = ["product-text", "product-price", "product-picture"];
+
+// A saved step as this version calls it, null for one it doesn't know
+export const knownStepId = (id: string): TourStepId | null => {
+  if (isTourStepId(id)) return id;
+  return OLD_PRODUCT_STEPS.includes(id) ? "product-form" : null;
+};

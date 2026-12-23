@@ -6,6 +6,7 @@ import { Button, FormControl, FormControlLabel, FormLabel, Radio, RadioGroup } f
 import AppDialog from "../../../components/AppDialog";
 import FocusFirstError from "../../../components/form/FocusFirstError";
 import TextFiled from "../../../components/form/TextField";
+import FormikTourForm from "../../../components/tour/FormikTourForm";
 import {
   CARRIERS,
   CarrierName,
@@ -58,6 +59,7 @@ const ShipForm: React.FC<Omit<Props, "isOpen" | "orderNumber">> = ({ onClose, on
     >
       {({ values, setFieldValue }) => (
         <Holder noValidate ref={formRef} data-tour="ship-form">
+          <FormikTourForm id="ship" />
           <FocusFirstError formRef={formRef} names={FIELD_ORDER} />
           <FormControl>
             <FormLabel id={carrierLabelId}>Carrier</FormLabel>

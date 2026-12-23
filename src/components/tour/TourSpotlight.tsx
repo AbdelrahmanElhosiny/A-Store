@@ -1,9 +1,13 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
+import { flushSync } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { Button, ThemeProvider, useMediaQuery } from "@mui/material";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { logInAs } from "../../features/cartActions";
 import { TOUR_ACCOUNT, TourSide } from "../../features/tour/steps";
+import { setItemsStatus } from "../../features/itemSlice";
+import { showNotification } from "../../features/notificationSlice";
+import { savedDraft } from "../../features/tour/problems";
 import { TOUR_BUYER_ID, TOUR_SELLER_ID } from "../../features/tour/tourShipment";
 import type { TourPlace } from "../../features/types";
 import useIsPhone from "../../hooks/useIsPhone";
@@ -16,16 +20,22 @@ import TourCard from "./TourCard";
 import TourLayer from "./TourLayer";
 import { useAnnouncement } from "./useAnnouncement";
 import { useBackInSight } from "./useBackInSight";
+import { usePress } from "./usePress";
 import { useScene } from "./useScene";
+import { ShownStep, useShownStep } from "./useShownStep";
 import { useSize } from "./useSize";
 import { useStepContent } from "./useStepContent";
+import { mainControl } from "./tabStops";
+import { putBackForms } from "./tourForms";
 import { useTourFocus } from "./useTourFocus";
-import { CurrentStep, useTourStep } from "./useTourStep";
+import { useTourKeys } from "./useTourKeys";
 import { useTouringPage } from "./useTouringPage";
 import { useView } from "./useView";
 
-const Spotlight: React.FC<{ current: CurrentStep; onExit: () => void }> = ({ current, onExit }) => {
-  const { step, context, goOn } = current;
+const FILL_LABEL = "Fill form";
+
+const Spotlight: React.FC<{ current: ShownStep; onExit: () => void }> = ({ current, onExit }) => {
+  const { step, context, goOn, goBack, travel } = current;
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const { side } = useSide();
@@ -39,6 +49,14 @@ const Spotlight: React.FC<{ current: CurrentStep; onExit: () => void }> = ({ cur
   const { content, api } = useStepContent(current);
   const { scene, isLeaving, redraw } = useScene(content, isStill);
   const sceneKey = scene && !isLeaving ? scene.key : null;
+
+  // however it goes away: Exit, another tab, a reset or a crash
+  useEffect(() => putBackForms, []);
+
+  const isGrey = scene === null;
+  useEffect(() => {
+    if (isGrey) travel?.();
+  }, [isGrey, travel]);
 
   // -----------------
   // Where the card goes
@@ -57,18 +75,50 @@ const Spotlight: React.FC<{ current: CurrentStep; onExit: () => void }> = ({ cur
     sceneKey === null,
     place && size && toastBottom({ lit: hole, card: { ...place, ...size }, view: windowSize }),
     size && size.height + 34,
+    isPhone && placed !== null && placed.top > view.height / 2,
   );
-  useTourFocus({ sceneKey, lit: scene && !scene.isLook ? scene.elements : [], cardRef, layerRef });
+  useTourFocus({
+    sceneKey, lit: scene && !scene.isLook ? scene.elements : [], cardRef, layerRef,
+    isForm: scene?.isForm, isBack: content.isBack,
+  });
+  useTourKeys({ cardRef, lit: scene?.elements ?? [] });
 
   const heard = useAnnouncement(sceneKey ? scene : null, step.id);
 
   // -----------------
   // The card's buttons
   // -----------------
-  // The card stays for a moment while it fades, and by then the tour is on the
-  // next step: a second press would act on that one. Exit always works.
-  const ifCurrent = (act: () => void) => () => {
-    if (sceneKey === content.key) act();
+  // All but Exit, which always works
+  const once = usePress(sceneKey, sceneKey === content.key);
+  // A press by mouse leaves the focus in the field. Leaving it makes the form
+  // check it, and make an option's variants: that has to be in place before
+  // the form is told anything else, or it works from the values before it.
+  const focusMain = () => flushSync(() => {
+    cardRef.current?.querySelector<HTMLElement>(".main")?.focus({ preventScroll: true });
+  });
+  // On a step to do, Next presses what's lit: the tour goes on when the real
+  // thing has happened, as when the visitor presses it
+  const next = () => {
+    if (content.nextIs === "go-on") goOn();
+    else if (content.nextIs === "submit") {
+      // so the form goes to its first error again, also when it's there still
+      if (content.isFixing) focusMain();
+      api?.submit?.();
+    }
+    else mainControl(content.elements)?.click();
+  };
+  // The visitor stays to see it filled in, and the button becomes Next
+  const fill = () => {
+    if (!content.fill) return;
+    focusMain();
+    api?.fill(content.fill);
+  };
+  // as the product list's own Set to active does
+  const makeActive = () => {
+    const draft = savedDraft(context);
+    if (!draft) return;
+    dispatch(setItemsStatus({ ids: [draft.id], status: "active" }));
+    dispatch(showNotification({ message: `${draft.name} is now in the shop` }));
   };
   const skip = () => {
     closeTopModal();
@@ -101,28 +151,46 @@ const Spotlight: React.FC<{ current: CurrentStep; onExit: () => void }> = ({ cur
             ref={cardRef}
             part={scene.part}
             partName={scene.partName}
+            steps={scene.steps}
             title={scene.title}
             place={place}
             isLeaving={isLeaving}
             actions={<>
               <button type="button" className="plain" onClick={onExit}>Exit tour</button>
-              {scene.canSkip && <button type="button" className="plain" onClick={ifCurrent(skip)}>Skip this step</button>}
-              {/* Off until the fields are ready. The form checks itself a few
-                  ms after a change, so a wrong value can slip past; Save
-                  refuses it. */}
-              {scene.hasNext && <Button variant="contained" disabled={!scene.isNextReady} onClick={ifCurrent(goOn)}>Next</Button>}
+              {scene.hasPrevious && (
+                <Button variant="outlined" aria-keyshortcuts="ArrowLeft" onClick={once("previous", () => goBack?.())}>
+                  Previous
+                </Button>
+              )}
+              {scene.hasNext && (
+                <Button
+                  variant="contained"
+                  className="main"
+                  aria-keyshortcuts="ArrowRight"
+                  // keeps the room for its longer name
+                  data-room={scene.canFill ? FILL_LABEL : undefined}
+                  disabled={!scene.fill && !scene.isNextReady}
+                  onClick={scene.fill ? once("fill", fill) : once("next", next)}
+                >
+                  {scene.fill ? FILL_LABEL : "Next"}
+                </Button>
+              )}
             </>}
           >
             {scene.why && <p className="text why">{scene.why}</p>}
             <CardText text={scene.text} />
-            {(scene.fill || scene.isLost || scene.account) && (
+            {(scene.isLost || scene.account || scene.canMakeActive) && (
               <div className="own">
-                {scene.fill && (
-                  <Button variant="outlined" onClick={ifCurrent(() => scene.fill && api?.fill(scene.fill))}>Fill it in for me</Button>
+                {scene.isLost && <Button variant="contained" onClick={once("there", takeMeThere)}>Take me there</Button>}
+                {/* the main button, too long for the row below */}
+                {scene.canMakeActive && (
+                  <Button variant="contained" className="main" aria-keyshortcuts="ArrowRight" onClick={once("next", makeActive)}>
+                    Make it active
+                  </Button>
                 )}
-                {scene.isLost && <Button variant="contained" onClick={ifCurrent(takeMeThere)}>Take me there</Button>}
+                {scene.canSkip && <button type="button" className="plain" onClick={once("skip", skip)}>Skip this step</button>}
                 {scene.account && (
-                  <Button variant="contained" onClick={ifCurrent(() => scene.account && changeAccount(scene.account))}>
+                  <Button variant="contained" onClick={once("account", () => scene.account && changeAccount(scene.account))}>
                     {TOUR_ACCOUNT[scene.account].button}
                   </Button>
                 )}
@@ -137,7 +205,7 @@ const Spotlight: React.FC<{ current: CurrentStep; onExit: () => void }> = ({ cur
 };
 
 const AtPlace: React.FC<{ place: TourPlace; onExit: () => void }> = ({ place, onExit }) => {
-  const current = useTourStep(place);
+  const current = useShownStep(place);
   return current && <Spotlight current={current} onExit={onExit} />;
 };
 

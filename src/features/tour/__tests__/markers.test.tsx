@@ -97,8 +97,8 @@ describe.each([["computer", COMPUTER], ["phone", PHONE]])("on a %s", (_, width) 
 });
 
 describe.each([["computer", COMPUTER], ["phone", PHONE]])("the forms on a %s", (_, width) => {
-  it.each(TOUR_STEPS.filter(({ form }) => form).map(({ id }) => id))(
-    "%s: takes what Fill it in for me puts in",
+  it.each(TOUR_STEPS.filter(({ form }) => form?.fill).map(({ id }) => id))(
+    "%s: takes what Fill form puts in",
     async (id) => {
       const { step, context } = openAt(id, width);
       const [first, ...rest] = step.trail(context);
@@ -109,9 +109,9 @@ describe.each([["computer", COMPUTER], ["phone", PHONE]])("the forms on a %s", (
       const values = fill!(context);
       // the return's note is filled with nothing, as it's optional
       const filled = Object.keys(values).filter((name) => values[name] !== "");
-      expect(filled).toEqual(expect.arrayContaining(fields));
-      // the price cell starts from the product's price
-      expect(api!.isReady(filled)).toBe(id === "change-price");
+      expect(filled).toEqual(expect.arrayContaining(fields(context)));
+      // the price cell starts from the product's price, which isn't a new one
+      expect(api!.isReady(filled)).toBe(false);
       await act(async () => api!.fill(values));
       await waitFor(() => expect(api!.isReady(filled)).toBe(true));
     },
@@ -141,13 +141,13 @@ describe("only what the visitor can use is marked", () => {
   });
 
   it("a new product's form is marked as a whole, and an existing product's isn't", async () => {
-    openAt("product-text", COMPUTER);
+    openAt("product-form", COMPUTER);
     const [form] = await findMarked("product-form");
-    ["product-text", "product-price", "product-picture", "product-save"].forEach((name) =>
+    ["product-price", "product-save"].forEach((name) =>
       marked(name).forEach((part) => expect(form).toContainElement(part)),
     );
     cleanup();
-    openAt("product-text", COMPUTER, ROUTES.sellerProduct("item-tt-smart-watch"));
+    openAt("product-form", COMPUTER, ROUTES.sellerProduct("item-tt-smart-watch"));
     await screen.findByRole("heading", { name: "Edit product" });
     expect(document.querySelectorAll("main [data-tour]")).toHaveLength(0);
     expect(api).toBeNull();

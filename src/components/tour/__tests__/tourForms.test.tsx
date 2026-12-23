@@ -92,6 +92,18 @@ describe("a Formik form", () => {
     expect(tour().hasFailed()).toBe(false);
   });
 
+  it("sends itself when told to, once it's right", async () => {
+    onSubmit.mockClear();
+    render(<><Sample /><Reader id="sample" /></>);
+    expect(tour().hasTyped?.()).toBe(false);
+    await act(async () => tour().submit?.());
+    expect(onSubmit).not.toHaveBeenCalled();
+    await fill({ name: "Nile", description: "A watch" });
+    expect(tour().hasTyped?.()).toBe(true);
+    await act(async () => tour().submit?.());
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
   it("is only there while it's mounted", () => {
     const { rerender } = render(<><Reader id="sample" /></>);
     expect(api).toBeNull();
@@ -136,6 +148,16 @@ describe("the search box", () => {
     expect(screen.getByTestId("location")).toHaveTextContent(ROUTES.search("Nile dress watch"));
   });
 
+  it("searches when told to, and knows when something new is typed", async () => {
+    renderWithStore(<><HeaderSearch mode="buyer" /><Reader id="search" /><LocationProbe /></>);
+    expect(tour().hasTyped?.()).toBe(false);
+    await fill({ query: "Nile dress watch" });
+    expect(tour().hasTyped?.()).toBe(true);
+    act(() => tour().submit?.());
+    expect(screen.getByTestId("location")).toHaveTextContent(ROUTES.search("Nile dress watch"));
+    expect(tour().hasTyped?.()).toBe(false);
+  });
+
   it("isn't the seller centre's", () => {
     renderWithStore(<><HeaderSearch mode="seller" /><Reader id="search" /></>, { route: ROUTES.seller });
     expect(api).toBeNull();
@@ -150,7 +172,7 @@ describe("a price cell", () => {
       <>
         <QuickEditCell item={item} field="price" />
         <QuickEditCell item={item} field="stockNum" />
-        <button type="button" onClick={() => tour().fill({ price: "12.5" })}>Fill it in for me</button>
+        <button type="button" onClick={() => tour().fill({ price: "12.5" })}>Fill form</button>
         <Reader id={`price:${ID}`} />
       </>
     );
@@ -162,18 +184,30 @@ describe("a price cell", () => {
   };
 
   // the visitor's own press: the cell had the focus, and the button takes it
-  it("shows the filled price, keeps the focus and saves on Enter only", async () => {
+  it("shows the filled price, leaves the focus alone and saves on Enter only", async () => {
     const { item, before, cell } = renderCells();
     await userEvent.click(cell);
-    await userEvent.click(screen.getByRole("button", { name: "Fill it in for me" }));
+    await userEvent.click(screen.getByRole("button", { name: "Fill form" }));
     expect(cell).toHaveValue("12.5");
-    expect(cell).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Fill form" })).toHaveFocus();
     expect(cell).toBeInTheDocument();
     expect(item()).toBe(before);
     expect(tour().isReady(["price"])).toBe(true);
-    await userEvent.keyboard("{Enter}");
+    await userEvent.type(cell, "{Enter}");
     expect(item().price).toBe(12.5);
     expect(item().stockNum).toBe(before.stockNum);
+  });
+
+  it("isn't ready with the price it has, and saves a new one when told to", async () => {
+    const { item, before } = renderCells();
+    expect(tour().isReady(["price"])).toBe(false);
+    expect(tour().hasTyped?.()).toBe(false);
+    await fill({ price: "12.5" });
+    expect(tour().hasTyped?.()).toBe(true);
+    expect(item()).toBe(before);
+    act(() => tour().submit?.());
+    expect(item().price).toBe(12.5);
+    expect(tour().hasTyped?.()).toBe(false);
   });
 
   it("says when a price was refused", async () => {
@@ -183,7 +217,7 @@ describe("a price cell", () => {
     expect(tour().hasFailed()).toBe(false);
     fireEvent.keyDown(cell, { key: "Enter" });
     await waitFor(() => expect(tour().hasFailed()).toBe(true));
-    await userEvent.click(screen.getByRole("button", { name: "Fill it in for me" }));
+    await userEvent.click(screen.getByRole("button", { name: "Fill form" }));
     await waitFor(() => expect(tour().hasFailed()).toBe(false));
     expect(cell).toHaveValue("12.5");
     expect(item()).toBe(before);

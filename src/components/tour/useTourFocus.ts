@@ -1,12 +1,14 @@
 import { useEffect, useRef } from "react";
 import { closeTopModal } from "./markers";
-import { tabStops } from "./tabStops";
+import { mainControl, tabStops } from "./tabStops";
 
 interface Args {
   sceneKey: string | null; // null while nothing is shown
   lit: HTMLElement[]; // empty when the lit part is only to look at
   cardRef: React.RefObject<HTMLElement>;
   layerRef: React.RefObject<HTMLElement>;
+  isForm?: boolean; // the lit part is a form the tour helps with
+  isBack?: boolean; // looking back: an open dialog waits as it is
 }
 
 // A list opened from a lit field handles its own keys and focus
@@ -14,17 +16,17 @@ const isInList = (element: Element | null) => element?.closest("[role=listbox]")
 
 // Keeps the keyboard between the lit part and the card. MUI's own focus traps
 // are off while the tour shows (see theme.ts).
-export const useTourFocus = ({ sceneKey, lit, cardRef, layerRef }: Args): void => {
-  const latest = useRef({ sceneKey, lit });
+export const useTourFocus = ({ sceneKey, lit, cardRef, layerRef, isForm = false, isBack = false }: Args): void => {
+  const latest = useRef({ sceneKey, lit, isForm, isBack });
   useEffect(() => {
-    latest.current = { sceneKey, lit };
+    latest.current = { sceneKey, lit, isForm, isBack };
   });
 
+  // At a form that's the card's main button: the arrow keys lead on from
+  // there, and a phone's keyboard stays away until a field is pressed
   const goToStart = useRef(() => {
-    // a product's card starts with its heart, but it's the link that's meant
-    const stops = tabStops(latest.current.lit);
-    const first = stops.find((stop) => !stop.hasAttribute("aria-pressed")) ?? stops[0];
-    const target = first ?? cardRef.current?.querySelector<HTMLElement>("h2");
+    const main = latest.current.isForm && cardRef.current?.querySelector<HTMLElement>(".main:not(:disabled)");
+    const target = main || mainControl(latest.current.lit) || cardRef.current?.querySelector<HTMLElement>("h2");
     target?.focus({ preventScroll: true });
   });
   const isLit = (element: Element | null) =>
@@ -33,6 +35,8 @@ export const useTourFocus = ({ sceneKey, lit, cardRef, layerRef }: Args): void =
   // Where the site put the focus and it was taken back, until the next key. A
   // refused save goes to its first error before the form around it is lit.
   const turnedAway = useRef<HTMLElement | null>(null);
+  // where the visitor was last, in the lit part or the card
+  const last = useRef<HTMLElement | null>(null);
 
   // Only here, so the focus never moves while the visitor types. A field that
   // has it already keeps it (the form goes to its first error itself).
@@ -40,20 +44,22 @@ export const useTourFocus = ({ sceneKey, lit, cardRef, layerRef }: Args): void =
     if (sceneKey === null) return;
     const wanted = turnedAway.current;
     turnedAway.current = null;
-    if (isLit(wanted)) wanted?.focus({ preventScroll: true });
+    if (latest.current.isForm) {
+      // out of a field only if the visitor didn't go to it or type in it
+      const active = document.activeElement;
+      if (!isLit(active) || last.current !== active) goToStart.current();
+    } else if (isLit(wanted)) wanted?.focus({ preventScroll: true });
     else if (!isLit(document.activeElement)) goToStart.current();
   }, [sceneKey]);
 
   useEffect(() => {
-    let last: HTMLElement | null = null;
-
     const onKeyDown = (event: KeyboardEvent) => {
       turnedAway.current = null;
       const active = document.activeElement;
       // An open dialog doesn't hear keys pressed in the card. Its own Esc is
       // then sent to it, which this listener must leave alone.
       if (event.key === "Escape" && event.target instanceof Node && layerRef.current?.contains(event.target)) {
-        closeTopModal();
+        if (!latest.current.isBack) closeTopModal();
         return;
       }
       if (event.key !== "Tab" || isInList(active)) return;
@@ -77,17 +83,23 @@ export const useTourFocus = ({ sceneKey, lit, cardRef, layerRef }: Args): void =
     const onFocusIn = ({ target }: FocusEvent) => {
       if (latest.current.sceneKey === null || !(target instanceof HTMLElement)) return;
       if (isLit(target) || layerRef.current?.contains(target)) {
-        last = target;
+        last.current = target;
         return;
       }
       if (target.closest(".MuiModal-root")) return;
       turnedAway.current = target;
-      const isLastThere = last?.isConnected && (isLit(last) || cardRef.current?.contains(last));
-      if (isLastThere) last?.focus({ preventScroll: true });
+      const was = last.current;
+      const isLastThere = was?.isConnected && (isLit(was) || cardRef.current?.contains(was));
+      if (isLastThere) was?.focus({ preventScroll: true });
       else goToStart.current();
     };
 
-    // The focus starts in a form's first field. Leaving it empty shows its
+    // typing can begin before the card is there
+    const onInput = ({ target }: Event) => {
+      if (target instanceof HTMLElement) last.current = target;
+    };
+
+    // The focus can be in a form's first field. Leaving it empty shows its
     // error, which moves a button below from under the press: it stays then.
     const onMouseDown = (event: MouseEvent) => {
       const active = document.activeElement;
@@ -99,10 +111,12 @@ export const useTourFocus = ({ sceneKey, lit, cardRef, layerRef }: Args): void =
     window.addEventListener("keydown", onKeyDown, true);
     document.addEventListener("mousedown", onMouseDown);
     document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("input", onInput, true);
     return () => {
       window.removeEventListener("keydown", onKeyDown, true);
       document.removeEventListener("mousedown", onMouseDown);
       document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("input", onInput, true);
     };
   }, [cardRef, layerRef]);
 };

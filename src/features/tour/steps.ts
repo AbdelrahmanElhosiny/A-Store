@@ -7,7 +7,7 @@ import { effectiveStatus } from "../shipmentStatus";
 import type { BuyerAccount, Item, Order, Shipment, ShipmentStatus, TourPlace } from "../types";
 import { hasVariants } from "../variants";
 import { PRODUCT_FILL, RETURN_FILL, REVIEW_FILL, tourSalePrice } from "./fills";
-import { TourProblem, checkoutProblem, searchProblem } from "./problems";
+import { TourProblem, checkoutProblem, productProblem, searchProblem } from "./problems";
 import type { TourStepId } from "./stepIds";
 import { TOUR_BUYER_ID, TOUR_SELLER_ID } from "./tourShipment";
 
@@ -46,10 +46,19 @@ export interface TourStep {
   isDone?: (c: TourContext) => boolean;
   isImpossible?: (c: TourContext) => boolean;
   isRequired?: true; // no Skip
+  // What Next does on a step to do, when that isn't pressing what's lit:
+  // nothing yet, going on without it, or putting the saved draft in the shop
+  nextIs?: (c: TourContext) => "off" | "go-on" | "make-active" | null;
+  isAway?: true; // its page was left: Take me there at once
+  // The step to go back to, when this one can't be done where the visitor is
+  backTo?: (c: TourContext) => TourStepId | null;
+  // Where the step is looked back at, when that isn't `page`: the page it
+  // starts from. Null: what it was about is gone, so no page is opened.
+  seenFrom?: (c: TourContext) => string | null;
   problem?: (c: TourContext) => TourProblem | null; // said and lit instead, while there is one
   form?: {
     id: (c: TourContext) => string;
-    fields: string[]; // the ones that must be filled in; an optional one isn't here
+    fields: (c: TourContext) => string[]; // the ones that must be filled in; an optional one isn't here
     fill?: (c: TourContext) => Record<string, unknown>;
   };
 }
@@ -69,6 +78,12 @@ export const TOUR_NOTICES = {
   "cart-gone": "The product isn't in the cart any more, so add it again.",
   "order-gone": "The order is gone, so buy the product again.",
 } as const;
+
+// Beside a step the visitor looks back at
+export const TOUR_DONE_TEXT = "You've done this one.";
+
+// Added to the first card, on computers
+export const TOUR_KEYS_TEXT = "The left and right arrow keys work too.";
 
 export const TOUR_LOST_TEXT = "What you need for this isn't on the screen. Take me there opens its page.";
 
@@ -153,12 +168,26 @@ const notification = (c: TourContext, kind: string) => `notification:${shipmentI
 const secondsLeft = ({ shipment, now }: TourContext) => {
   if (shipment?.deliverAt === undefined) return "soon";
   const seconds = Math.max(1, Math.ceil((shipment.deliverAt - now) / 1000));
-  return `in about ${seconds} ${seconds === 1 ? "second" : "seconds"}`;
+  // one digit takes the room of two, so the count doesn't move the lines
+  return `in about ${String(seconds).padStart(2, "\u2007")} ${seconds === 1 ? "second" : "seconds"}`;
 };
 
-// the review and the return have no button until then
+// The review and the return have no button until then: the parcel's line is
+// lit meanwhile, and Next waits
 const waitForParcel = (c: TourContext) =>
   hasArrived(c) ? "" : `This has to wait for the parcel, which arrives ${secondsLeft(c)}. `;
+const onceArrived = (trail: (c: TourContext) => string[]) => (c: TourContext) =>
+  hasArrived(c) ? trail(c) : [`tracker:${shipmentId(c)}`];
+const offUntilArrived = (c: TourContext) => (hasArrived(c) ? null : "off");
+
+// with options, each variant has its own price and stock instead
+const hasPriceField = ({ hasMarker }: TourContext) => hasMarker("product-price");
+// what the product's page must have
+export const productFields = (c: TourContext): string[] =>
+  ["name", "description", ...(hasPriceField(c) ? ["price", "stockNum"] : []), "status"];
+
+// an ordered cart is empty, and checkout has nothing to show
+const unlessOrdered = (path: string) => (c: TourContext) => (hasOrder(c) ? null : path);
 
 // -----------------
 // The steps
@@ -190,6 +219,7 @@ export const TOUR_STEPS: TourStep[] = [
     text: () => `Every store is run from the seller centre. ${TO_SELLING}`,
     trail: modeSwitch,
     page: () => ROUTES.seller,
+    seenFrom: () => ROUTES.home,
     isDone: onSellerSide,
   },
   {
@@ -198,6 +228,7 @@ export const TOUR_STEPS: TourStep[] = [
     text: () => "Press Tick & Tock to run it as Mona. This is a demo, so there's no password.",
     trail: () => ["pick-store:store-tick-tock"],
     page: () => ROUTES.seller,
+    seenFrom: () => null,
     account: "seller",
     isDone: ({ state }) => state.session.sellerId === TOUR_SELLER_ID,
   },
@@ -228,43 +259,21 @@ export const TOUR_STEPS: TourStep[] = [
     isDone: (c) => isAt(c, ROUTES.sellerProductNew),
   },
   {
-    id: "product-text", part: 1, kind: "form",
-    title: "Name and description",
-    text: () => "Shoppers see both on the product's page. Type your own, or press Fill it in for me.",
-    trail: () => ["product-text"],
+    id: "product-form", part: 1, kind: "form", isRequired: true,
+    title: "Fill in the product",
+    text: (c) => hasPriceField(c)
+      ? "It needs a name, a description, a price and how many are in stock. The picture is optional."
+      : "It needs a name and a description, and each variant a price and a stock. The picture is optional.",
+    trail: () => ["product-form"],
     page: () => ROUTES.sellerProductNew,
     account: "seller",
     isDone: hasItem,
     form: {
       id: () => "product",
-      fields: ["name", "description"],
-      fill: () => ({ name: PRODUCT_FILL.name, description: PRODUCT_FILL.description }),
+      fields: productFields,
+      fill: () => ({ ...PRODUCT_FILL, status: "active" }),
     },
-  },
-  {
-    id: "product-price", part: 1, kind: "form",
-    title: "Price and stock",
-    text: () => "Price is in dollars. Stock is how many you have to sell, at least 1.",
-    trail: () => ["product-price"],
-    page: () => ROUTES.sellerProductNew,
-    account: "seller",
-    isDone: hasItem,
-    form: {
-      id: () => "product",
-      fields: ["price", "stockNum"],
-      fill: () => ({ price: PRODUCT_FILL.price, stockNum: PRODUCT_FILL.stockNum }),
-    },
-  },
-  {
-    id: "product-picture", part: 1, kind: "form",
-    title: "Add a picture",
-    text: () => "Choose a picture of your own, or press Fill it in for me to use ours. It's optional, so you can also go on without one.",
-    trail: () => ["product-picture"],
-    page: () => ROUTES.sellerProductNew,
-    account: "seller",
-    isDone: hasItem,
-    // the picture is optional: Next doesn't wait for it
-    form: { id: () => "product", fields: [], fill: () => ({ image: PRODUCT_FILL.image }) },
+    problem: productProblem,
   },
   {
     id: "product-save", part: 1, kind: "do", isRequired: true,
@@ -274,11 +283,14 @@ export const TOUR_STEPS: TourStep[] = [
     page: () => ROUTES.sellerProductNew,
     account: "seller",
     isDone: hasItem,
+    // what was filled in is gone with the page
+    backTo: (c) => (isAt(c, ROUTES.sellerProductNew) ? null : "product-form"),
+    problem: productProblem,
   },
   {
     id: "change-price", part: 1, kind: "do",
     title: "Change its price",
-    text: () => "You can change a price right here in the list. Type a new one and press Enter to save it.",
+    text: () => "You can change a price right here in the list. Type a new one, then press Next or Enter.",
     trail: (c) => [`price:${itemId(c)}`],
     page: () => ROUTES.sellerProducts,
     account: "seller",
@@ -288,7 +300,7 @@ export const TOUR_STEPS: TourStep[] = [
     isImpossible: ({ item }) => item !== null && hasVariants(item),
     form: {
       id: (c) => `price:${itemId(c)}`,
-      fields: ["price"],
+      fields: () => ["price"],
       fill: ({ item }) => ({ price: item ? String(tourSalePrice(item.price)) : "" }),
     },
   },
@@ -300,6 +312,7 @@ export const TOUR_STEPS: TourStep[] = [
     text: () => `Your product is on sale. Now find it as a shopper. ${TO_SHOPPING}`,
     trail: modeSwitch,
     page: () => ROUTES.home,
+    seenFrom: () => ROUTES.sellerProducts,
     needs: "item",
     isDone: boughtOr(onShopSide),
   },
@@ -317,7 +330,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: "search", part: 2, kind: "do",
     title: "Search for your product",
-    text: (c) => `Type ${itemName(c)} in the search box, then press Enter or the search button.`,
+    text: (c) => `Type ${itemName(c)} in the search box, then press Next or the search button.`,
     trail: () => ["site-search"],
     page: () => ROUTES.home,
     account: "buyer",
@@ -325,7 +338,7 @@ export const TOUR_STEPS: TourStep[] = [
     isDone: boughtOr((c) =>
       onItemPage(c) || (hasItem(c) && isAt(c, ROUTES.search()) && c.hasMarker(`product-card:${itemId(c)}`))),
     problem: searchProblem,
-    form: { id: () => "search", fields: ["query"], fill: (c) => ({ query: itemName(c) }) },
+    form: { id: () => "search", fields: () => ["query"], fill: (c) => ({ query: itemName(c) }) },
   },
   {
     id: "open-product", part: 2, kind: "do",
@@ -376,6 +389,7 @@ export const TOUR_STEPS: TourStep[] = [
       }`,
     trail: () => ["checkout-button"],
     page: () => ROUTES.cart,
+    seenFrom: unlessOrdered(ROUTES.cart),
     account: "buyer",
     needs: "cart",
     isDone: boughtOr((c) => isAt(c, ROUTES.checkout)),
@@ -386,6 +400,7 @@ export const TOUR_STEPS: TourStep[] = [
     text: () => "Ship to and Pay with start from what Ahmed has saved. A shopper can pick another address or card here, or add a new one.",
     trail: () => ["checkout-details"],
     page: () => ROUTES.checkout,
+    seenFrom: unlessOrdered(ROUTES.checkout),
     account: "buyer",
     needs: "cart",
     isDone: hasOrder,
@@ -398,6 +413,7 @@ export const TOUR_STEPS: TourStep[] = [
     text: () => "Press Place order. This is a demo, so no payment is taken.",
     trail: () => ["place-order"],
     page: () => ROUTES.checkout,
+    seenFrom: unlessOrdered(ROUTES.checkout),
     account: "buyer",
     needs: "cart",
     isDone: hasOrder,
@@ -420,6 +436,7 @@ export const TOUR_STEPS: TourStep[] = [
     text: () => `The order is waiting at Tick & Tock. ${TO_SELLING}`,
     trail: modeSwitch,
     page: () => ROUTES.seller,
+    seenFrom: (c) => ROUTES.accountOrder(orderId(c)),
     needs: "order",
     isDone: onSellerSide,
   },
@@ -452,6 +469,7 @@ export const TOUR_STEPS: TourStep[] = [
     account: "seller",
     needs: "order",
     isDone: (c) => hasOrder(c) && !statusIn(c, ["placed", "packed"]),
+    form: { id: () => "ship", fields: () => ["trackingNo"] }, // opens filled in
   },
 
   // 4. While it travels
@@ -520,6 +538,7 @@ export const TOUR_STEPS: TourStep[] = [
     text: () => `See how the order looks to Ahmed now. ${TO_SHOPPING}`,
     trail: modeSwitch,
     page: () => ROUTES.home,
+    seenFrom: () => ROUTES.sellerStore,
     needs: "order",
     isDone: onShopSide,
   },
@@ -536,35 +555,41 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: "arrive", part: 5, kind: "do",
     title: "Watch it arrive",
-    text: (c) => `Nothing to press here. The parcel arrives ${secondsLeft(c)}, and the line moves to Delivered.`,
+    // looked back at, it has arrived
+    text: (c) => hasArrived(c)
+      ? "The parcel has arrived, and the line has moved to Delivered."
+      : `Nothing to press here. The parcel arrives ${secondsLeft(c)}, and the line moves to Delivered.`,
     trail: (c) => [`tracker:${shipmentId(c)}`],
     page: (c) => ROUTES.accountOrder(orderId(c)),
     account: "buyer",
     needs: "order",
     isDone: hasArrived,
+    nextIs: () => "go-on",
   },
   {
     id: "review", part: 5, kind: "do",
     title: "Write a review",
     text: (c) => `${waitForParcel(c)}Press Write a review, pick the stars, then press Post review. It shows on the product's page.`,
-    trail: (c) => [`write-review:${shipmentId(c)}:${itemId(c)}`, "review-form"],
+    trail: onceArrived((c) => [`write-review:${shipmentId(c)}:${itemId(c)}`, "review-form"]),
     page: (c) => ROUTES.accountOrder(orderId(c)),
     account: "buyer",
     needs: "order",
     isDone: (c) => selectReviewForLine(c.state, shipmentId(c), itemId(c)) !== null,
-    form: { id: () => "review", fields: ["stars"], fill: () => ({ ...REVIEW_FILL }) },
+    nextIs: offUntilArrived,
+    form: { id: () => "review", fields: () => ["stars"], fill: () => ({ ...REVIEW_FILL }) },
   },
   {
     id: "ask-return", part: 5, kind: "do",
     title: "Ask to return it",
     text: (c) => `${waitForParcel(c)}Shoppers have 14 days to send something back. Press Request a return, pick a reason, then press Send request.`,
-    trail: (c) => [`request-return:${shipmentId(c)}`, "return-form"],
+    trail: onceArrived((c) => [`request-return:${shipmentId(c)}`, "return-form"]),
     page: (c) => ROUTES.accountOrder(orderId(c)),
     account: "buyer",
     needs: "order",
     isDone: ({ shipment }) => shipment?.returnRequest !== undefined,
     isImpossible: cantAskReturn,
-    form: { id: () => "return", fields: ["reason"], fill: () => ({ ...RETURN_FILL }) },
+    nextIs: offUntilArrived,
+    form: { id: () => "return", fields: () => ["reason"], fill: () => ({ ...RETURN_FILL }) },
   },
 
   // 6. Wrap up
@@ -574,6 +599,7 @@ export const TOUR_STEPS: TourStep[] = [
     text: () => `The store has to answer the request. ${TO_SELLING}`,
     trail: modeSwitch,
     page: () => ROUTES.seller,
+    seenFrom: (c) => ROUTES.accountOrder(orderId(c)),
     needs: "order",
     isDone: onSellerSide,
     isImpossible: hasNothingToAnswer,

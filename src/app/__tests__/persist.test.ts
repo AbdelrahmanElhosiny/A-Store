@@ -170,6 +170,15 @@ describe("saved data", () => {
     expect(loadState()).toEqual({ state: { ...seed, tour: { ...tour, place: null } }, droppedOld: false });
   });
 
+  it("a place in the product page's old steps goes on at the one they became", () => {
+    const seed = buildSeed(0);
+    for (const step of ["product-text", "product-price", "product-picture"]) {
+      const tour = { place: { step, startedAt: 7 }, isDone: false, isMuted: false, quietSince: 9 };
+      saveState({ ...seed, tour });
+      expect(loadState().state?.tour).toEqual({ ...tour, place: { step: "product-form", startedAt: 7 } });
+    }
+  });
+
   it("a malformed tour loads as never asked, and the rest of the save is kept", () => {
     const seed = buildSeed(0);
     const session = { ...seed.session, buyerId: "acc-ahmed" };

@@ -1,6 +1,6 @@
 import styled from "@emotion/styled";
 import { Formik, useFormikContext } from "formik";
-import { useId, useMemo, useRef } from "react";
+import { useEffect, useId, useMemo, useRef } from "react";
 import { useAppDispatch } from "../../../app/hooks";
 import PriceField from "../../../components/form/PriceField";
 import StockField from "../../../components/form/StockField";
@@ -23,25 +23,36 @@ interface Props {
 
 const LABEL: Record<Field, string> = { stockNum: "Stock", price: "Price" };
 
-// Lets the guided tour type a price in the cell. The focus stays in it, so
-// Enter saves; filling it in saves nothing.
-const PriceTourForm: React.FC<{ itemId: string; inputRef: React.RefObject<HTMLInputElement> }> = ({
-  itemId,
-  inputRef,
-}) => {
+// Lets the guided tour type a price in the cell and save it. Filling it in
+// saves nothing.
+const PriceTourForm: React.FC<{
+  item: Item;
+  commit: () => void;
+  putBack: () => void;
+}> = ({ item, commit, putBack }) => {
   const { values, errors, touched, setFieldValue } = useFormikContext<Values>();
+  const latest = useRef({ commit, putBack });
+  useEffect(() => {
+    latest.current = { commit, putBack };
+  });
   const api = useMemo(
     () => ({
       fill: (filled: Record<string, unknown>) => {
         setFieldValue("price", String(filled.price ?? ""));
-        inputRef.current?.focus();
       },
-      isReady: (fields: string[]) => fields.every(() => validateQuickEdit("price", values.price).ok),
+      // the price it has already isn't one to save
+      isReady: (fields: string[]) => fields.every(() => {
+        const result = validateQuickEdit("price", values.price);
+        return result.ok && result.value !== item.price;
+      }),
       hasFailed: () => Boolean(touched.price && errors.price),
+      submit: () => latest.current.commit(),
+      hasTyped: () => values.price !== String(item.price),
+      putBack: () => latest.current.putBack(),
     }),
-    [values.price, errors.price, touched.price, setFieldValue, inputRef],
+    [values.price, errors.price, touched.price, item.price, setFieldValue],
   );
-  useTourForm(`price:${itemId}`, api);
+  useTourForm(`price:${item.id}`, api);
   return null;
 };
 
@@ -50,10 +61,22 @@ const Cell: React.FC<Props> = ({ item, field, tone }) => {
   const { showNotification } = useNotification();
   const { values, resetForm, setFieldTouched } = useFormikContext<Values>();
   const id = useId();
-  const priceRef = useRef<HTMLInputElement>(null);
+
+  // The tour went away with a price it hadn't saved: it would look saved. The
+  // focus leaves the cell right after, which mustn't save it either.
+  const isPutBack = useRef(false);
+  const putBack = () => {
+    if (values[field] === String(item[field])) return;
+    isPutBack.current = true;
+    resetForm();
+  };
+  useEffect(() => {
+    isPutBack.current = false;
+  }, [values]);
 
   // a valid, changed value is saved; an invalid one shows the form's message
   const commit = () => {
+    if (isPutBack.current) return;
     const result = validateQuickEdit(field, values[field]);
     if (!result.ok) {
       setFieldTouched(field, true);
@@ -82,9 +105,13 @@ const Cell: React.FC<Props> = ({ item, field, tone }) => {
     }
   };
 
-  // Leaving the cell saves; moving within it (to the arrows) doesn't
+  // Leaving the cell saves; moving within it (to the arrows) doesn't, and nor
+  // does going to the guided tour's card, which has its own button for it. A
+  // price that's wrong says so there too.
   const handleBlur = (event: React.FocusEvent) => {
-    if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+    const to = event.relatedTarget as Element | null;
+    if (event.currentTarget.contains(to)) return;
+    if (to?.closest("[data-tour-layer]") && validateQuickEdit(field, values[field]).ok) return;
     commit();
   };
 
@@ -106,8 +133,8 @@ const Cell: React.FC<Props> = ({ item, field, tone }) => {
         <StockField id={id} name={field} size="small" />
       ) : (
         <>
-          <PriceTourForm itemId={item.id} inputRef={priceRef} />
-          <PriceField id={id} name={field} size="small" inputRef={priceRef} />
+          <PriceTourForm item={item} commit={commit} putBack={putBack} />
+          <PriceField id={id} name={field} size="small" />
         </>
       )}
     </Holder>

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addItemToCart } from "../../cartActions";
 import { PRODUCT_FILL, tourSalePrice } from "../fills";
-import { TOUR_STEP_IDS, isTourStepId } from "../stepIds";
+import { TOUR_STEP_IDS, isTourStepId, knownStepId } from "../stepIds";
 import { TOUR_PARTS, TOUR_STEPS, TourStepId } from "../steps";
 import { FIRST_STEP } from "../tourSlice";
 import getItemSchema from "../../../pages/Seller/Products/productSchema";
@@ -24,6 +24,8 @@ describe("the tour's steps", () => {
     expect(ids[0]).toBe(FIRST_STEP);
     expect(isTourStepId("pack")).toBe(true);
     expect(isTourStepId("buy-cart")).toBe(false);
+    expect(knownStepId("pack")).toBe("pack");
+    expect(knownStepId("buy-cart")).toBeNull();
   });
 
   it("go through the parts in order", () => {
@@ -37,7 +39,7 @@ describe("the tour's steps", () => {
 
   it("only the steps the story needs have no Skip", () => {
     expect(TOUR_STEPS.filter(({ isRequired }) => isRequired).map(({ id }) => id)).toEqual([
-      "pick-store", "product-save", "log-in", "add-to-cart", "place-order", "pack", "ship",
+      "pick-store", "product-form", "product-save", "log-in", "add-to-cart", "place-order", "pack", "ship",
     ]);
   });
 
@@ -83,7 +85,7 @@ describe("texts that follow the state", () => {
     vi.setSystemTime(deliverAt - 11_400);
     expect(step("arrive").text(visitor.context())).toMatch(/about 12 seconds/);
     vi.setSystemTime(deliverAt - 400);
-    expect(step("arrive").text(visitor.context())).toMatch(/about 1 second\b/);
+    expect(step("arrive").text(visitor.context())).toMatch(/about\s+1 second\b/);
   });
 
   it("5.4 and 5.5 say the parcel has to arrive first, only while it hasn't", () => {
@@ -137,7 +139,7 @@ describe("fill values", () => {
 
   it("only the steps with a form to fill offer it", () => {
     expect(TOUR_STEPS.filter(({ form }) => form?.fill).map(({ id }) => id)).toEqual([
-      "product-text", "product-price", "product-picture", "change-price", "search", "review", "ask-return",
+      "product-form", "change-price", "search", "review", "ask-return",
     ]);
   });
 });

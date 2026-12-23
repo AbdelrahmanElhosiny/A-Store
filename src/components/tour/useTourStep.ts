@@ -17,13 +17,16 @@ export interface CurrentStep {
   context: TourContext;
   notice: Notice | null; // why the tour went back to this step
   account: TourSide | null; // the wrong one is signed in
-  goOn: () => void; // Next and Skip
+  goOn: () => void; // on to the next step
   hasMarker: (name: string) => boolean;
 }
 
+const NO_MARKER = () => false;
+
 // The step the visitor is on, moved on (and saved) as the site changes.
-// Null once the tour has finished.
-export const useTourStep = (saved: TourPlace): CurrentStep | null => {
+// Null once the tour has finished. `stayedAt`: the page they're on as far as
+// the step goes, while they look back at others.
+export const useTourStep = (saved: TourPlace, stayedAt?: string): CurrentStep | null => {
   const dispatch = useAppDispatch();
   const store = useStore<RootState>();
   // the rules can depend on any part of it
@@ -34,7 +37,12 @@ export const useTourStep = (saved: TourPlace): CurrentStep | null => {
   useNow(true);
   const [gone, setGone] = useState<{ notice: Notice; step: string } | null>(null);
 
-  const world: TourWorld = { state, pathname, now: Date.now(), hasMarker };
+  const world: TourWorld = {
+    state,
+    pathname: stayedAt ?? pathname,
+    now: Date.now(),
+    hasMarker: stayedAt === undefined ? hasMarker : NO_MARKER,
+  };
   const settled = settleTour(saved, world);
 
   const apply = useCallback(({ place, notice }: Settled) => {

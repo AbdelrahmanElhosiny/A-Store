@@ -1,7 +1,7 @@
 import type { RootState } from "../../app/store";
 import { selectAllOrders } from "../selectors";
 import type { Item, Order, Shipment, TourPlace } from "../types";
-import type { TourStepId } from "./stepIds";
+import { TourStepId, knownStepId } from "./stepIds";
 import { TOUR_STEPS, TourContext, TourSide, TourStep, TourWorld, isInTourCart } from "./steps";
 import { TOUR_BUYER_ID, TOUR_SELLER_ID, TOUR_STORE_ID, isTourShipment } from "./tourShipment";
 
@@ -65,7 +65,7 @@ const FINISHED: Settled = { place: null, notice: null, account: null };
 type Need = NonNullable<TourStep["needs"]>;
 
 // -1 for a step this version doesn't know
-const indexOf = (id: string) => TOUR_STEPS.findIndex((step) => step.id === id);
+const indexOf = (id: string) => TOUR_STEPS.findIndex((step) => step.id === knownStepId(id));
 
 // A cart line whose product can't be bought is no use: the product is what's
 // missing then.
@@ -111,7 +111,9 @@ const settleFrom = (from: number, start: TourPlace, world: TourWorld): Settled =
     const c = tourContext(place, world);
     place = c.place;
     const need = missingNeed(step, c);
+    const back = step.backTo?.(c);
     if (step.isDone?.(c) || step.isImpossible?.(c)) index += 1;
+    else if (back) index = indexOf(back);
     else if (need) {
       ({ place, notice } = goBack(need, place));
       index = indexOf(place.step);

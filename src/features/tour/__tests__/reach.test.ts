@@ -3,7 +3,7 @@ import { ROUTES } from "../../../constant/routes";
 import { startVisitor } from "../../../test/tourVisitor";
 import { addOrder } from "../../ordersSlice";
 import { PRODUCT_FILL } from "../fills";
-import { isOnOtherSide, isOutOfReach, missingProductFill, reachableTrail } from "../reach";
+import { isOnOtherSide, isOutOfReach, missingFill, missingProductFill, reachableTrail } from "../reach";
 import type { TourStepId } from "../stepIds";
 import { TOUR_STEPS } from "../steps";
 
@@ -73,18 +73,39 @@ describe("a message the bell no longer lists", () => {
     });
 });
 
+describe("missingFill", () => {
+  const values = { stars: 5, text: "Light" };
+  it("keeps what's there, and is everything when that isn't enough", () => {
+    expect(missingFill(values, ([name]) => name === "text")).toEqual({ stars: 5 });
+    expect(missingFill(values, () => false)).toEqual(values);
+    expect(missingFill(values, () => true)).toEqual(values);
+  });
+});
+
 describe("missingProductFill", () => {
-  const { name, description, price, stockNum } = PRODUCT_FILL;
-  it("has only the fields that aren't right, and none when all are", () => {
+  const { name, description, price, stockNum, image } = PRODUCT_FILL;
+  const status = "active";
+  // the price has its own field only without options
+  const withPriceField = (hasField = true) => {
     const { c } = at("product-save");
+    return { ...c, hasMarker: (marker: string) => hasField && marker === "product-price" };
+  };
+
+  it("has only the fields that aren't right, and none when all are", () => {
+    const c = withPriceField();
     const isReady = ([field]: string[]) => field !== "price" && field !== "description";
-    expect(missingProductFill(c, isReady, () => true)).toEqual({ price, description });
-    expect(missingProductFill(c, () => true, () => true)).toBeNull();
-    expect(missingProductFill(c, () => false, () => true)).toEqual({ name, description, price, stockNum });
+    expect(missingProductFill(c, isReady, false)).toEqual({ price, description });
+    expect(missingProductFill(c, () => true, true)).toEqual({});
+    expect(missingProductFill(c, () => false, false)).toEqual({ name, description, price, stockNum, status });
+  });
+
+  it("has the picture too when it's asked for, unless there is one", () => {
+    const c = withPriceField();
+    expect(missingProductFill(c, () => false, true)).toEqual({ name, description, price, stockNum, status, image });
+    expect(missingProductFill(c, ([field]) => field === "image", true)).not.toHaveProperty("image");
   });
 
   it("leaves out price and stock when the product has options", () => {
-    const { c } = at("product-save");
-    expect(missingProductFill(c, () => false, (marker) => marker !== "product-price")).toEqual({ name, description });
+    expect(missingProductFill(withPriceField(false), () => false, false)).toEqual({ name, description, status });
   });
 });

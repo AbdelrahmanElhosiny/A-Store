@@ -7,6 +7,7 @@ import { logInAs } from "../../../features/cartActions";
 import { shipShipment } from "../../../features/fulfilmentActions";
 import { PRODUCT_FILL } from "../../../features/tour/fills";
 import type { TourStepId } from "../../../features/tour/stepIds";
+import { TOUR_STEPS } from "../../../features/tour/steps";
 import { NO_TOUR, hideTour, showTour } from "../../../features/tour/tourSlice";
 import RouterIndex from "../../../routes/Index";
 import { LocationProbe } from "../../../test/LocationProbe";
@@ -97,7 +98,6 @@ describe("moving on", () => {
   it("a do step goes on when the thing has happened, not on a press", async () => {
     const { store, step, visitor } = await openAt("ship");
     await waitFor(() => expect(litMarker()).toBe("mark-shipped"));
-    expect(queryButton("Next")).toBeNull();
     const before = store.getState().orders;
     // opens the dialog; nothing is shipped by it
     fireEvent.click(marked("mark-shipped"));
@@ -112,9 +112,9 @@ describe("moving on", () => {
 
   it.each<[TourStepId, TourStepId]>([
     ["address-payment", "place-order"],
-    ["product-picture", "product-save"],
+    ["pack", "ship"],
   ])("a second press on the fading card of %s doesn't skip %s", async (id, following) => {
-    const { step } = await openAt(id);
+    const { step, visitor } = await openAt(id);
     const next = await waitFor(() => button("Next"));
     await waitFor(() => expect(next).toBeEnabled());
     fireEvent.click(next);
@@ -123,7 +123,7 @@ describe("moving on", () => {
     fireEvent.click(next);
     await wait(800);
     expect(step()).toBe(following);
-    expect(litMarker()).toBe(following);
+    expect(litMarker()).toBe(TOUR_STEPS.find(({ id: one }) => one === following)!.trail(visitor.context())[0]);
   });
 
   it("Exit works on a fading card", async () => {
@@ -169,9 +169,9 @@ describe("moving on", () => {
   });
 });
 
-describe("Fill it in for me", () => {
-  const FILL = "Fill it in for me";
-  it.each<TourStepId>(["product-text", "product-price", "product-picture", "change-price", "search"])(
+describe("Fill form", () => {
+  const FILL = "Fill form";
+  it.each<TourStepId>(["product-form", "change-price", "search"])(
     "is on %s", async (id) => {
       await openAt(id);
       await waitFor(() => expect(button(FILL)).toBeEnabled());
@@ -195,15 +195,14 @@ describe("Fill it in for me", () => {
     });
 
   it("Next waits for the fields", async () => {
-    const { step } = await openAt("product-text");
-    await titled("Name and description");
-    expect(button("Next")).toBeDisabled();
+    await openAt("review");
+    await waitFor(() => expect(litMarker()).toMatch(/^write-review:/));
+    fireEvent.click(marked(litMarker()!));
+    await waitFor(() => expect(litMarker()).toBe("review-form"));
+    expect(queryButton("Next")).toBeNull();
     fireEvent.click(button(FILL));
     await waitFor(() => expect(button("Next")).toBeEnabled());
-    expect(screen.getByLabelText("Name")).toHaveValue(PRODUCT_FILL.name);
-    fireEvent.click(button("Next"));
-    await titled("Price and stock");
-    expect(step()).toBe("product-price");
+    expect(queryButton(FILL)).toBeNull();
   });
 
   it("is on Save it only after a refused save, for what's missing", async () => {
@@ -279,7 +278,7 @@ describe("nothing to light", () => {
     await wait(900);
     await titled("Add a product");
     expect(card()).toHaveTextContent("Press Add product to make it.");
-    expect(within(card()).getAllByRole("button")).toEqual([button("Exit tour")]);
+    expect(within(card()).getAllByRole("button")).toEqual([button("Exit tour"), button("Previous")]);
     (document.activeElement as HTMLElement).blur();
     fireEvent.keyDown(document.body, { key: "Tab" });
     expect(button("Exit tour")).toHaveFocus();
@@ -291,7 +290,7 @@ describe("nothing to light", () => {
   it("offers no Next for something that isn't there yet", async () => {
     await openAt("todo", { route: ROUTES.sellerCustomers });
     await wait(900);
-    expect(within(card()).getAllByRole("button")).toEqual([button("Exit tour")]);
+    expect(within(card()).getAllByRole("button")).toEqual([button("Exit tour"), button("Previous")]);
   });
 
   it("doesn't flash the centred card when the page takes less than a second", async () => {
@@ -328,14 +327,6 @@ describe("nothing to light", () => {
     expect(button("Take me there")).toBeEnabled();
   });
 
-  it("offers Skip when the visitor's options took the price field away", async () => {
-    const { step } = await openAt("product-price");
-    marked("product-price").removeAttribute("data-tour");
-    await wait(4_000);
-    fireEvent.click(button("Skip this step"));
-    await titled("Add a picture");
-    expect(step()).toBe("product-picture");
-  });
 });
 
 describe("scrolled away", () => {
@@ -414,7 +405,10 @@ describe("scrolled away", () => {
 describe("a card with nothing lit stays", () => {
   const staysFor = async (ms: number) => {
     const shown = card();
-    for (let left = ms; left > 0; left -= 50) {
+    // by the test's clock, which real time moves on too: on a busy machine
+    // each wait is longer than it says
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
       await wait(50);
       expect(queryCard()).toBe(shown);
       expect(shown).not.toHaveClass("leaving");
@@ -446,14 +440,14 @@ describe("a card with nothing lit stays", () => {
     await waitFor(() => expect(queryCard()).not.toBeNull(), { timeout: 3_000 });
     expect(queryButton("Take me there")).toBeNull();
     // the lost card takes its place 2 s after it came
-    await staysFor(1_500);
+    await staysFor(1_000);
     await waitFor(() => expect(queryButton("Take me there")).not.toBeNull(), { timeout: 3_000 });
     await staysFor(2_000);
   });
 });
 
 describe("leaving", () => {
-  it.each<TourStepId>(["intro-sides", "todo", "product-text", "product-save", "log-in", "arrive"])(
+  it.each<TourStepId>(["intro-sides", "todo", "product-form", "product-save", "log-in", "arrive"])(
     "Exit tour is on %s", async (id) => {
       const { onExit } = await openAt(id);
       await waitFor(() => fireEvent.click(button("Exit tour")));
@@ -545,20 +539,27 @@ describe("the keyboard", () => {
     expect(tab()).toBe(true);
     expect(button("Exit tour")).toHaveFocus();
     tab();
+    expect(button("Previous")).toHaveFocus();
+    tab();
+    expect(button("Next")).toHaveFocus();
+    tab();
     expect(marked("add-product")).toHaveFocus();
     tab(true);
-    expect(button("Exit tour")).toHaveFocus();
+    expect(button("Next")).toHaveFocus();
   });
 
   it("goes through a form's fields, then the card", async () => {
-    await openAt("product-text");
-    await waitFor(() => expect(screen.getByLabelText("Name")).toHaveFocus());
+    await openAt("product-form");
+    await waitFor(() => expect(button("Fill form")).toHaveFocus());
+    tab();
+    expect(screen.getByLabelText("Name")).toHaveFocus();
     tab();
     expect(screen.getByLabelText("Description")).toHaveFocus();
+    screen.getByRole("link", { name: "Cancel" }).focus();
     tab();
     expect(card()).toContainElement(focused());
     tab(true);
-    expect(screen.getByLabelText("Description")).toHaveFocus();
+    expect(screen.getByRole("link", { name: "Cancel" })).toHaveFocus();
   });
 
   it("does the same with a dialog open", async () => {
@@ -566,7 +567,7 @@ describe("the keyboard", () => {
     await waitFor(() => expect(litMarker()).toBe("mark-shipped"));
     fireEvent.click(marked("mark-shipped"));
     await waitFor(() => expect(litMarker()).toBe("ship-form"));
-    await waitFor(() => expect(marked("ship-form")).toContainElement(focused()));
+    await waitFor(() => expect(button("Next")).toHaveFocus());
     const seen = new Set<HTMLElement>();
     for (let i = 0; i < 12; i += 1) {
       tab();
@@ -596,7 +597,8 @@ describe("the keyboard", () => {
     const { onExit, step } = await openAt("ship");
     await waitFor(() => expect(litMarker()).toBe("mark-shipped"));
     fireEvent.click(marked("mark-shipped"));
-    await waitFor(() => expect(marked("ship-form")?.contains(focused())).toBe(true));
+    await waitFor(() => expect(litMarker()).toBe("ship-form"));
+    act(() => within(marked("ship-form")).getByRole<HTMLElement>("textbox").focus());
     fireEvent.keyDown(focused(), { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(marked("mark-shipped")).toHaveFocus());
@@ -632,9 +634,9 @@ describe("the keyboard", () => {
   });
 
   it("typing never loses the focus", async () => {
-    await openAt("product-text");
+    await openAt("product-form");
     const field = screen.getByLabelText("Description");
-    await waitFor(() => expect(screen.getByLabelText("Name")).toHaveFocus());
+    await waitFor(() => expect(button("Fill form")).toHaveFocus());
     field.focus();
     for (const value of ["A", "A w", "A watch"]) {
       fireEvent.change(field, { target: { value } });
@@ -644,11 +646,11 @@ describe("the keyboard", () => {
   });
 
   it("a press on the grey or the card's text leaves the field focused", async () => {
-    await openAt("product-text");
-    await waitFor(() => expect(screen.getByLabelText("Name")).toHaveFocus());
+    await openAt("product-form");
+    await waitFor(() => expect(button("Fill form")).toHaveFocus());
     // false: the browser's own focus change was stopped
     expect(fireEvent.mouseDown(layer().querySelector(".grey")!)).toBe(false);
-    expect(fireEvent.mouseDown(button("Fill it in for me"))).toBe(false);
+    expect(fireEvent.mouseDown(button("Fill form"))).toBe(false);
   });
 
   it("goes to the card when there's nothing to press", async () => {

@@ -11,12 +11,35 @@ const lengthenPage = (by: number) => {
 };
 export const resetPageLength = (): void => lengthenPage(0);
 
+// A form can be longer than the window. Then the field that matters has to be
+// clear of the bar and, on phones, of the card at the bottom.
+const keepClear = (field: HTMLElement, form: HTMLElement): void => {
+  const top = barOver(field) + MARGIN;
+  const isPhone = window.matchMedia(PHONE_QUERY).matches;
+  const bottom = window.innerHeight - (isPhone ? CARD_ROOM : MARGIN);
+  const box = field.getBoundingClientRect();
+  const left = document.documentElement.scrollHeight - window.scrollY; // from the window's top to the page's end
+  // the form's own buttons, at its end, can be scrolled clear of the card
+  const forEnd = isPhone ? CARD_ROOM - (left - form.getBoundingClientRect().bottom) : 0;
+  lengthenPage(forEnd);
+  if (box.top >= top && box.bottom <= bottom) return;
+  // near the top, with its label and what comes before it
+  const by = box.top - top - Math.max(0, (bottom - top - box.height) / 3);
+  lengthenPage(Math.max(forEnd, by - (left - window.innerHeight)));
+  window.scrollBy({ top: by, behavior: "instant" });
+};
+
 // Scrolls the lit part to where it's seen whole, clear of the bar and with
 // room for the card. At once: the page is under the grey.
-export const bringIntoView = (elements: HTMLElement[]): void => {
+// `keep`: a field in it that has to be seen, when not all of it can be
+export const bringIntoView = (elements: HTMLElement[], keep: HTMLElement | null = null): void => {
   resetPageLength();
   const [first] = elements;
   if (!first) return;
+  if (keep && !isPinned(first) && first.getBoundingClientRect().height > window.innerHeight - CARD_ROOM) {
+    keepClear(keep, first);
+    return;
+  }
   // the scrolling boxes it's in: a menu, a dialog, a wide table
   first.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
   const box = visibleBox(elements);

@@ -73,9 +73,7 @@ export const startVisitor = () => {
     todo: next,
     "open-products": () => go(ROUTES.sellerProducts),
     "add-product": () => go(ROUTES.sellerProductNew),
-    "product-text": next,
-    "product-price": next,
-    "product-picture": next,
+    "product-form": next,
     "product-save": () => {
       addProduct();
       go(ROUTES.sellerProducts);

@@ -30,3 +30,10 @@ export const tabStops = (roots: HTMLElement[]): HTMLElement[] =>
     );
     return inside.filter((element) => isGroupsStop(element, inside));
   });
+
+// What's meant to be pressed in the lit part. A product's card starts with its
+// heart, but it's the link that's meant.
+export const mainControl = (lit: HTMLElement[]): HTMLElement | undefined => {
+  const stops = tabStops(lit);
+  return stops.find((stop) => !stop.hasAttribute("aria-pressed")) ?? stops[0];
+};

@@ -1428,12 +1428,13 @@ Not run: the two-window hand checks from entry 38.
 **Prompt:** Replace the old "Try the whole flow" panel with a guided tour of both sides: grey out the page, light what to press, and explain it on a card. Then walk the whole tour in Chrome, fix what's found, and write the docs.
 
 **Changes**
-- The tour (`src/components/tour`, `src/features/tour`): steps in six parts, a spotlight with a card, **Fill it in for me** for its forms, a finish card, and a popup that also opens from the compass, the phone's menu and `/?tour=1`. Its place has its own saved slice, and a Web Lock keeps it in one tab.
+- The tour (`src/components/tour`, `src/features/tour`): steps in six parts, a spotlight with a card, **Fill form** for its forms, a finish card, and a popup that also opens from the compass, the phone's menu and `/?tour=1`. Its place has its own saved slice, and a Web Lock keeps it in one tab.
 - Found by walking it: a page scrolled away from the lit part is brought back, while a card with nothing lit stays still (`useBackInSight.ts`); the card at the window's edge keeps its arrow; toasts keep off the arrow; an order number isn't cut in two at a line's end.
 - `TourHost.tsx`: the focus goes back to where the visitor was after the popup, and to the page when the tour stops without them (a crash, another tab, a reset). A tour that can't be downloaded says so if the visitor asked for it.
 - `tourTab.ts`: a page brought back by Back no longer takes the tour from a tab that has it, and waits 300 ms for one that's letting go.
 - `useTourOffer.ts`: `/?tour=1` doesn't open the popup a second time if the visitor was quicker.
 - `problems.ts`: when the lit button can't work (a search that misses the product, no address, a declined card), the card says what to fix and lights it instead.
+- After the user tried it: the product page is one step, every card has Previous and a main button (Fill form, then Next), the left and right arrow keys work, nothing needs the keyboard, and the strip's blocks show the steps of the part (`useShownStep.ts`, `usePress.ts`, `useTourKeys.ts`, `lookBack.ts`). A draft, Cancel, a refused save, Exit with an unsaved price and a look back past checkout each have a way on (`problems.ts`, `TourWayOut.test.tsx`).
 - README: "Guided tour" and "Your data and open tabs".
 
 **Check:**

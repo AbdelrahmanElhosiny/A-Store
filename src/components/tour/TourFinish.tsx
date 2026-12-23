@@ -4,7 +4,8 @@ import styled from "@emotion/styled";
 import { Button, ThemeProvider } from "@mui/material";
 import { ROUTES } from "../../constant/routes";
 import { sellerProductsLink } from "../../features/products";
-import { TOUR_PARTS } from "../../features/tour/steps";
+import { stepInPart } from "../../features/tour/lookBack";
+import { TOUR_PARTS, TOUR_STEPS } from "../../features/tour/steps";
 import useIsPhone from "../../hooks/useIsPhone";
 import useSide from "../../hooks/useSide";
 import { useSideTheme } from "../../hooks/useThemeMode";
@@ -31,6 +32,7 @@ const LEFT_OUT = [
   { name: "Cards", path: ROUTES.accountPayments },
 ];
 
+const LAST_STEP = stepInPart(TOUR_STEPS[TOUR_STEPS.length - 1]);
 const NOTHING_LIT: HTMLElement[] = [];
 
 // The tour's last card, in the middle of the grey page. The tour is saved as
@@ -59,6 +61,7 @@ const TourFinish: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           ref={cardRef}
           part={6}
           partName={TOUR_PARTS[6]}
+          steps={LAST_STEP}
           title={TITLE}
           place={place}
           actions={<Button variant="contained" style={{ margin: "0 0 0 auto" }} onClick={onClose}>Close</Button>}

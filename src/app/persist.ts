@@ -1,6 +1,6 @@
 import { SEED_IMAGES } from "../seed/images";
 import { SeedData } from "../seed/buildSeed";
-import { isTourStepId } from "../features/tour/stepIds";
+import { knownStepId } from "../features/tour/stepIds";
 import { NO_TOUR } from "../features/tour/tourSlice";
 import type { TourPlace, TourState } from "../features/types";
 
@@ -103,11 +103,14 @@ const isTour = (tour: unknown): tour is TourState => {
   );
 };
 
-// A place at a step this version doesn't know is dropped; the answers about
-// the popup are kept.
+// A place at a step that has another name now is brought up to date. One this
+// version doesn't know is dropped; the answers about the popup are kept.
 const readTour = (tour: unknown): TourState => {
   if (!isTour(tour)) return NO_TOUR;
-  return tour.place && !isTourStepId(tour.place.step) ? { ...tour, place: null } : tour;
+  if (!tour.place) return tour;
+  const step = knownStepId(tour.place.step);
+  if (step === tour.place.step) return tour;
+  return { ...tour, place: step && { ...tour.place, step } };
 };
 
 // A saved string as the app's data, or undefined when it's broken or from

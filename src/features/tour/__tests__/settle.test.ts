@@ -216,6 +216,12 @@ describe("steps that can't be done any more, or already are", () => {
     expect(nextPlace(place, visitor.world()).place?.step).toBe("intro-sides");
   });
 
+  it.each(["product-text", "product-price", "product-picture"])("the old step %s is the product page's one", (step) => {
+    const visitor = visitorAt("product-form");
+    const place = { ...visitor.place(), step };
+    expect(settleTour(place, visitor.world()).place?.step).toBe("product-form");
+  });
+
   it("the return window closed at 5.5: finished", () => {
     const visitor = visitorAt("ask-return");
     vi.advanceTimersByTime(15 * 24 * 60 * 60 * 1000);
