@@ -148,9 +148,12 @@ export const placeCard = ({ lit, card, view, isPhone }: CardArgs): CardPlace => 
   if (lit.left >= wide) {
     return { top: alignedTop, left: lit.left - GAP - card.width, arrow: "right", arrowAt: down(alignedTop) };
   }
-  // no room for the gap: right at the window's edge if that keeps it off the
-  // lit part, else over the lit part's corner
+  // no room for all of it: right at the window's edge if that keeps it off the
+  // lit part, with its arrow when that fits; else over the lit part's corner
   const atEdge = view.width - card.width - SHADOW;
+  if (atEdge - right(lit) >= ARROW_LENGTH) {
+    return { top: alignedTop, left: atEdge, arrow: "left", arrowAt: down(alignedTop) };
+  }
   return { top: maxTop, left: atEdge >= right(lit) ? atEdge : maxLeft, arrow: null, arrowAt: 0 };
 };
 
@@ -160,9 +163,12 @@ export const placeCard = ({ lit, card, view, isPhone }: CardArgs): CardPlace => 
 const TOAST: Size = { width: 480, height: 96 }; // about two lines
 const TOAST_BOTTOM = 24; // where they are without the tour
 
-// How far from the window's bottom a toast goes, to keep off the card and,
-// if it can, off the lit part
-export const toastBottom = ({ lit, card, view }: { lit: Box | null; card: Box; view: Size }): number => {
+interface ToastArgs { lit: Box | null; card: Box & { arrow?: Arrow | null }; view: Size }
+
+// How far from the window's bottom a toast goes, to keep off the card with
+// its arrow and, if it can, off the lit part
+export const toastBottom = ({ lit, card, view }: ToastArgs): number => {
+  const off = (arrow: Arrow) => 8 + (card.arrow === arrow ? ARROW_LENGTH : 0);
   const width = Math.min(TOAST.width, view.width - 2 * EDGE);
   const toastAt = (fromBottom: number): Box => ({
     top: view.height - fromBottom - TOAST.height,
@@ -173,12 +179,13 @@ export const toastBottom = ({ lit, card, view }: { lit: Box | null; card: Box; v
   const atTop = view.height - TOAST.height - EDGE;
   const spots = [
     TOAST_BOTTOM,
-    view.height - card.top + 8, // on top of the card
+    view.height - card.top + off("up"), // on top of the card
     atTop,
-    view.height - bottom(card) - TOAST.height - 8, // under the card
+    view.height - bottom(card) - TOAST.height - off("down"), // under the card
   ].filter((spot) => toastAt(spot).top >= 0 && spot >= 0);
   const offCard = spots.filter((spot) => !overlaps(toastAt(spot), card));
   const free = offCard.find((spot) => !lit || !overlaps(toastAt(spot), lit));
-  // no room: over the start of the lit part, as a form's buttons are at its end
-  return free ?? (offCard.includes(atTop) ? atTop : offCard[0] ?? TOAST_BOTTOM);
+  // No room: over the start of the lit part, as a form's buttons are at its
+  // end. With the card everywhere, as low as it can be.
+  return free ?? (offCard.includes(atTop) ? atTop : offCard[0] ?? SHADOW);
 };

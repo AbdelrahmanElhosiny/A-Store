@@ -186,6 +186,16 @@ describe("the popup on a visit", () => {
     expect(tour().quietSince).toBeGreaterThanOrEqual(now);
   });
 
+  it("gives the focus back to where the visitor was", async () => {
+    await visit();
+    const search = await screen.findByRole("searchbox", { name: "Search A-Store" });
+    search.focus();
+    await wait(SETTLED_MS);
+    await press("Later");
+    await waitFor(() => expect(queryDialog()).toBeNull());
+    expect(search).toHaveFocus();
+  });
+
   it("Don't show again turns it off and keeps the place", async () => {
     const { tour } = await visit({ tour: { place: PLACE } });
     await wait(SETTLED_MS);
@@ -253,6 +263,15 @@ describe("the link in the footer", () => {
       expect(queryDialog()).toBeNull();
       expect(saved()).toBe(before);
     });
+
+  it.each(["Later", "Start the tour"])("doesn't open it again after the visitor has, and pressed %s", async (answer) => {
+    const { view } = await visit({ route: ROUTES.tour });
+    fireEvent.click(await screen.findByRole("button", { name: "Guided tour" }));
+    await press(answer);
+    await wait(SETTLED_MS + 1_000);
+    expect(view().dialog).toBeNull();
+    expect(queryDialog()).toBeNull();
+  });
 
   it("works in the middle of a visit, at once", async () => {
     await visit({ route: ROUTES.cart, tour: { isMuted: true } });
@@ -398,6 +417,8 @@ describe("never stuck", () => {
     expectNoTrace();
     expect(view().mode).toBe("off");
     expect(tour().place).toEqual(place);
+    // it was on the card, which is gone
+    expect(document.getElementById("main")).toHaveFocus();
     crash.isOn = false;
     fireEvent.click(compass());
     await press("Continue");
@@ -412,6 +433,21 @@ describe("never stuck", () => {
     expectNoTrace();
     expect(view().mode).toBe("off");
     expect(tour()).toBe(before);
+    expect(document.getElementById("main")).toHaveFocus();
+  });
+
+  it("starting in another tab leaves the focus on the page's own control", async () => {
+    await visit(stateAt("to-seller"));
+    fireEvent.click(await screen.findByRole("button", { name: "Guided tour" }));
+    await press("Continue");
+    await titled("Go to the seller side");
+    // by role takes seconds here: the whole page under the grey is hidden
+    const lit = document.querySelector('[data-tour="mode-switch"]');
+    expect(lit).toHaveFocus();
+    takeTour(() => {});
+    await wait(50);
+    expectNoTrace();
+    expect(lit).toHaveFocus();
   });
 
   it("holds the lock only while it shows", async () => {
@@ -429,5 +465,14 @@ describe("never stuck", () => {
     await wait(50);
     expect(view().mode).toBe("off");
     expectNoTrace();
+  });
+
+  // the other tab's cleared storage resets this one the same way
+  it("a reset doesn't lose the focus", async () => {
+    const { store } = await start();
+    act(() => { store.dispatch(resetDemoData()); });
+    await wait(50);
+    expectNoTrace();
+    expect(document.getElementById("main")).toHaveFocus();
   });
 });

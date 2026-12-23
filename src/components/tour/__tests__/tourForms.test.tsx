@@ -11,7 +11,7 @@ import { renderWithStore } from "../../../test/renderWithStore";
 import TextField from "../../form/TextField";
 import HeaderSearch from "../../header/HeaderSearch";
 import FormikTourForm from "../FormikTourForm";
-import { TourFormApi, useTourFormApi } from "../tourForms";
+import { TourFormApi, useTourForm, useTourFormApi } from "../tourForms";
 
 afterEach(cleanup);
 
@@ -102,6 +102,26 @@ describe("a Formik form", () => {
     rerender(<><Reader id="sample" /></>);
     expect(api).toBeNull();
   });
+});
+
+it("a form that took the id over keeps it when the one before it changes", () => {
+  const Sample: React.FC<{ api: TourFormApi }> = (props) => {
+    useTourForm("sample", props.api);
+    return null;
+  };
+  const makeApi = () => ({ fill: vi.fn(), isReady: () => true, hasFailed: () => false });
+  const [first, second] = [makeApi(), makeApi()];
+  const show = (...apis: TourFormApi[]) => <><Reader id="sample" />{apis.map((one, i) => <Sample key={i} api={one} />)}</>;
+  const { rerender } = render(show(first, second));
+  expect(api).toBe(second);
+  rerender(show(makeApi(), second));
+  expect(api).toBe(second);
+  // and its own changes count
+  const third = makeApi();
+  rerender(show(first, third));
+  expect(api).toBe(third);
+  rerender(show(first));
+  expect(api).toBeNull();
 });
 
 describe("the search box", () => {

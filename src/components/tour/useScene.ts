@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { bringIntoView, resetPageLength } from "./bringIntoView";
 import { isAnyModalLeaving, visibleBox } from "./markers";
 
@@ -9,6 +9,7 @@ import { isAnyModalLeaving, visibleBox } from "./markers";
 const FADE_OUT_MS = 130;
 const STEADY_FRAMES = 3;
 const STEADY_MS = 600; // long enough to wait for a page that keeps moving
+const AWAY = "away"; // no scene's key: fades this one out, to draw it again
 
 export interface Scene {
   key: string;
@@ -21,7 +22,7 @@ export interface Scene {
 export const useScene = <T extends Scene>(
   current: T,
   isStill: boolean, // reduced motion
-): { scene: T | null; isLeaving: boolean } => {
+): { scene: T | null; isLeaving: boolean; redraw: () => void } => {
   const [drawnKey, setDrawnKey] = useState<string | null>(null);
   const last = useRef<T | null>(null);
   const latest = useRef(current);
@@ -63,6 +64,10 @@ export const useScene = <T extends Scene>(
 
   useEffect(() => resetPageLength, []);
 
-  if (drawnKey === null) return { scene: null, isLeaving: false };
-  return isDrawn ? { scene: current, isLeaving: false } : { scene: last.current, isLeaving: true };
+  const redraw = useCallback(() => setDrawnKey(AWAY), []);
+
+  if (drawnKey === null) return { scene: null, isLeaving: false, redraw };
+  return isDrawn
+    ? { scene: current, isLeaving: false, redraw }
+    : { scene: last.current, isLeaving: true, redraw };
 };

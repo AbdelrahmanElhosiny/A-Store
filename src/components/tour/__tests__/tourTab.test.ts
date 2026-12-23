@@ -61,6 +61,47 @@ describe("one tab shows the tour", () => {
     expect(onLost).not.toHaveBeenCalled();
   });
 
+  // The other tab shares this window here, so it only asks for the lock
+  const otherTab = () => {
+    const onLost = vi.fn();
+    let letGo = () => {};
+    const held = new Promise<void>((resolve) => { letGo = resolve; });
+    locks.request("a-store-tour", { steal: true }, () => held).catch(onLost);
+    return { onLost, letGo };
+  };
+  const comeBack = () => {
+    const onLost = vi.fn();
+    take(onLost);
+    window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+    const show = () => { window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })); };
+    return { onLost, show };
+  };
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  it("a page kept for Back doesn't take it from a tab that has it by then", async () => {
+    const kept = comeBack();
+    await settle();
+    const other = otherTab();
+    kept.show();
+    await wait(400);
+    expect(kept.onLost).toHaveBeenCalledTimes(1);
+    expect(other.onLost).not.toHaveBeenCalled();
+    expect(await isTourShownElsewhere()).toBe(true);
+  });
+
+  // the page being left can still hold it for a moment
+  it("but it waits for one that's just letting go", async () => {
+    const kept = comeBack();
+    await settle();
+    const other = otherTab();
+    kept.show();
+    await wait(50);
+    other.letGo();
+    await wait(400);
+    expect(kept.onLost).not.toHaveBeenCalled();
+    expect(await isTourShownElsewhere()).toBe(true);
+  });
+
   it("a browser that refuses the lock doesn't end the tour", async () => {
     locks.request.mockRejectedValue(new DOMException("No", "SecurityError"));
     locks.query.mockRejectedValue(new DOMException("No", "SecurityError"));

@@ -26,7 +26,17 @@ it.each(["the dialog", "the spotlight"])("without %s the site works as usual", a
     }
   });
   await waitFor(() => expect(store.getState().tourView).toEqual({ dialog: null, mode: "off" }));
+  expect(store.getState().notification).toMatchObject({
+    isOpen: true, type: "error", message: "The tour couldn't load. Reloading the page may help.",
+  });
   expect(document.querySelector("[data-tour-layer]")).toBeNull();
   expect(document.documentElement.dataset.touring).toBeUndefined();
   expect(screen.getByRole("button", { name: "Shop" })).toBeVisible();
+});
+
+it("the visit's own popup fails without a word", async () => {
+  const { store } = renderWithStore(<TourHost />);
+  act(() => { store.dispatch(openTourDialog("visit")); });
+  await waitFor(() => expect(store.getState().tourView.dialog).toBeNull());
+  expect(store.getState().notification.isOpen).toBe(false);
 });

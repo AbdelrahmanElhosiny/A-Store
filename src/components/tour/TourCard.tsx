@@ -4,6 +4,7 @@ import styled from "@emotion/styled";
 import font from "../../styles/font";
 import { color } from "../../styles/tokens";
 import { CardPlace } from "./placement";
+import { plainButton } from "./plainButton";
 
 interface Props {
   part: number; // 0: no part, so no blocks
@@ -99,22 +100,14 @@ const Holder = styled.section`
   .body { box-sizing: border-box; width: 0; min-width: 100%; padding: 14px 16px; }
   h2 { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.25; }
   h2:focus { outline: none; }
-  p.text { margin: 4px 0 0; }
+  p.text { margin: 4px 0 0; text-wrap: pretty; } /* no word alone on the last line */
+  .whole { display: inline-block; }
   p.text.why { font-weight: 600; }
   .own { display: flex; flex-wrap: wrap; gap: var(--space-s); margin-top: 12px; }
   .actions { display: flex; align-items: center; gap: 14px; margin-top: 12px; min-height: 36px; }
   .actions > :first-of-type { margin-right: auto; }
 
-  .plain {
-    font: inherit;
-    color: inherit;
-    background: none;
-    border: 0;
-    border-bottom: 2px solid currentColor;
-    border-radius: 0;
-    padding: 0 0 1px;
-    cursor: pointer;
-  }
+  .plain { ${plainButton} }
 
   /* under the card's edge by 1px, so no line shows between them */
   .arrow {

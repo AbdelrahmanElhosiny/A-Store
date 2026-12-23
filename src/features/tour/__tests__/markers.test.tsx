@@ -96,11 +96,11 @@ describe.each([["computer", COMPUTER], ["phone", PHONE]])("on a %s", (_, width) 
   });
 });
 
-describe("the forms", () => {
+describe.each([["computer", COMPUTER], ["phone", PHONE]])("the forms on a %s", (_, width) => {
   it.each(TOUR_STEPS.filter(({ form }) => form).map(({ id }) => id))(
     "%s: takes what Fill it in for me puts in",
     async (id) => {
-      const { step, context } = openAt(id, COMPUTER);
+      const { step, context } = openAt(id, width);
       const [first, ...rest] = step.trail(context);
       const [start] = await findMarked(first);
       if (rest.length > 0) fireEvent.click(controlIn(start)!);

@@ -23,7 +23,13 @@ You can also create your own buyer account or store.
 
 ## Guided tour
 
-The store home shows **Try the whole flow**. It walks you through buying from Tick & Tock, shipping the order as the store and watching it arrive. The footer link brings it back.
+The first time you visit, a popup offers a tour of both sides of the site. The page goes grey except the part to look at or press, and a card beside it says what to do. You add a product to Tick & Tock, buy it as Ahmed, ship it as the store, watch it arrive, review it, ask to return it and approve the return. Everything you do is real demo data and stays after the tour, until you press **Reset demo data**.
+
+- **Fill it in for me** types sample text into the tour's forms, so you don't have to.
+- **Exit tour** is on every step. Your place is saved, and **Continue** goes on from there, also after a reload.
+- **Later** and **Exit tour** keep the popup away for an hour. **Don't show again**, or finishing the tour, keeps it away for good.
+- The compass in the bar opens the tour at any time. On a phone it's **Guided tour** in the menu. A link that ends in `/?tour=1` opens it too.
+- It works with the keyboard alone, and without motion if your system asks for less.
 
 ## Test cards
 
@@ -40,10 +46,11 @@ Changes are saved in this browser's `localStorage`. **Reset demo data** in the f
 Open tabs stay in step:
 
 - An order, a product change or a sign-in in one tab shows up in the others.
-- Changes to different kinds of saved data (orders, products and stock, accounts and carts, stores, reviews, sign-in) are both kept. Changes to the same kind (an order and a product edit can share one) go to the later save, and two saves crossing within milliseconds settle on the next save. With storage full, another tab's save doesn't wipe this tab's unsaved changes.
-- Sign-in and the guided tour are shared, so signing in or switching accounts in one tab changes every tab.
-- Auto-ship (the demo's stores packing and shipping on a timer) runs only in a visible tab. A hidden tab catches up when you show it. With several visible windows, only one runs it (a Web Lock picks which) and the others follow through sync.
-- Reset demo data in one tab resets the other open tabs to the starter data too, so a stale tab can't save old data back.
+- Changes to different kinds of saved data (orders, products and stock, accounts and carts, stores, reviews, sign-in, the tour's place) are both kept. Changes to the same kind (an order and a product edit can share one) go to the later save, and two saves crossing within milliseconds settle on the next save. With storage full, another tab's save doesn't wipe this tab's unsaved changes.
+- Sign-in is shared, so signing in or switching accounts in one tab changes every tab.
+- The guided tour shows in one tab at a time. Its place is shared, so starting or continuing it in another tab moves it there.
+- Auto-ship (the demo's stores packing and shipping on a timer) runs only in a visible tab. A hidden tab catches up when you show it. With several visible windows, only one runs it (a Web Lock picks which) and the others follow through sync. It leaves the guided tour's own order alone until you ship it.
+- Reset demo data in one tab resets the other open tabs to the starter data too, so a stale tab can't save old data back. An unfinished tour is forgotten with it, but not that you finished the tour or chose **Don't show again**.
 
 ## Run it
 

@@ -329,6 +329,49 @@ describe("nothing to light", () => {
   });
 });
 
+describe("scrolled away", () => {
+  const scrolledBy = (by: number) => {
+    vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(() => new DOMRect(200, 150 - by, 120, 40));
+  };
+  const looksForIt = () => vi.mocked(Element.prototype.scrollIntoView).mock.calls.length;
+
+  it.each([["out of the window", 1_000], ["almost out of it", 175]])(
+    "a lit part left %s is brought back once the scrolling stops", async (_, by) => {
+      await openAt("add-product");
+      await titled("Add a product");
+      const before = looksForIt();
+      for (let at = 100; at <= 500; at += 100) {
+        scrolledBy(by + at / 100);
+        await wait(100);
+      }
+      expect(looksForIt()).toBe(before);
+      vi.mocked(Element.prototype.scrollIntoView).mockImplementation(() => scrolledBy(0));
+      await wait(1_500);
+      expect(looksForIt()).toBe(before + 1);
+      await titled("Add a product");
+      expect(document.querySelector("[data-tour-layer] .hole")).not.toBeNull();
+    });
+
+  it("one that can't be brought back is tried once", async () => {
+    await openAt("add-product");
+    await titled("Add a product");
+    const before = looksForIt();
+    scrolledBy(1_000);
+    await wait(5_000);
+    expect(looksForIt()).toBe(before + 1);
+    expect(card()).toBeInTheDocument();
+  });
+
+  it("a part of it is enough, as a long one has to be scrolled", async () => {
+    await openAt("add-product");
+    await titled("Add a product");
+    const before = looksForIt();
+    scrolledBy(-(window.innerHeight - 150 - 30));
+    await wait(3_000);
+    expect(looksForIt()).toBe(before);
+  });
+});
+
 describe("leaving", () => {
   it.each<TourStepId>(["intro-sides", "todo", "product-text", "product-save", "log-in", "arrive"])(
     "Exit tour is on %s", async (id) => {

@@ -16,7 +16,7 @@ const SellerNav: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
   const count = useAppSelector((state) => selectToShipCount(state, store?.id ?? ""));
   const links = [
     { label: "Home", marker: "nav:home", path: ROUTES.seller, icon: <HomeOutlined /> },
-    { label: "Orders", marker: "nav:orders", path: ROUTES.sellerOrders, icon: <ReceiptLongOutlined /> },
+    { label: "Orders", path: ROUTES.sellerOrders, icon: <ReceiptLongOutlined /> },
     { label: "Products", marker: "nav:products", path: ROUTES.sellerProducts, icon: <Inventory2Outlined /> },
     { label: "Customers", marker: "nav:customers", path: ROUTES.sellerCustomers, icon: <PeopleOutline /> },
     { label: "Store settings", marker: "nav:store", path: ROUTES.sellerStore, icon: <StorefrontOutlined /> },

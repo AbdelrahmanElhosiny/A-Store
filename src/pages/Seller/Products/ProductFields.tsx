@@ -86,9 +86,7 @@ const ProductFields: React.FC<Props> = ({ minStock, isNew, itemId, usedVariantId
       </div>
       <VariantsEditor itemId={itemId} usedIds={usedVariantIds} />
       <StatusField isNew={isNew} />
-      <div data-tour={marker("product-picture")}>
-        <ImageField name="image" label="Picture (optional)" />
-      </div>
+      <ImageField name="image" label="Picture (optional)" data-tour={marker("product-picture")} />
     </Holder>
   );
 };

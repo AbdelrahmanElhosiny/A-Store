@@ -227,6 +227,7 @@ describe("two tabs", () => {
       expect(saved.items.find((item: { id: string }) => item.id === id).stockNum).toBe(
         stockOf(setupStore(buildSeed(0)), id),
       );
+      expect(stockOf(appStore, id)).toBe(stockOf(setupStore(buildSeed(0)), id));
       vi.advanceTimersByTime(1_000);
       expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null")).toEqual(saved);
       vi.useRealTimers();

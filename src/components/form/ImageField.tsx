@@ -13,6 +13,7 @@ const MAX_FILE_MB = 15;
 interface Props {
   name: string;
   label: string;
+  "data-tour"?: string; // the guided tour's marker
 }
 
 // -----------------
@@ -20,7 +21,7 @@ interface Props {
 // -----------------
 // Picks a picture (button, or drag and drop on desktop), shrinks it
 // and keeps it in the Formik field as a data URL.
-const ImageField: React.FC<Props> = ({ name, label }) => {
+const ImageField: React.FC<Props> = ({ name, label, "data-tour": marker }) => {
   const [field, , helpers] = useField<string>(name);
   const [error, setError] = useState("");
   const [isBusy, setIsBusy] = useState(false);
@@ -63,7 +64,7 @@ const ImageField: React.FC<Props> = ({ name, label }) => {
   };
 
   return (
-    <Holder role="group" aria-labelledby={labelId}>
+    <Holder role="group" aria-labelledby={labelId} data-tour={marker}>
       <span className="label" id={labelId}>
         {label}
       </span>

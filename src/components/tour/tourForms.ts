@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 
 // How the guided tour reaches the forms it can fill in. A form registers
 // itself while it's mounted; it knows nothing about the tour's steps. Kept
@@ -8,10 +8,13 @@ import { useCallback, useEffect, useSyncExternalStore } from "react";
 export interface TourFormApi {
   fill: (values: Record<string, unknown>) => void; // through the form's own state
   isReady: (fields: string[]) => boolean; // filled in and without errors
-  hasFailed: () => boolean; // Save was pressed and refused
+  // Saving was refused. A Formik form says so until a save goes through, also
+  // while the errors are put right, so the lit part stays whole. A price cell
+  // says so only until its value is right: it saves without a button.
+  hasFailed: () => boolean;
 }
 
-const forms = new Map<string, TourFormApi>();
+const forms = new Map<string, { api: TourFormApi }>();
 const listeners = new Set<() => void>();
 const tellListeners = () => listeners.forEach((listener) => listener());
 
@@ -25,21 +28,27 @@ const subscribe = (listener: () => void) => {
 // Registers a form while it's mounted. A new api object means the form has
 // changed, so keep it in a useMemo over what it reads.
 export const useTourForm = (id: string, api: TourFormApi): void => {
+  const own = useRef({ api });
   useEffect(() => {
-    forms.set(id, api);
+    own.current.api = api;
+    tellListeners();
+  }, [api]);
+  useEffect(() => {
+    const entry = own.current;
+    forms.set(id, entry);
     tellListeners();
     return () => {
       // another form may have taken the id already
-      if (forms.get(id) !== api) return;
+      if (forms.get(id) !== entry) return;
       forms.delete(id);
       tellListeners();
     };
-  }, [id, api]);
+  }, [id]);
 };
 
 // The form with this id, null while it isn't on the screen. Re-renders when
 // the form changes.
 export const useTourFormApi = (id: string | null): TourFormApi | null => {
-  const read = useCallback(() => (id === null ? null : forms.get(id) ?? null), [id]);
+  const read = useCallback(() => (id === null ? null : forms.get(id)?.api ?? null), [id]);
   return useSyncExternalStore(subscribe, read);
 };

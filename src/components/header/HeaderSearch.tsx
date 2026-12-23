@@ -136,8 +136,8 @@ const Holder = styled.form`
     }
   }
   ${media.narrow} { select { max-width: 8rem; } }
-  /* small tablets: room to type comes first */
-  @media (max-width: 859px) { select { max-width: 5rem; } }
+  /* room to type comes first */
+  ${media.smallTablet} { select { max-width: 5rem; } }
 `;
 
 export default HeaderSearch;

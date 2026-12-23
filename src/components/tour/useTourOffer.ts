@@ -18,22 +18,23 @@ export const useTourOffer = (): void => {
   const navigate = useNavigate();
   const { pathname, search, hash, key } = useLocation();
   const isOpen = useAppSelector(({ tourView }) => tourView.dialog !== null);
-  // the visitor has seen it, or is about to: no offer on top of that
-  const isAnswered = useRef(false);
+  const hasOpened = useRef(false); // in this visit, however it was
+  const isAskedFor = useRef(false); // by the link
 
   useEffect(() => {
-    if (isOpen) isAnswered.current = true;
+    if (isOpen) hasOpened.current = true;
   }, [isOpen]);
 
   useEffect(() => {
     const params = new URLSearchParams(search);
     if (params.get("tour") !== "1") return;
-    isAnswered.current = true;
+    isAskedFor.current = true;
     params.delete("tour");
     navigate({ pathname, search: params.toString(), hash }, { replace: true });
     const open = () => { dispatch(openTourDialog("button")); };
-    // the page a visit starts on has to load first
-    if (key === "default") void whenIdle().then(open);
+    // The page a visit starts on has to load first. By then the visitor may
+    // have opened it, and answered.
+    if (key === "default") void whenIdle().then(() => { if (!hasOpened.current) open(); });
     else open();
   }, [dispatch, navigate, pathname, search, hash, key]);
 
@@ -43,7 +44,7 @@ export const useTourOffer = (): void => {
       await whenIdle();
       const isElsewhere = await isTourShownElsewhere();
       const { tour, tourView } = store.getState();
-      if (isOver || isElsewhere || isAnswered.current || tourView.mode !== "off" || isBusy()) return;
+      if (isOver || isElsewhere || hasOpened.current || isAskedFor.current || tourView.mode !== "off" || isBusy()) return;
       if (shouldOfferTour(tour, Date.now())) dispatch(openTourDialog("visit"));
     };
     void offer();

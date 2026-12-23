@@ -152,6 +152,20 @@ describe("the light", () => {
   });
 });
 
+describe("a card with little room beside a tall lit part", () => {
+  const card = { width: 359, height: 223 };
+  it("still points at it when its arrow fits", () => {
+    const lit = { top: 223, left: 243, width: 650, height: 414 };
+    expect(placeCard({ lit, card, view: DESKTOP, isPhone: false }))
+      .toEqual({ top: 318.5, left: 917, arrow: "left", arrowAt: 111.5 });
+  });
+  it("has no arrow in a narrower gap", () => {
+    const lit = { top: 223, left: 243, width: 665, height: 414 };
+    expect(placeCard({ lit, card, view: DESKTOP, isPhone: false }))
+      .toEqual({ top: 567, left: 917, arrow: null, arrowAt: 0 });
+  });
+});
+
 describe("toastBottom", () => {
   const card = { width: 370, height: 190, left: 10 };
   it("is the usual place when that's free", () => {
@@ -164,5 +178,16 @@ describe("toastBottom", () => {
   });
   it("is above a card docked at the bottom", () => {
     expect(toastBottom({ lit: null, card: { ...card, top: 644 }, view: PHONE })).toBe(208);
+  });
+  it("keeps off the card's arrow", () => {
+    const up = { ...card, top: 644, arrow: "up" as const };
+    expect(toastBottom({ lit: null, card: up, view: PHONE })).toBe(208 + 14);
+    const down = { ...card, top: 10, arrow: "down" as const };
+    const lit = { top: 730, left: 20, width: 80, height: 40 };
+    expect(toastBottom({ lit, card: down, view: PHONE })).toBe(844 - 200 - 96 - 8 - 14);
+  });
+  it("goes as low as it can when the card is everywhere", () => {
+    const tall = { top: 91, left: 10, width: 300, height: 385 };
+    expect(toastBottom({ lit: null, card: tall, view: SMALL_PHONE })).toBe(4);
   });
 });

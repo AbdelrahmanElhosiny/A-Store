@@ -16,6 +16,7 @@ import useSide from "../../hooks/useSide";
 import useThemeMode from "../../hooks/useThemeMode";
 import createAppTheme from "../../styles/theme";
 import AppDialog from "../AppDialog";
+import { plainButton } from "./plainButton";
 
 const whereStopped = ({ step }: TourPlace): string => {
   const part = TOUR_STEPS.find(({ id }) => id === step)?.part;
@@ -101,14 +102,8 @@ const Holder = styled.div`
     gap: var(--space-s) var(--space-m);
   }
   .plain {
-    font: inherit;
-    color: inherit;
-    background: none;
-    border: 0;
-    border-bottom: 2px solid var(--primary-color);
-    border-radius: 0;
-    padding: 0 0 1px;
-    cursor: pointer;
+    ${plainButton}
+    border-color: var(--primary-color);
   }
 `;
 

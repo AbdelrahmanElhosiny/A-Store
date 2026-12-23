@@ -11,9 +11,11 @@ import useSide from "../../hooks/useSide";
 import { useSideTheme } from "../../hooks/useThemeMode";
 import { barOver, closeTopModal } from "./markers";
 import { Box, holeAround, placeCard, toastBottom } from "./placement";
+import CardText from "./CardText";
 import TourCard from "./TourCard";
 import TourLayer from "./TourLayer";
 import { useAnnouncement } from "./useAnnouncement";
+import { useBackInSight } from "./useBackInSight";
 import { useScene } from "./useScene";
 import { useSize } from "./useSize";
 import { useStepContent } from "./useStepContent";
@@ -35,7 +37,7 @@ const Spotlight: React.FC<{ current: CurrentStep; onExit: () => void }> = ({ cur
   const cardRef = useRef<HTMLElement>(null);
 
   const { content, api } = useStepContent(current);
-  const { scene, isLeaving } = useScene(content, isStill);
+  const { scene, isLeaving, redraw } = useScene(content, isStill);
   const sceneKey = scene && !isLeaving ? scene.key : null;
 
   // -----------------
@@ -48,6 +50,7 @@ const Spotlight: React.FC<{ current: CurrentStep; onExit: () => void }> = ({ cur
 
   const windowSize = { width: view.width, height: Math.max(view.height, document.documentElement.clientHeight) };
   const hole = scene && holeAround(scene.box, windowSize, barOver(scene.elements[0]));
+  useBackInSight({ sceneKey, lit: scene?.box ?? null, hole, redraw });
   useTouringPage(
     sceneKey === null,
     place && size && toastBottom({ lit: hole, card: { ...place, ...size }, view: windowSize }),
@@ -109,7 +112,7 @@ const Spotlight: React.FC<{ current: CurrentStep; onExit: () => void }> = ({ cur
             </>}
           >
             {scene.why && <p className="text why">{scene.why}</p>}
-            <p className="text">{scene.text}</p>
+            <CardText text={scene.text} />
             {(scene.fill || scene.isLost || scene.account) && (
               <div className="own">
                 {scene.fill && (

@@ -1422,3 +1422,23 @@ Not run: the two-window hand checks from entry 38.
 - GREEN: same command passes. `npm test`, `npm run lint` and `npm run build` pass. The failing-panel test uses fake timers and asserts the loader ran twice.
 
 **Changed by hand:** —
+
+## 44. Guided tour of the whole site, walked and finished (Claude Code)
+
+**Prompt:** Replace the old "Try the whole flow" panel with a guided tour of both sides: grey out the page, light what to press, and explain it on a card. Then walk the whole tour in Chrome, fix what's found, and write the docs.
+
+**Changes**
+- The tour (`src/components/tour`, `src/features/tour`): steps in six parts, a spotlight with a card, **Fill it in for me** for its forms, a finish card, and a popup that also opens from the compass, the phone's menu and `/?tour=1`. Its place has its own saved slice, and a Web Lock keeps it in one tab.
+- Found by walking it: a page scrolled away from the lit part is brought back (`useBackInSight.ts`); the card at the window's edge keeps its arrow; toasts keep off the arrow; an order number isn't cut in two at a line's end.
+- `TourHost.tsx`: the focus goes back to where the visitor was after the popup, and to the page when the tour stops without them (a crash, another tab, a reset). A tour that can't be downloaded says so if the visitor asked for it.
+- `tourTab.ts`: a page brought back by Back no longer takes the tour from a tab that has it, and waits 300 ms for one that's letting go.
+- `useTourOffer.ts`: `/?tour=1` doesn't open the popup a second time if the visitor was quicker.
+- README: "Guided tour" and "Your data and open tabs".
+
+**Check:**
+- RED: the tests for these fixes failed before them. The order number's line end has no test, as jsdom has no layout; it was checked in Chrome. GREEN: `npm test`, `npm run lint`, `npx tsc --noEmit` and `npm run build` pass.
+- Chrome, start to finish as a guest: 1280, 390 and 320 px, dark and light; also with the keyboard only, with reduced motion, and with another store's product in the cart. Back, reload, Exit, Esc, a second tab, a reset from another tab and resizing were tried at steps in parts 1, 3 and 5.
+- At 320 px the card covers part of the longest lit areas. Everything under it was reached by scrolling.
+- Contrast: text on the card is at least 5.3:1, the light's outline 3.9:1 or more against the grey.
+
+**Changed by hand:** —
