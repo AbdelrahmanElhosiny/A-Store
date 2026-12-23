@@ -24,8 +24,13 @@ const hold = (onLost: () => void, how: LockOptions): (() => void) => {
 // from may be about to let it go, so this waits a little before it gives up.
 const askFor = (onLost: () => void): (() => void) => {
   const patience = new AbortController();
-  setTimeout(() => patience.abort(), PATIENCE_MS);
-  return hold(onLost, { signal: patience.signal });
+  const timer = setTimeout(() => patience.abort(), PATIENCE_MS);
+  const release = hold(onLost, { signal: patience.signal });
+  return () => {
+    clearTimeout(timer);
+    release();
+    patience.abort(); // out of the queue, if it's still in it
+  };
 };
 
 // Returns what gives the lock back. `onLost`: another tab has it.

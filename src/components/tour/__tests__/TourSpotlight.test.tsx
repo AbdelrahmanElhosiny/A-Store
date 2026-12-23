@@ -18,6 +18,9 @@ import TourSpotlight from "../TourSpotlight";
 // The spotlight over the real site. jsdom has no layout, so every element
 // gets a box; where things end up is tried in Chrome.
 
+// The whole site renders in each of these, slowly when every file runs at once
+vi.setConfig({ testTimeout: 20_000 });
+
 beforeEach(() => {
   vi.useFakeTimers({
     shouldAdvanceTime: true,
@@ -48,8 +51,14 @@ const wait = async (ms: number) => {
     await act(async () => { await vi.advanceTimersByTimeAsync(Math.min(left, 50)); });
   }
 };
-const card = () => screen.getByRole("region", { name: "Guided tour" });
-const queryCard = () => screen.queryByRole("region", { name: "Guided tour" });
+// Not by role: that works out what's hidden all over the page, many times a
+// test. "Screen readers" below finds it by role.
+const queryCard = () => document.querySelector<HTMLElement>('[data-tour-layer] section[aria-label="Guided tour"]');
+const card = () => {
+  const found = queryCard();
+  if (!found) throw new Error("the tour's card isn't there");
+  return found;
+};
 const button = (name: string) => within(card()).getByRole("button", { name });
 const queryButton = (name: string) => within(card()).queryByRole("button", { name });
 const layer = () => document.querySelector<HTMLElement>("[data-tour-layer]")!;
@@ -362,6 +371,34 @@ describe("scrolled away", () => {
     expect(card()).toBeInTheDocument();
   });
 
+  it("one scrolled out of its dialog's own box is brought back", async () => {
+    await openAt("ship");
+    await waitFor(() => expect(litMarker()).toBe("mark-shipped"));
+    // it has no box at all then: nothing of it shows
+    const rects = (formTop: number) => {
+      vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+        return new DOMRect(200, this.closest('[data-tour="ship-form"]') ? formTop : 150, 120, 40);
+      });
+    };
+    const { getComputedStyle: real } = window;
+    vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
+      const style = real.call(window, element, pseudo);
+      if (element.classList.contains("MuiDialog-paper")) style.overflow = "auto";
+      return style;
+    });
+    fireEvent.click(marked("mark-shipped"));
+    await waitFor(() => expect(litMarker()).toBe("ship-form"));
+    await waitFor(() => expect(document.querySelector("[data-tour-layer] .hole")).not.toBeNull());
+    const before = looksForIt();
+    rects(500);
+    await wait(500);
+    expect(document.querySelector("[data-tour-layer] .hole")).toBeNull();
+    vi.mocked(Element.prototype.scrollIntoView).mockImplementation(() => rects(150));
+    await wait(1_500);
+    expect(looksForIt()).toBe(before + 1);
+    expect(document.querySelector("[data-tour-layer] .hole")).not.toBeNull();
+  });
+
   it("a part of it is enough, as a long one has to be scrolled", async () => {
     await openAt("add-product");
     await titled("Add a product");
@@ -369,6 +406,49 @@ describe("scrolled away", () => {
     scrolledBy(-(window.innerHeight - 150 - 30));
     await wait(3_000);
     expect(looksForIt()).toBe(before);
+  });
+});
+
+// The step before had a lit part, so a card without one could pass for
+// scrolled away
+describe("a card with nothing lit stays", () => {
+  const staysFor = async (ms: number) => {
+    const shown = card();
+    for (let left = ms; left > 0; left -= 50) {
+      await wait(50);
+      expect(queryCard()).toBe(shown);
+      expect(shown).not.toHaveClass("leaving");
+    }
+  };
+
+  it("for the wrong account", async () => {
+    const { store } = await openAt("add-product");
+    await waitFor(() => expect(litMarker()).toBe("add-product"));
+    const other = store.getState().accounts.find(({ id, role }) => role === "seller" && id !== "acc-mona")!;
+    act(() => { store.dispatch(logInAs("seller", other.id)); });
+    await waitFor(() => expect(button("Use Mona's store")).toBeEnabled());
+    await staysFor(2_000);
+  });
+
+  it("on the other side of the site, where it's lost at once", async () => {
+    await openAt("add-product");
+    await waitFor(() => expect(litMarker()).toBe("add-product"));
+    fireEvent.click(marked("mode-switch"));
+    await waitFor(() => expect(button("Take me there")).toBeEnabled());
+    await staysFor(2_000);
+  });
+
+  it("while the page is slow, and once the lit part is lost", async () => {
+    await openAt("add-product");
+    await waitFor(() => expect(litMarker()).toBe("add-product"));
+    marked("add-product").removeAttribute("data-tour");
+    await waitFor(() => expect(litMarker()).toBeUndefined(), { timeout: 3_000 });
+    await waitFor(() => expect(queryCard()).not.toBeNull(), { timeout: 3_000 });
+    expect(queryButton("Take me there")).toBeNull();
+    // the lost card takes its place 2 s after it came
+    await staysFor(1_500);
+    await waitFor(() => expect(queryButton("Take me there")).not.toBeNull(), { timeout: 3_000 });
+    await staysFor(2_000);
   });
 });
 
@@ -439,6 +519,7 @@ describe("screen readers", () => {
     await waitFor(() => expect(litMarker()).toBe("ship-form"));
     expect(layer().parentElement).toBe(document.body);
     expect(layer()).not.toHaveAttribute("aria-hidden");
+    expect(screen.getByRole("region", { name: "Guided tour" })).toBe(card());
   });
 
   it("aren't kept in the phone's menu", async () => {

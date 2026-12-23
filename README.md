@@ -25,10 +25,10 @@ You can also create your own buyer account or store.
 
 The first time you visit, a popup offers a tour of both sides of the site. The page goes grey except the part to look at or press, and a card beside it says what to do. You add a product to Tick & Tock, buy it as Ahmed, ship it as the store, watch it arrive, review it, ask to return it and approve the return. Everything you do is real demo data and stays after the tour, until you press **Reset demo data**.
 
-- **Fill it in for me** types sample text into the tour's forms, so you don't have to.
+- **Fill it in for me** fills in the tour's forms, so you don't have to: the texts, and also the price, the picture and the review's stars.
 - **Exit tour** is on every step. Your place is saved, and **Continue** goes on from there, also after a reload.
 - **Later** and **Exit tour** keep the popup away for an hour. **Don't show again**, or finishing the tour, keeps it away for good.
-- The compass in the bar opens the tour at any time. On a phone it's **Guided tour** in the menu. A link that ends in `/?tour=1` opens it too.
+- The compass in the bar opens the tour at any time. On a phone it's **Guided tour** in the menu. **Try the whole flow** in the shop's footer and a link that ends in `/?tour=1` open it too.
 - It works with the keyboard alone, and without motion if your system asks for less.
 
 ## Test cards

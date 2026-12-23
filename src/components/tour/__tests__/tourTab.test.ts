@@ -102,6 +102,22 @@ describe("one tab shows the tour", () => {
     expect(await isTourShownElsewhere()).toBe(true);
   });
 
+  it("a page that ends the tour while it waits leaves nothing waiting", async () => {
+    const release = take(() => {});
+    window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+    await settle();
+    otherTab();
+    vi.useFakeTimers();
+    try {
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+      expect(vi.getTimerCount()).toBe(1);
+      release();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("a browser that refuses the lock doesn't end the tour", async () => {
     locks.request.mockRejectedValue(new DOMException("No", "SecurityError"));
     locks.query.mockRejectedValue(new DOMException("No", "SecurityError"));

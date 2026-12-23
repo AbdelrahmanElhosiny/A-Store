@@ -50,7 +50,9 @@ const Spotlight: React.FC<{ current: CurrentStep; onExit: () => void }> = ({ cur
 
   const windowSize = { width: view.width, height: Math.max(view.height, document.documentElement.clientHeight) };
   const hole = scene && holeAround(scene.box, windowSize, barOver(scene.elements[0]));
-  useBackInSight({ sceneKey, lit: scene?.box ?? null, hole, redraw });
+  useBackInSight({
+    sceneKey, hasLit: scene !== null && scene.elements.length > 0, lit: scene?.box ?? null, hole, redraw,
+  });
   useTouringPage(
     sceneKey === null,
     place && size && toastBottom({ lit: hole, card: { ...place, ...size }, view: windowSize }),
