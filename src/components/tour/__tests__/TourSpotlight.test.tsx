@@ -4,7 +4,7 @@ import type { RootState } from "../../../app/store";
 import { hydrateFromStorage } from "../../../app/hydrate";
 import { ROUTES } from "../../../constant/routes";
 import { logInAs } from "../../../features/cartActions";
-import { packShipment } from "../../../features/fulfilmentActions";
+import { shipShipment } from "../../../features/fulfilmentActions";
 import { PRODUCT_FILL } from "../../../features/tour/fills";
 import type { TourStepId } from "../../../features/tour/stepIds";
 import { NO_TOUR, hideTour, showTour } from "../../../features/tour/tourSlice";
@@ -60,7 +60,7 @@ const litMarker = () => layer().dataset.lit;
 
 const openAt = async (
   id: TourStepId,
-  opts: { route?: string; width?: number; change?: (state: RootState) => RootState } = {},
+  opts: { route?: string; width?: number; first?: number; change?: (state: RootState) => RootState } = {},
 ) => {
   setViewportWidth(opts.width ?? 1280);
   const visitor = startVisitor();
@@ -72,7 +72,7 @@ const openAt = async (
     <><RouterIndex /><TourSpotlight onExit={onExit} /><LocationProbe /></>,
     { preloadedState: opts.change?.(state) ?? state, route: opts.route ?? visitor.world().pathname },
   );
-  await wait(600);
+  await wait(opts.first ?? 600);
   return { store, onExit, unmount, visitor, step: () => store.getState().tour.place?.step };
 };
 
@@ -86,16 +86,44 @@ describe("moving on", () => {
   });
 
   it("a do step goes on when the thing has happened, not on a press", async () => {
-    const { store, step, visitor } = await openAt("pack");
-    await titled("Pack the order");
+    const { store, step, visitor } = await openAt("ship");
+    await waitFor(() => expect(litMarker()).toBe("mark-shipped"));
     expect(queryButton("Next")).toBeNull();
-    fireEvent.mouseDown(marked("mark-packed"));
-    fireEvent.mouseUp(marked("mark-packed"));
+    const before = store.getState().orders;
+    // opens the dialog; nothing is shipped by it
+    fireEvent.click(marked("mark-shipped"));
     await wait(1_500);
-    expect(step()).toBe("pack");
-    act(() => { store.dispatch(packShipment(visitor.ref())); });
-    await titled("Ship it");
+    expect(litMarker()).toBe("ship-form");
+    expect(store.getState().orders).toBe(before);
     expect(step()).toBe("ship");
+    act(() => { store.dispatch(shipShipment(visitor.ref(), "Nile Express", "NE123456789")); });
+    await titled("See the sale");
+    expect(step()).toBe("see-sale");
+  });
+
+  it.each<[TourStepId, TourStepId]>([
+    ["address-payment", "place-order"],
+    ["product-picture", "product-save"],
+  ])("a second press on the fading card of %s doesn't skip %s", async (id, following) => {
+    const { step } = await openAt(id);
+    const next = await waitFor(() => button("Next"));
+    await waitFor(() => expect(next).toBeEnabled());
+    fireEvent.click(next);
+    await wait(40);
+    expect(next).toBeInTheDocument();
+    fireEvent.click(next);
+    await wait(800);
+    expect(step()).toBe(following);
+    expect(litMarker()).toBe(following);
+  });
+
+  it("Exit works on a fading card", async () => {
+    const { onExit } = await openAt("intro-sides");
+    const exit = button("Exit tour");
+    fireEvent.click(button("Next"));
+    await wait(40);
+    fireEvent.click(exit);
+    expect(onExit).toHaveBeenCalledTimes(1);
   });
 
   it("follows a dialog, and goes back to its opener when it closes", async () => {
@@ -220,13 +248,53 @@ describe("nothing to light", () => {
     const { step } = await openAt("add-product", { route: ROUTES.sellerCustomers });
     expect(queryCard()).toBeNull();
     await wait(1_500);
-    expect(queryCard()).toBeNull();
+    expect(queryButton("Take me there")).toBeNull();
+    expect(queryButton("Skip this step")).toBeNull();
     await wait(1_500);
     expect(button("Skip this step")).toBeEnabled();
     fireEvent.click(button("Take me there"));
     expect(screen.getByTestId("location")).toHaveTextContent(ROUTES.sellerProducts);
     await waitFor(() => expect(litMarker()).toBe("add-product"));
     expect(step()).toBe("add-product");
+  });
+
+  // what a slow page brings in the end
+  const turnUp = (name: string) => {
+    const late = document.createElement("button");
+    late.dataset.tour = name;
+    document.querySelector("main")!.append(late);
+  };
+
+  it("shows the step with Exit after a second, in reach of Tab", async () => {
+    await openAt("add-product", { route: ROUTES.sellerCustomers });
+    await wait(900);
+    await titled("Add a product");
+    expect(card()).toHaveTextContent("Press Add product to make it.");
+    expect(within(card()).getAllByRole("button")).toEqual([button("Exit tour")]);
+    (document.activeElement as HTMLElement).blur();
+    fireEvent.keyDown(document.body, { key: "Tab" });
+    expect(button("Exit tour")).toHaveFocus();
+    act(() => turnUp("add-product"));
+    await waitFor(() => expect(litMarker()).toBe("add-product"));
+    expect(queryButton("Take me there")).toBeNull();
+  });
+
+  it("offers no Next for something that isn't there yet", async () => {
+    await openAt("todo", { route: ROUTES.sellerCustomers });
+    await wait(900);
+    expect(within(card()).getAllByRole("button")).toEqual([button("Exit tour")]);
+  });
+
+  it("doesn't flash the centred card when the page takes less than a second", async () => {
+    await openAt("add-product", { route: ROUTES.sellerCustomers, first: 400 });
+    expect(queryCard()).toBeNull();
+    act(() => turnUp("add-product"));
+    const seen = new Set<string | undefined>();
+    for (let i = 0; i < 40; i += 1) {
+      await wait(50);
+      if (queryCard()) seen.add(litMarker());
+    }
+    expect(Array.from(seen)).toEqual(["add-product"]);
   });
 
   it("offers them at once on the other side of the site", async () => {
@@ -270,10 +338,21 @@ describe("leaving", () => {
     });
 
   it("leaves nothing behind", async () => {
-    const { unmount } = await openAt("todo");
+    // a short window: the lit part and the card don't fit without scrolling
+    vi.stubGlobal("innerHeight", 300);
+    const { unmount } = await openAt("todo", { width: 390 });
+    const { style } = document.documentElement;
+    const left = () => [
+      style.getPropertyValue("--tour-toast-bottom"),
+      style.getPropertyValue("--tour-card-room"),
+      document.body.style.paddingBottom,
+    ];
+    // at the end of a phone's page, the page was made longer for the card
+    await waitFor(() => left().forEach((value) => expect(value).toMatch(/^\d+px$/)));
     unmount();
     expect(layer()).toBeNull();
     expect(document.documentElement).not.toHaveAttribute("data-touring");
+    expect(left()).toEqual(["", "", ""]);
   });
 });
 
@@ -402,6 +481,30 @@ describe("the keyboard", () => {
     expect(onExit).not.toHaveBeenCalled();
     expect(step()).toBe("ship");
     expect(card()).toBeInTheDocument();
+  });
+
+  it("Esc in the card closes the dialog too", async () => {
+    const { onExit, step } = await openAt("ship");
+    await waitFor(() => expect(litMarker()).toBe("mark-shipped"));
+    fireEvent.click(marked("mark-shipped"));
+    await waitFor(() => expect(litMarker()).toBe("ship-form"));
+    act(() => button("Exit tour").focus());
+    fireEvent.keyDown(focused(), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(marked("mark-shipped")).toHaveFocus());
+    expect(onExit).not.toHaveBeenCalled();
+    expect(step()).toBe("ship");
+  });
+
+  it("Esc in the card does nothing without a dialog", async () => {
+    const { onExit, step } = await openAt("add-product");
+    await waitFor(() => expect(marked("add-product")).toHaveFocus());
+    act(() => button("Exit tour").focus());
+    fireEvent.keyDown(focused(), { key: "Escape" });
+    await wait(500);
+    expect(onExit).not.toHaveBeenCalled();
+    expect(step()).toBe("add-product");
+    expect(button("Exit tour")).toHaveFocus();
   });
 
   it("typing never loses the focus", async () => {

@@ -6,18 +6,19 @@ import { useTourFormApi } from "./tourForms";
 import { useLitTarget } from "./useLitTarget";
 import type { CurrentStep } from "./useTourStep";
 
+const SLOW_MS = 1_000; // after this the card shows, so Exit is in reach
 const LOST_MS = 3_000; // how long a page may take to show what's needed
 
 // True once nothing on the trail has been on the screen for that long
-const useIsLost = (isMissing: boolean, where: string): boolean => {
-  const [lostAt, setLostAt] = useState<string | null>(null);
+const useIsMissingFor = (ms: number, isMissing: boolean, where: string): boolean => {
+  const [lateAt, setLateAt] = useState<string | null>(null);
   useEffect(() => {
-    setLostAt(null);
+    setLateAt(null);
     if (!isMissing) return;
-    const timer = setTimeout(() => setLostAt(where), LOST_MS);
+    const timer = setTimeout(() => setLateAt(where), ms);
     return () => clearTimeout(timer);
-  }, [isMissing, where]);
-  return isMissing && lostAt === where;
+  }, [ms, isMissing, where]);
+  return isMissing && lateAt === where;
 };
 
 // What to light for the step the visitor is on, and what the card says and offers
@@ -34,7 +35,9 @@ export const useStepContent = ({ step, context, notice, account, hasMarker }: Cu
   const isCentred = step.trail(context).length === 0;
   const isElsewhere = !account && isOnOtherSide(step, context);
   const isMissing = !account && !isCentred && lit.marker === null;
-  const isLate = useIsLost(isMissing, `${step.id} ${pathname}`);
+  const where = `${step.id} ${pathname}`;
+  const isSlow = useIsMissingFor(SLOW_MS, isMissing, where);
+  const isLate = useIsMissingFor(LOST_MS, isMissing, where);
   const isLost = isMissing && (isElsewhere || isLate);
 
   // not beside the button that opens the form's dialog
@@ -46,8 +49,8 @@ export const useStepContent = ({ step, context, notice, account, hasMarker }: Cu
     id === context.state.session[account === "seller" ? "sellerId" : "buyerId"]);
 
   const content = {
-    key: `${step.id}|${account ?? (isLost ? "lost" : lit.marker ?? "")}`,
-    isReady: account !== null || isCentred || isLost || lit.marker !== null,
+    key: `${step.id}|${account ?? (isLost ? "lost" : isSlow ? "slow" : lit.marker ?? "")}`,
+    isReady: account !== null || isCentred || isLost || isSlow || lit.marker !== null,
     elements: lit.elements,
     marker: lit.marker,
     box: lit.box,
@@ -63,7 +66,7 @@ export const useStepContent = ({ step, context, notice, account, hasMarker }: Cu
     isLost,
     fill: isAtForm ? formFill : null,
     // Next goes on; a do step's button is the site's own
-    hasNext: !account && !isLost && step.kind !== "do",
+    hasNext: !account && !isMissing && step.kind !== "do",
     isNextReady: step.kind !== "form" || api?.isReady(step.form?.fields ?? []) === true,
     canSkip: isLost && !step.isRequired,
   };

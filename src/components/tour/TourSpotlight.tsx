@@ -60,11 +60,13 @@ const Spotlight: React.FC<{ current: CurrentStep; onExit: () => void }> = ({ cur
   // -----------------
   // The card's buttons
   // -----------------
-  const next = () => {
-    // the form checks itself a moment after each change
-    if (step.form && !api?.isReady(step.form.fields)) return;
-    goOn();
+  // The card stays for a moment while it fades, and by then the tour is on the
+  // next step: a second press would act on that one. Exit always works.
+  const ifCurrent = (act: () => void) => () => {
+    if (sceneKey === content.key) act();
   };
+  // Next is off until the fields are ready. The form checks itself a few ms
+  // after a change, so a wrong value can slip past; Save refuses it.
   const skip = () => {
     closeTopModal();
     goOn();
@@ -101,8 +103,8 @@ const Spotlight: React.FC<{ current: CurrentStep; onExit: () => void }> = ({ cur
             isLeaving={isLeaving}
             actions={<>
               <button type="button" className="plain" onClick={onExit}>Exit tour</button>
-              {scene.canSkip && <button type="button" className="plain" onClick={skip}>Skip this step</button>}
-              {scene.hasNext && <Button variant="contained" disabled={!scene.isNextReady} onClick={next}>Next</Button>}
+              {scene.canSkip && <button type="button" className="plain" onClick={ifCurrent(skip)}>Skip this step</button>}
+              {scene.hasNext && <Button variant="contained" disabled={!scene.isNextReady} onClick={ifCurrent(goOn)}>Next</Button>}
             </>}
           >
             {scene.why && <p className="text why">{scene.why}</p>}
@@ -110,11 +112,11 @@ const Spotlight: React.FC<{ current: CurrentStep; onExit: () => void }> = ({ cur
             {(scene.fill || scene.isLost || scene.account) && (
               <div className="own">
                 {scene.fill && (
-                  <Button variant="outlined" onClick={() => scene.fill && api?.fill(scene.fill)}>Fill it in for me</Button>
+                  <Button variant="outlined" onClick={ifCurrent(() => scene.fill && api?.fill(scene.fill))}>Fill it in for me</Button>
                 )}
-                {scene.isLost && <Button variant="contained" onClick={takeMeThere}>Take me there</Button>}
+                {scene.isLost && <Button variant="contained" onClick={ifCurrent(takeMeThere)}>Take me there</Button>}
                 {scene.account && (
-                  <Button variant="contained" onClick={() => scene.account && changeAccount(scene.account)}>
+                  <Button variant="contained" onClick={ifCurrent(() => scene.account && changeAccount(scene.account))}>
                     {TOUR_ACCOUNT[scene.account].button}
                   </Button>
                 )}

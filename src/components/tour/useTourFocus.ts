@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { closeTopModal } from "./markers";
 import { tabStops } from "./tabStops";
 
 interface Args {
@@ -49,6 +50,12 @@ export const useTourFocus = ({ sceneKey, lit, cardRef, layerRef }: Args): void =
     const onKeyDown = (event: KeyboardEvent) => {
       turnedAway.current = null;
       const active = document.activeElement;
+      // An open dialog doesn't hear keys pressed in the card. Its own Esc is
+      // then sent to it, which this listener must leave alone.
+      if (event.key === "Escape" && event.target instanceof Node && layerRef.current?.contains(event.target)) {
+        closeTopModal();
+        return;
+      }
       if (event.key !== "Tab" || isInList(active)) return;
       // before MUI's menus, which close on Tab
       event.preventDefault();

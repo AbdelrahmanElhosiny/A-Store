@@ -89,6 +89,12 @@ describe("placeCard", () => {
       .toMatchObject({ left: 376, arrow: "right" });
   });
 
+  it("keeps off a tall lit box when there's only just room beside it", () => {
+    const lit = { top: 60, left: 248, width: 720, height: 1400 };
+    const at = placeCard({ lit, card: { width: 304, height: 250 }, view: DESKTOP, isPhone: false });
+    expect(at).toMatchObject({ top: 540, left: 972, arrow: null });
+  });
+
   it("docks to the edge away from the lit box on phones", () => {
     const card = cardFor(true, PHONE);
     const high = { top: 80, left: 20, width: 100, height: 40 };

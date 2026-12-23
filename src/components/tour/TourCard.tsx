@@ -60,7 +60,10 @@ const rise = keyframes`
 const Holder = styled.section`
   position: fixed;
   box-sizing: border-box;
-  width: 300px;
+  /* as wide as the strip needs for one line; the body wraps to that */
+  width: max-content;
+  min-width: 300px;
+  max-width: 360px;
   background: ${color.bg};
   color: ${color.fg};
   font-family: var(--font-sans);
@@ -81,7 +84,7 @@ const Holder = styled.section`
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: var(--space-s);
+    gap: 6px;
     margin: 0;
     padding: 7px 16px;
     font-size: 13px;
@@ -89,11 +92,11 @@ const Holder = styled.section`
     color: ${color.bg};
   }
   .strip span span { white-space: nowrap; }
-  .blocks { display: flex; gap: 4px; flex-shrink: 0; }
+  .blocks { display: flex; gap: 3px; flex-shrink: 0; }
   .blocks i { box-sizing: border-box; width: 12px; height: 6px; border: 1px solid currentColor; }
   .blocks .filled { background: currentColor; }
 
-  .body { padding: 14px 16px; }
+  .body { box-sizing: border-box; width: 0; min-width: 100%; padding: 14px 16px; }
   h2 { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.25; }
   h2:focus { outline: none; }
   p.text { margin: 4px 0 0; }
@@ -127,7 +130,7 @@ const Holder = styled.section`
   .arrow.left { left: -19px; margin-top: -7px; transform: rotate(-90deg); }
   .arrow.right { right: -19px; margin-top: -7px; transform: rotate(90deg); }
 
-  @media (max-width: 767px) { width: calc(100vw - 20px); }
+  @media (max-width: 767px) { width: calc(100vw - 20px); min-width: 0; max-width: none; }
   @media (prefers-reduced-motion: reduce) {
     animation: none;
     &.leaving { transition: none; }

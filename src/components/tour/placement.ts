@@ -16,6 +16,7 @@ const LIGHT_PAD = 5; // clear space round the lit part
 export const LIGHT_LINE = 3; // the light's outline
 const GAP = 24; // from the lit part to the card
 const EDGE = 10; // from the card to the window's edge
+const SHADOW = 4; // --shadow-2
 const ARROW_LENGTH = 14;
 const ARROW_INSET = 21; // half the arrow, and a little of the card's edge
 const STRIP = 34; // an arrow on the side stays below the card's coloured strip
@@ -147,8 +148,10 @@ export const placeCard = ({ lit, card, view, isPhone }: CardArgs): CardPlace => 
   if (lit.left >= wide) {
     return { top: alignedTop, left: lit.left - GAP - card.width, arrow: "right", arrowAt: down(alignedTop) };
   }
-  // no room anywhere: over the lit part's corner, still on the screen
-  return { top: maxTop, left: maxLeft, arrow: null, arrowAt: 0 };
+  // no room for the gap: right at the window's edge if that keeps it off the
+  // lit part, else over the lit part's corner
+  const atEdge = view.width - card.width - SHADOW;
+  return { top: maxTop, left: atEdge >= right(lit) ? atEdge : maxLeft, arrow: null, arrowAt: 0 };
 };
 
 // -----------------
